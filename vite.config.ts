@@ -28,44 +28,78 @@ export default defineConfig(() => {
         },
       },
       {
-        name: 'resolve-shortlink-dev-middleware',
+        name: 'gas-proxy-and-shortlink-dev-middleware',
         configureServer(server) {
+          const isDisallowedHost = (host: string) => {
+            const lower = host.toLowerCase();
+            return (
+              lower === 'localhost' ||
+              lower === '127.0.0.1' ||
+              lower === '0.0.0.0' ||
+              lower === '::1' ||
+              lower.endsWith('.local') ||
+              lower.endsWith('.internal') ||
+              lower.startsWith('10.') ||
+              lower.startsWith('192.168.') ||
+              lower.startsWith('169.254.') ||
+              /^172\.(1[6-9]|2\d|3[01])\./.test(lower)
+            );
+          };
+
+          const resolveTargetUrl = async (rawUrl: string): Promise<string> => {
+            let current = rawUrl.trim();
+            if (!/^https?:\/\//i.test(current)) {
+              current = `https://${current}`;
+            }
+            for (let hop = 0; hop < 6; hop++) {
+              const parsed = new URL(current);
+              if (!['http:', 'https:'].includes(parsed.protocol) || isDisallowedHost(parsed.hostname)) {
+                throw new Error('URL tidak diizinkan.');
+              }
+              if (
+                parsed.hostname === 'script.google.com' ||
+                parsed.hostname === 'script.googleusercontent.com' ||
+                parsed.hostname === 'docs.google.com'
+              ) {
+                return current;
+              }
+              const resp = await fetch(current, {method: 'GET', redirect: 'manual'});
+              const loc = resp.headers.get('location');
+              if (loc) {
+                current = new URL(loc, current).toString();
+                continue;
+              }
+              const ct = resp.headers.get('content-type') || '';
+              if (ct.includes('text/html')) {
+                const html = await resp.text();
+                const metaMatch = html.match(/http-equiv=["']refresh["'][^>]*url=([^"'>\s]+)/i);
+                if (metaMatch && metaMatch[1]) {
+                  current = new URL(metaMatch[1], current).toString();
+                  continue;
+                }
+                const scriptMatch = html.match(/https:\/\/script\.google\.com\/macros\/s\/[^\s"'<>]+/i);
+                if (scriptMatch && scriptMatch[0]) {
+                  return scriptMatch[0];
+                }
+              }
+              return current;
+            }
+            return current;
+          };
+
           server.middlewares.use('/api/resolve-url', async (req, res) => {
             try {
               const reqUrl = new URL(req.url || '/', 'http://localhost');
-              let current = String(reqUrl.searchParams.get('url') || '').trim();
-              if (!current) {
+              const raw = String(reqUrl.searchParams.get('url') || '').trim();
+              if (!raw) {
                 res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
                 res.end(JSON.stringify({ok: false, error: 'URL kosong'}));
                 return;
               }
-              if (!/^https?:\/\//i.test(current)) {
-                current = `https://${current}`;
-              }
-              for (let hop = 0; hop < 6; hop++) {
-                const parsed = new URL(current);
-                const host = parsed.hostname.toLowerCase();
-                if (
-                  !['http:', 'https:'].includes(parsed.protocol) ||
-                  host === 'localhost' ||
-                  host === '127.0.0.1' ||
-                  host.startsWith('10.') ||
-                  host.startsWith('192.168.') ||
-                  host.startsWith('169.254.')
-                ) {
-                  throw new Error('URL tidak diizinkan.');
-                }
-                if (host === 'script.google.com' || host === 'docs.google.com') break;
-                const resp = await fetch(current, {method: 'GET', redirect: 'manual'});
-                const loc = resp.headers.get('location');
-                if (loc) {
-                  current = new URL(loc, current).toString();
-                  continue;
-                }
-                break;
-              }
+              const resolvedUrl = await resolveTargetUrl(raw);
               res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({ok: true, resolvedUrl: current}));
+              res.end(JSON.stringify({ok: true, resolvedUrl}));
             } catch (err) {
               res.statusCode = 400;
               res.setHeader('Content-Type', 'application/json');
@@ -73,6 +107,121 @@ export default defineConfig(() => {
                 JSON.stringify({
                   ok: false,
                   error: err instanceof Error ? err.message : 'Gagal resolve URL',
+                })
+              );
+            }
+          });
+
+          server.middlewares.use('/api/gas-proxy', async (req, res) => {
+            res.setHeader('Content-Type', 'application/json');
+            if (req.method !== 'POST') {
+              res.statusCode = 405;
+              res.end(JSON.stringify({ok: false, error: 'Method tidak diizinkan.'}));
+              return;
+            }
+            try {
+              const chunks: Buffer[] = [];
+              for await (const chunk of req) {
+                chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+              }
+              const payload = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') as {
+                url?: string;
+                method?: 'GET' | 'POST';
+                body?: Record<string, unknown>;
+              };
+              const targetUrl = String(payload.url || '').trim();
+              if (!targetUrl) {
+                res.statusCode = 400;
+                res.end(JSON.stringify({ok: false, error: 'URL Google Apps Script wajib diisi.'}));
+                return;
+              }
+
+              const resolved = await resolveTargetUrl(targetUrl);
+              const parsed = new URL(resolved);
+              if (parsed.hostname === 'docs.google.com') {
+                res.statusCode = 200;
+                res.end(
+                  JSON.stringify({
+                    ok: false,
+                    error:
+                      'Link tersebut adalah Google Spreadsheet, bukan URL Web App Google Apps Script (/exec). Buka Extensions > Apps Script di Spreadsheet Anda, lalu Deploy > Web App dan salin URL /exec.',
+                  })
+                );
+                return;
+              }
+              if (parsed.hostname === 'script.google.com' && !parsed.pathname.includes('/macros/')) {
+                res.statusCode = 200;
+                res.end(
+                  JSON.stringify({
+                    ok: false,
+                    error:
+                      'Link tersebut adalah halaman editor Apps Script, bukan URL Web App (/exec). Klik Deploy > New deployment > Web App lalu salin URL berakhiran /exec.',
+                  })
+                );
+                return;
+              }
+
+              const reqMethod = payload.method === 'POST' ? 'POST' : 'GET';
+              const upstreamResp = await fetch(resolved, {
+                method: reqMethod,
+                redirect: 'follow',
+                headers:
+                  reqMethod === 'POST'
+                    ? {'Content-Type': 'text/plain;charset=utf-8'}
+                    : undefined,
+                body: reqMethod === 'POST' ? JSON.stringify(payload.body || {}) : undefined,
+              });
+
+              const finalUrl = upstreamResp.url || resolved;
+              const text = await upstreamResp.text();
+
+              if (
+                upstreamResp.status === 401 ||
+                upstreamResp.status === 403 ||
+                finalUrl.includes('accounts.google.com') ||
+                text.includes('accounts.google.com/ServiceLogin') ||
+                text.includes("window['ppConfig']") ||
+                text.includes('ppConfig')
+              ) {
+                const isWorkspaceDomainUrl = resolved.includes('/a/macros/');
+                res.statusCode = 200;
+                res.end(
+                  JSON.stringify({
+                    ok: false,
+                    error: isWorkspaceDomainUrl
+                      ? 'Akses Web App Google Apps Script ditolak (HTTP 401 — domain Workspace membatasi akses publik). Solusi: buka Google Sheets & Apps Script menggunakan akun @gmail.com biasa, jalankan setupInitialDatabase(), lalu Deploy > New deployment > Web App dengan Execute as: Me dan Who has access: Anyone.'
+                      : 'Akses Web App Google Apps Script ditolak (HTTP 401). Pastikan: (1) Klik Deploy > Manage deployments > Execute as: Me dan Who has access: Anyone (Siapa saja), (2) Gunakan URL berakhiran /exec (bukan /dev), dan (3) Jika Anda memakai akun Google Workspace sekolah/kantor yang memblokir akses publik, deploy Web App menggunakan akun @gmail.com pribadi.',
+                  })
+                );
+                return;
+              }
+
+              try {
+                const json = JSON.parse(text);
+                res.statusCode = 200;
+                res.end(JSON.stringify(json));
+              } catch {
+                const snippet = text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
+                res.statusCode = 200;
+                res.end(
+                  JSON.stringify({
+                    ok: false,
+                    error:
+                      upstreamResp.status === 404
+                        ? 'URL Web App Google Apps Script tidak ditemukan (404). Periksa kembali URL /exec Anda.'
+                        : `Respon Apps Script bukan JSON (HTTP ${upstreamResp.status}). Pastikan Code.gs sudah ditempel dan di-deploy sebagai Web App.${snippet ? ` (${snippet})` : ''}`,
+                  })
+                );
+              }
+            } catch (err) {
+              res.statusCode = 200;
+              res.end(
+                JSON.stringify({
+                  ok: false,
+                  error:
+                    err instanceof Error
+                      ? `Gagal menghubungi Google Apps Script: ${err.message}`
+                      : 'Gagal menghubungi Google Apps Script.',
                 })
               );
             }
@@ -88,6 +237,7 @@ export default defineConfig(() => {
     server: {
       port: Number(process.env.PORT) || 3000,
       host: '0.0.0.0',
+      allowedHosts: true,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

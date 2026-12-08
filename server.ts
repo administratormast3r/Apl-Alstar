@@ -8,7 +8,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = Number(process.env.PORT) || 9630;
+const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 const distDir = path.resolve(__dirname, 'dist');
 
@@ -36,6 +36,8 @@ function isPrivateOrLocalHost(hostname: string): boolean {
   return false;
 }
 
+app.use(express.json({ limit: '5mb' }));
+
 async function resolveShortlinkTarget(rawUrl: string): Promise<string> {
   let current = rawUrl.trim();
   if (!/^https?:\/\//i.test(current)) {
@@ -46,7 +48,11 @@ async function resolveShortlinkTarget(rawUrl: string): Promise<string> {
     if (!['http:', 'https:'].includes(parsed.protocol) || isPrivateOrLocalHost(parsed.hostname)) {
       throw new Error('URL tidak diizinkan.');
     }
-    if (parsed.hostname === 'script.google.com' || parsed.hostname === 'docs.google.com') {
+    if (
+      parsed.hostname === 'script.google.com' ||
+      parsed.hostname === 'script.googleusercontent.com' ||
+      parsed.hostname === 'docs.google.com'
+    ) {
       return current;
     }
     const resp = await fetch(current, {
@@ -57,6 +63,19 @@ async function resolveShortlinkTarget(rawUrl: string): Promise<string> {
     if (loc) {
       current = new URL(loc, current).toString();
       continue;
+    }
+    const ct = resp.headers.get('content-type') || '';
+    if (ct.includes('text/html')) {
+      const html = await resp.text();
+      const metaMatch = html.match(/http-equiv=["']refresh["'][^>]*url=([^"'>\s]+)/i);
+      if (metaMatch && metaMatch[1]) {
+        current = new URL(metaMatch[1], current).toString();
+        continue;
+      }
+      const scriptMatch = html.match(/https:\/\/script\.google\.com\/macros\/s\/[^\s"'<>]+/i);
+      if (scriptMatch && scriptMatch[0]) {
+        return scriptMatch[0];
+      }
     }
     return current;
   }
@@ -76,6 +95,95 @@ app.get('/api/resolve-url', async (req, res) => {
     res.status(400).json({
       ok: false,
       error: err instanceof Error ? err.message : 'Gagal menyelesaikan shortlink.',
+    });
+  }
+});
+
+app.post('/api/gas-proxy', async (req, res) => {
+  const { url, method, body } = (req.body || {}) as {
+    url?: string;
+    method?: 'GET' | 'POST';
+    body?: Record<string, unknown>;
+  };
+  const targetUrl = String(url || '').trim();
+  if (!targetUrl) {
+    res.status(400).json({ ok: false, error: 'URL Google Apps Script wajib diisi.' });
+    return;
+  }
+
+  try {
+    const resolved = await resolveShortlinkTarget(targetUrl);
+    const parsed = new URL(resolved);
+
+    if (parsed.hostname === 'docs.google.com') {
+      res.json({
+        ok: false,
+        error:
+          'Link tersebut adalah Google Spreadsheet, bukan URL Web App Google Apps Script (/exec). Buka Extensions > Apps Script di Spreadsheet Anda, lalu Deploy > Web App dan salin URL /exec.',
+      });
+      return;
+    }
+    if (parsed.hostname === 'script.google.com' && !parsed.pathname.includes('/macros/')) {
+      res.json({
+        ok: false,
+        error:
+          'Link tersebut adalah halaman editor Apps Script, bukan URL Web App (/exec). Klik Deploy > New deployment > Web App lalu salin URL berakhiran /exec.',
+      });
+      return;
+    }
+
+    const reqMethod = method === 'POST' ? 'POST' : 'GET';
+    const upstreamResp = await fetch(resolved, {
+      method: reqMethod,
+      redirect: 'follow',
+      headers:
+        reqMethod === 'POST'
+          ? { 'Content-Type': 'text/plain;charset=utf-8' }
+          : undefined,
+      body: reqMethod === 'POST' ? JSON.stringify(body || {}) : undefined,
+    });
+
+    const finalUrl = upstreamResp.url || resolved;
+    const text = await upstreamResp.text();
+
+    if (
+      upstreamResp.status === 401 ||
+      upstreamResp.status === 403 ||
+      finalUrl.includes('accounts.google.com') ||
+      text.includes('accounts.google.com/ServiceLogin') ||
+      text.includes("window['ppConfig']") ||
+      text.includes('ppConfig')
+    ) {
+      const isWorkspaceDomainUrl = resolved.includes('/a/macros/');
+      res.json({
+        ok: false,
+        error: isWorkspaceDomainUrl
+          ? 'Akses Web App Google Apps Script ditolak (HTTP 401 — domain Workspace membatasi akses publik). Solusi: buka Google Sheets & Apps Script menggunakan akun @gmail.com biasa, jalankan setupInitialDatabase(), lalu Deploy > New deployment > Web App dengan Execute as: Me dan Who has access: Anyone.'
+          : 'Akses Web App Google Apps Script ditolak (HTTP 401). Pastikan: (1) Klik Deploy > Manage deployments > Execute as: Me dan Who has access: Anyone (Siapa saja), (2) Gunakan URL berakhiran /exec (bukan /dev), dan (3) Jika Anda memakai akun Google Workspace sekolah/kantor yang memblokir akses publik, deploy Web App menggunakan akun @gmail.com pribadi.',
+      });
+      return;
+    }
+
+    try {
+      const json = JSON.parse(text);
+      res.json(json);
+    } catch {
+      const snippet = text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
+      res.json({
+        ok: false,
+        error:
+          upstreamResp.status === 404
+            ? 'URL Web App Google Apps Script tidak ditemukan (404). Periksa kembali URL /exec Anda.'
+            : `Respon Apps Script bukan JSON (HTTP ${upstreamResp.status}). Pastikan Code.gs sudah ditempel dan di-deploy sebagai Web App.${snippet ? ` (${snippet})` : ''}`,
+      });
+    }
+  } catch (err) {
+    res.json({
+      ok: false,
+      error:
+        err instanceof Error
+          ? `Gagal menghubungi Google Apps Script: ${err.message}`
+          : 'Gagal menghubungi Google Apps Script.',
     });
   }
 });

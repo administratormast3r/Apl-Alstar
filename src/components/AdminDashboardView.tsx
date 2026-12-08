@@ -1,8 +1,12 @@
 import {
+  Bell,
+  BellOff,
   Check,
   CheckCheck,
   CheckCircle2,
   Clock,
+  CloudDownload,
+  CloudUpload,
   Copy,
   Database,
   Download,
@@ -10,8 +14,10 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  FileDown,
   FileSpreadsheet,
   FileText,
+  HardDriveDownload,
   KeyRound,
   Link2,
   LogOut,
@@ -19,44 +25,51 @@ import {
   Plus,
   Printer,
   RefreshCw,
+  Timer,
   Trash2,
   UserPlus,
   Users,
 } from 'lucide-react';
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  CODE_GS_CHANGELOG,
-  CODE_GS_RELEASE_DATE,
-  CODE_GS_VERSION,
-  SHEETS_BLUEPRINT,
-  buildCodeGsSource,
-} from '../data/appsScriptBlueprint';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SHEETS_BLUEPRINT, buildCodeGsSource } from '../data/appsScriptBlueprint';
 import { ANGKATAN_LIST, TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
 import {
   AuthSession,
   adminBatchConfirmAlumni,
+  adminBatchDeleteAlumni,
   adminConfirmAlumni,
   adminDeleteAlumni,
   adminDeleteInfoReuni,
   adminSaveInfoReuni,
+  adminSetEmailNotif,
   adminUpdateAlumni,
   fetchAdminDashboard,
+  getAutoSyncEnabled,
+  getEmailNotifEnabled,
   getGasUrl,
+  getLastSyncAt,
+  getStoredSession,
   normalizePhone,
   resetDemoDatabase,
+  setAutoSyncEnabled,
   setGasUrl,
   setStoredSession,
   superAdminDeleteUser,
   superAdminResetPassword,
   superAdminSaveUser,
+  syncPullFromGas,
+  syncPushToGas,
   testGasConnection,
+  upgradeLocalSessionToGas,
 } from '../services/alumniService';
 import { AdminUser, AlumniRecord, InfoReuni, KategoriInfoReuni, UserRole } from '../types/alumni';
 import {
   exportAlumniToCsv,
   exportAlumniToExcel,
   exportAlumniToPdf,
+  exportDatabaseBackupJson,
   exportSingleAlumniToPdf,
+  printSingleAlumniDossier,
 } from '../utils/exportReports';
 
 interface AdminDashboardViewProps {
@@ -65,6 +78,7 @@ interface AdminDashboardViewProps {
   onDataMutated: () => void;
   onSelectAlumni: (record: AlumniRecord) => void;
   onOpenGoogleSheets: () => void;
+  onSessionUpdated?: (session: AuthSession) => void;
 }
 
 type DashboardTab = 'konfirmasi' | 'alumni' | 'agenda' | 'users' | 'blueprint';
@@ -75,6 +89,7 @@ export function AdminDashboardView({
   onDataMutated,
   onSelectAlumni,
   onOpenGoogleSheets,
+  onSessionUpdated,
 }: AdminDashboardViewProps) {
   const isSuperAdmin = session.user.role === 'Super Admin';
 
@@ -149,12 +164,27 @@ export function AdminDashboardView({
   const [gasCheckInfo, setGasCheckInfo] = useState<{
     ok: boolean;
     message: string;
-    remoteVersion?: string;
-    isLatestVersion?: boolean;
     resolvedUrl?: string;
     spreadsheetName?: string;
   } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string>('');
+
+  // Multi-select checkboxes & bulk operations
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [batchDeleteConfirmOpen, setBatchDeleteConfirmOpen] = useState(false);
+  const [batchDeleting, setBatchDeleting] = useState(false);
+
+  // Automatic Email Notification toggle
+  const [emailNotifEnabled, setEmailNotifEnabled] = useState<boolean>(() => getEmailNotifEnabled());
+  const [togglingEmailNotif, setTogglingEmailNotif] = useState(false);
+
+  // GS Push/Pull Sync & 10-minute auto-push timer
+  const [autoSyncEnabled, setAutoSyncState] = useState<boolean>(() => getAutoSyncEnabled());
+  const [secondsToNextSync, setSecondsToNextSync] = useState<number>(600);
+  const [syncingPush, setSyncingPush] = useState(false);
+  const [syncingPull, setSyncingPull] = useState(false);
+  const [lastSyncAt, setLastSyncAtState] = useState<string>(() => getLastSyncAt());
+  const syncingPushRef = useRef(false);
 
   const completeCodeGs = useMemo(() => buildCodeGsSource(), []);
 
@@ -166,16 +196,28 @@ export function AdminDashboardView({
       setAlumniList(data.alumni);
       setInfoList(data.infoReuni);
       setUsersList(data.users);
+      if (typeof data.emailNotifEnabled === 'boolean') {
+        setEmailNotifEnabled(data.emailNotifEnabled);
+      }
+      const latestSession = getStoredSession();
+      if (latestSession && latestSession.token !== session.token) {
+        onSessionUpdated?.(latestSession);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat dashboard.');
     } finally {
       setLoading(false);
     }
-  }, [session]);
+  }, [session, onSessionUpdated]);
 
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
+
+  useEffect(() => {
+    const validIds = new Set(alumniList.map((a) => a.id_alumni));
+    setSelectedIds((prev) => prev.filter((id) => validIds.has(id)));
+  }, [alumniList]);
 
   const sekolahOptions = useMemo(
     () =>
@@ -377,15 +419,40 @@ export function AdminDashboardView({
   const handleSaveGasConnection = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    setNotice('');
     setGasUrl(gasUrlInput);
 
-    setNotice(
-      gasUrlInput.trim()
-        ? 'Link Google Apps Script disimpan. Aplikasi sekarang terhubung ke Google Spreadsheet yang tertaut di Code.gs Anda.'
-        : 'Mode Simulasi Lokal diaktifkan.'
-    );
+    if (gasUrlInput.trim()) {
+      setTestingGas(true);
+      const check = await testGasConnection(gasUrlInput);
+      setGasCheckInfo(check);
+      setTestingGas(false);
 
-    loadDashboard();
+      let activeSession = session;
+      if (session.token.startsWith('local-demo-')) {
+        try {
+          activeSession = await upgradeLocalSessionToGas(session);
+          if (activeSession.token !== session.token) {
+            onSessionUpdated?.(activeSession);
+          }
+        } catch {
+          // Tetap lanjutkan agar pesan kesalahan dari dashboard GS tampil jelas bila login berbeda
+        }
+      }
+
+      setNotice(
+        check.ok
+          ? 'DB & Google Apps Script berhasil terhubung! Akun Super Admin siap digunakan: admin@tarakanita.sch.id | Kata sandi: @Admin123456.'
+          : 'Link Google Apps Script disimpan. Periksa hasil uji koneksi di bawah lalu pastikan deployment Web App aktif.'
+      );
+      await loadDashboard();
+      onDataMutated();
+      return;
+    }
+
+    setGasCheckInfo(null);
+    setNotice('Mode Simulasi Lokal diaktifkan.');
+    await loadDashboard();
     onDataMutated();
   };
 
@@ -401,6 +468,186 @@ export function AdminDashboardView({
     await navigator.clipboard.writeText(text);
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(''), 2000);
+  };
+
+  const handleSyncPush = useCallback(
+    async (isAuto = false) => {
+      if (syncingPushRef.current) return;
+      if (!getGasUrl()) {
+        if (!isAuto) {
+          setError(
+            'Link Google Apps Script (GS) belum diatur. Silakan isi Link GS di tab Google Sheets & Code.gs.'
+          );
+        }
+        return;
+      }
+      syncingPushRef.current = true;
+      setSyncingPush(true);
+      if (!isAuto) setError('');
+      try {
+        const res = await syncPushToGas(session, alumniList.length > 0 ? alumniList : undefined);
+        setLastSyncAtState(res.syncedAt);
+        setSecondsToNextSync(600);
+        setNotice(
+          isAuto
+            ? `[Auto-Sync 10 Menit] ${res.message}`
+            : res.message
+        );
+      } catch (err) {
+        if (!isAuto) {
+          setError(err instanceof Error ? err.message : 'Gagal mengirim data ke Google Sheets.');
+        }
+      } finally {
+        syncingPushRef.current = false;
+        setSyncingPush(false);
+      }
+    },
+    [session, alumniList]
+  );
+
+  const handleSyncPull = async () => {
+    if (!getGasUrl()) {
+      setError(
+        'Link Google Apps Script (GS) belum diatur. Silakan isi Link GS di tab Google Sheets & Code.gs.'
+      );
+      return;
+    }
+    setSyncingPull(true);
+    setError('');
+    try {
+      const res = await syncPullFromGas(session);
+      setAlumniList(res.alumni);
+      setInfoList(res.infoReuni);
+      setUsersList(res.users);
+      if (typeof res.emailNotifEnabled === 'boolean') {
+        setEmailNotifEnabled(res.emailNotifEnabled);
+      }
+      setLastSyncAtState(res.syncedAt);
+      setSecondsToNextSync(600);
+      setNotice(res.message);
+      onDataMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menarik data dari Google Sheets.');
+    } finally {
+      setSyncingPull(false);
+    }
+  };
+
+  const handleToggleAutoSync = () => {
+    const next = !autoSyncEnabled;
+    setAutoSyncState(next);
+    setAutoSyncEnabled(next);
+    if (next) {
+      setSecondsToNextSync(600);
+      setNotice('Sinkronisasi otomatis kirim data ke GS setiap 10 menit DIAKTIFKAN.');
+    } else {
+      setNotice('Sinkronisasi otomatis 10 menit DINONAKTIFKAN.');
+    }
+  };
+
+  useEffect(() => {
+    if (!autoSyncEnabled || !getGasUrl()) return;
+    const interval = window.setInterval(() => {
+      setSecondsToNextSync((prev) => {
+        if (prev <= 1) {
+          void handleSyncPush(true);
+          return 600;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [autoSyncEnabled, handleSyncPush]);
+
+  const handleToggleEmailNotif = async () => {
+    setTogglingEmailNotif(true);
+    setError('');
+    try {
+      const res = await adminSetEmailNotif(session, !emailNotifEnabled);
+      setEmailNotifEnabled(res.enabled);
+      setNotice(res.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengubah pengaturan notifikasi email.');
+    } finally {
+      setTogglingEmailNotif(false);
+    }
+  };
+
+  const handleManualBackupJson = () => {
+    const fileName = exportDatabaseBackupJson({
+      alumni: alumniList,
+      infoReuni: infoList,
+      source: getGasUrl() ? 'google_sheets' : 'local_demo',
+      exportedBy: `${session.user.nama_lengkap} (${session.user.role})`,
+      scopeLabel: isSuperAdmin
+        ? 'Seluruh Unit Yayasan Tarakanita'
+        : `Angkatan ${session.user.angkatan_pic}`,
+    });
+    setNotice(
+      `Backup database manual berhasil diunduh ke arsip lokal (${fileName}) berisi ${alumniList.length} data alumni dan ${infoList.length} agenda.`
+    );
+  };
+
+  const selectedRecords = useMemo(
+    () => alumniList.filter((a) => selectedIds.includes(a.id_alumni)),
+    [alumniList, selectedIds]
+  );
+
+  const allFilteredSelected =
+    filteredAlumni.length > 0 &&
+    filteredAlumni.every((a) => selectedIds.includes(a.id_alumni));
+
+  const toggleSelectAllFiltered = () => {
+    if (allFilteredSelected) {
+      const filteredSet = new Set(filteredAlumni.map((a) => a.id_alumni));
+      setSelectedIds((prev) => prev.filter((id) => !filteredSet.has(id)));
+    } else {
+      const merged = new Set([...selectedIds, ...filteredAlumni.map((a) => a.id_alumni)]);
+      setSelectedIds(Array.from(merged));
+    }
+  };
+
+  const toggleSelectOne = (idAlumni: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(idAlumni) ? prev.filter((id) => id !== idAlumni) : [...prev, idAlumni]
+    );
+  };
+
+  const handleBulkExportCsv = () => {
+    if (selectedRecords.length === 0) return;
+    exportAlumniToCsv(selectedRecords, `${activeFilterLabel}-Terpilih-${selectedRecords.length}`);
+    setNotice(`${selectedRecords.length} data alumni terpilih berhasil diekspor ke format CSV.`);
+  };
+
+  const handleBulkExportPdf = async () => {
+    if (selectedRecords.length === 0) return;
+    await exportAlumniToPdf(selectedRecords, `${activeFilterLabel}-Terpilih-${selectedRecords.length}`);
+    setNotice(`${selectedRecords.length} data alumni terpilih berhasil diunduh sebagai laporan PDF.`);
+  };
+
+  const confirmBatchDeleteAlumni = async () => {
+    if (selectedIds.length === 0) return;
+    setBatchDeleting(true);
+    setError('');
+    try {
+      const deletedCount = await adminBatchDeleteAlumni(session, selectedIds);
+      setNotice(`${deletedCount} data alumni terpilih berhasil dihapus secara massal.`);
+      setSelectedIds([]);
+      setBatchDeleteConfirmOpen(false);
+      await loadDashboard();
+      onDataMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghapus data alumni terpilih.');
+      setBatchDeleteConfirmOpen(false);
+    } finally {
+      setBatchDeleting(false);
+    }
+  };
+
+  const formatCountdown = (totalSeconds: number) => {
+    const mins = Math.floor(totalSeconds / 60);
+    const secs = totalSeconds % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
   const verifiedCount = alumniList.filter((a) => a.status_verifikasi === 'Terverifikasi').length;
@@ -428,7 +675,16 @@ export function AdminDashboardView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleManualBackupJson}
+            className="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-200 inline-flex items-center gap-1.5 cursor-pointer"
+            title="Backup manual seluruh database alumni & agenda ke file JSON"
+          >
+            <HardDriveDownload className="w-3.5 h-3.5 text-[#3E92CC]" />
+            <span>Backup JSON</span>
+          </button>
           <button
             type="button"
             onClick={loadDashboard}
@@ -451,6 +707,94 @@ export function AdminDashboardView({
         </div>
       </div>
 
+      {/* Bar Kontrol Sinkronisasi GS (Kirim / Tarik / Auto 10 Menit) & Notifikasi Email */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            disabled={syncingPush || !getGasUrl()}
+            onClick={() => handleSyncPush(false)}
+            className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            title="Kirim (push) data alumni ke database Google Sheets via GS"
+          >
+            <CloudUpload className="w-4 h-4 text-[#F4B400] dark:text-[#0A2463]" />
+            <span>{syncingPush ? 'Mengirim ke GS...' : 'Kirim Data ke GS'}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={syncingPull || !getGasUrl()}
+            onClick={handleSyncPull}
+            className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-100 inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            title="Tarik (pull) data terbaru dari Google Sheets via GS"
+          >
+            <CloudDownload className="w-4 h-4 text-[#3E92CC]" />
+            <span>{syncingPull ? 'Menarik dari GS...' : 'Tarik Data dari GS'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleAutoSync}
+            className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors tabular-nums ${
+              autoSyncEnabled && getGasUrl()
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+            }`}
+            title="Kirim data otomatis ke Google Sheets setiap 10 menit"
+          >
+            <Timer className="w-3.5 h-3.5" />
+            <span>
+              Auto-Kirim 10 Menit: {autoSyncEnabled ? 'Aktif' : 'Nonaktif'}
+              {autoSyncEnabled && getGasUrl() ? ` (${formatCountdown(secondsToNextSync)})` : ''}
+            </span>
+          </button>
+
+          {lastSyncAt && (
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              Sinkron terakhir:{' '}
+              {new Date(lastSyncAt).toLocaleTimeString('id-ID', {
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </span>
+          )}
+        </div>
+
+        {/* Toggle Notifikasi Email Otomatis */}
+        <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 xl:pt-0 border-t xl:border-t-0 border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-2 text-xs">
+            {emailNotifEnabled ? (
+              <Bell className="w-4 h-4 text-[#3E92CC] shrink-0" />
+            ) : (
+              <BellOff className="w-4 h-4 text-slate-400 shrink-0" />
+            )}
+            <span className="font-medium text-slate-700 dark:text-slate-200">
+              Notifikasi Email Alumni Baru:
+            </span>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={emailNotifEnabled}
+            disabled={togglingEmailNotif}
+            onClick={handleToggleEmailNotif}
+            className={`min-h-[36px] px-3.5 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors disabled:opacity-60 ${
+              emailNotifEnabled
+                ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 border-[#0A2463] dark:border-[#3E92CC]'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+            }`}
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${
+                emailNotifEnabled ? 'bg-[#F4B400] dark:bg-[#0A2463]' : 'bg-slate-400'
+              }`}
+            />
+            <span>{emailNotifEnabled ? 'Aktif' : 'Nonaktif'}</span>
+          </button>
+        </div>
+      </div>
+
       {!getGasUrl() && (
         <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="text-xs sm:text-sm text-amber-950 dark:text-amber-100">
@@ -458,7 +802,7 @@ export function AdminDashboardView({
               Mode Simulasi Lokal Aktif — Google Apps Script (GS) Belum Terhubung
             </p>
             <p className="text-xs text-amber-800 dark:text-amber-200/90 mt-0.5">
-              Anda sudah bisa mengakses seluruh menu Admin. Jika Google Spreadsheet &amp; Code.gs sudah siap, cukup masukkan <strong>1 Link GS</strong> di tab <em>Google Sheets &amp; Code.gs</em>.
+              Anda sudah bisa mengakses seluruh menu Admin. Masukkan <strong>Link Web App GS</strong> di tab <em>Google Sheets &amp; Code.gs</em> untuk mengaktifkan tombol Kirim &amp; Tarik Data serta sinkronisasi otomatis 10 menit.
             </p>
           </div>
           <button
@@ -466,7 +810,7 @@ export function AdminDashboardView({
             onClick={() => setActiveTab('blueprint')}
             className="min-h-[38px] px-4 py-2 rounded-xl bg-[#0A2463] dark:bg-[#F4B400] text-white dark:text-[#0A2463] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Atur Link GS Sekarang
+            Atur Link GS
           </button>
         </div>
       )}
@@ -552,8 +896,42 @@ export function AdminDashboardView({
       )}
 
       {error && (
-        <div className="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 text-red-800 dark:text-red-200 text-xs sm:text-sm font-medium px-4 py-3 rounded-xl">
-          {error}
+        <div className="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 text-red-800 dark:text-red-200 text-xs sm:text-sm font-medium px-4 py-3 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <span>{error}</span>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {getGasUrl() && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('blueprint')}
+                  className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-red-200 dark:border-red-700 text-red-800 dark:text-red-200 text-xs font-semibold cursor-pointer"
+                >
+                  Periksa Link GS
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGasUrl('');
+                    setGasUrlInput('');
+                    setError('');
+                    setNotice('Beralih ke Mode Simulasi Lokal.');
+                    loadDashboard();
+                    onDataMutated();
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold cursor-pointer"
+                >
+                  Pakai Mode Lokal
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setError('')}
+              className="text-xs underline cursor-pointer"
+            >
+              Tutup
+            </button>
+          </div>
         </div>
       )}
 
@@ -705,11 +1083,20 @@ export function AdminDashboardView({
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => exportSingleAlumniToPdf(item, { includePrivate: true })}
+                        onClick={() => printSingleAlumniDossier(item, { includePrivate: true })}
                         className="text-xs font-semibold text-[#0A2463] dark:text-sky-200 hover:text-[#3E92CC] inline-flex items-center gap-1 cursor-pointer"
-                        title="Cetak PDF Data Diri untuk Arsip Sekolah"
+                        title="Print Lembar Pemberkasan Alumni"
                       >
                         <Printer className="w-3.5 h-3.5" />
+                        <span>Print</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => exportSingleAlumniToPdf(item, { includePrivate: true })}
+                        className="text-xs font-semibold text-[#0A2463] dark:text-sky-200 hover:text-[#3E92CC] inline-flex items-center gap-1 cursor-pointer"
+                        title="Unduh PDF Data Diri untuk Pemberkasan"
+                      >
+                        <FileDown className="w-3.5 h-3.5" />
                         <span>PDF</span>
                       </button>
                       <button
@@ -891,10 +1278,62 @@ export function AdminDashboardView({
                     <FileText className="w-4 h-4" />
                     <span>Cetak PDF</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={handleManualBackupJson}
+                    className="min-h-[42px] px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                    title="Simpan arsip cadangan seluruh database ke file JSON lokal"
+                  >
+                    <HardDriveDownload className="w-4 h-4" />
+                    <span>Backup Database (.json)</span>
+                  </button>
                 </div>
               </div>
             </div>
           </div>
+
+          {/* Bulk Operations Bar */}
+          {selectedIds.length > 0 && (
+            <div className="bg-[#0A2463] dark:bg-sky-950 border border-[#0A2463] dark:border-sky-700 text-white rounded-2xl px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-xs sm:text-sm font-semibold tabular-nums">
+                <CheckCheck className="w-4 h-4 text-[#F4B400]" />
+                <span>{selectedIds.length} data alumni terpilih</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleBulkExportPdf}
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#F4B400] text-[#0A2463] hover:bg-[#DDA300] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Ekspor ke PDF ({selectedRecords.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleBulkExportCsv}
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-white text-[#0A2463] hover:bg-sky-50 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Ekspor ke CSV ({selectedRecords.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBatchDeleteConfirmOpen(true)}
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Hapus Terpilih ({selectedIds.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds([])}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold cursor-pointer"
+                >
+                  Batal Pilih
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Data Table */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
@@ -911,6 +1350,15 @@ export function AdminDashboardView({
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-800/80 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      <th className="py-3 pl-4 pr-2 w-10">
+                        <input
+                          type="checkbox"
+                          checked={allFilteredSelected}
+                          onChange={toggleSelectAllFiltered}
+                          aria-label="Pilih semua alumni yang tampil"
+                          className="w-4 h-4 rounded border-slate-300 text-[#0A2463] focus:ring-[#3E92CC] cursor-pointer"
+                        />
+                      </th>
                       <th className="py-3 px-4">Nama &amp; Kontak Pribadi (Admin View)</th>
                       <th className="py-3 px-4">Angkatan &amp; Jurusan</th>
                       <th className="py-3 px-4">Studi Lanjut</th>
@@ -920,8 +1368,26 @@ export function AdminDashboardView({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-                    {filteredAlumni.map((item) => (
-                      <tr key={item.id_alumni} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    {filteredAlumni.map((item) => {
+                      const isChecked = selectedIds.includes(item.id_alumni);
+                      return (
+                      <tr
+                        key={item.id_alumni}
+                        className={
+                          isChecked
+                            ? 'bg-sky-50/70 dark:bg-sky-950/30'
+                            : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
+                        }
+                      >
+                        <td className="py-3.5 pl-4 pr-2 align-top">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleSelectOne(item.id_alumni)}
+                            aria-label={`Pilih ${item.nama_lengkap}`}
+                            className="w-4 h-4 mt-1 rounded border-slate-300 text-[#0A2463] focus:ring-[#3E92CC] cursor-pointer"
+                          />
+                        </td>
                         <td className="py-3.5 px-4">
                           <button
                             type="button"
@@ -1008,11 +1474,20 @@ export function AdminDashboardView({
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
+                              onClick={() => printSingleAlumniDossier(item, { includePrivate: true })}
+                              className="min-h-[34px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#3E92CC] bg-[#F8FAFC] dark:bg-slate-800 text-xs font-semibold text-[#0A2463] dark:text-sky-200 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                              title="Print langsung lembar pemberkasan data alumni"
+                            >
+                              <Printer className="w-3 h-3 text-[#3E92CC]" />
+                              <span>Print</span>
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => exportSingleAlumniToPdf(item, { includePrivate: true })}
                               className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
-                              title="Cetak PDF Data Diri Alumni untuk Arsip"
+                              title="Unduh PDF Data Diri Alumni untuk Pemberkasan"
                             >
-                              <Printer className="w-3 h-3 text-[#F4B400] dark:text-[#0A2463]" />
+                              <FileDown className="w-3 h-3 text-[#F4B400] dark:text-[#0A2463]" />
                               <span>PDF Data Diri</span>
                             </button>
                             <button
@@ -1046,7 +1521,8 @@ export function AdminDashboardView({
                           </div>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1379,12 +1855,9 @@ export function AdminDashboardView({
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                       Eksklusif Khusus Pengurus / Admin
                     </span>
-                    <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-[#0A2463] dark:text-sky-200 border border-sky-200 dark:border-sky-800">
-                      Code.gs v{CODE_GS_VERSION}
-                    </span>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
-                    Link Database Google Spreadsheet sudah tertanam langsung di dalam <strong>Code.gs</strong> (otomatis terikat via <em>Extensions &gt; Apps Script</em> atau variabel <code className="font-mono">SPREADSHEET_LINK</code>). Di aplikasi web ini Anda <strong>cukup memasukkan Link Web App GS</strong> saja (mendukung URL penuh maupun <strong>s.id</strong>).
+                    Masukkan <strong>Link Web App Google Apps Script</strong> (/exec atau shortlink s.id / bit.ly) untuk menghubungkan dashboard dengan Google Sheets Anda.
                   </p>
                 </div>
               </div>
@@ -1420,7 +1893,7 @@ export function AdminDashboardView({
                     className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#3E92CC] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
-                    <span>{testingGas ? 'Menguji...' : 'Uji & Cek Versi'}</span>
+                    <span>{testingGas ? 'Menguji...' : 'Uji Koneksi'}</span>
                   </button>
                   <button
                     type="submit"
@@ -1461,19 +1934,6 @@ export function AdminDashboardView({
                 {gasCheckInfo.resolvedUrl && (
                   <p className="text-[11px] font-mono break-all">
                     Shortlink terurai ke: {gasCheckInfo.resolvedUrl}
-                  </p>
-                )}
-                {gasCheckInfo.remoteVersion && (
-                  <p
-                    className={
-                      gasCheckInfo.isLatestVersion
-                        ? 'text-emerald-700 dark:text-emerald-300 font-bold'
-                        : 'text-amber-800 dark:text-amber-300 font-bold'
-                    }
-                  >
-                    {gasCheckInfo.isLatestVersion
-                      ? `Status Versi: Code.gs di server sudah terbaru (v${CODE_GS_VERSION}).`
-                      : `Perlu Pembaruan: Server GS masih memakai ${gasCheckInfo.remoteVersion}. Salin ulang Code.gs v${CODE_GS_VERSION} di bawah dan deploy ulang.`}
                   </p>
                 )}
               </div>
@@ -1554,20 +2014,15 @@ export function AdminDashboardView({
             })}
           </section>
 
-          {/* Code.gs Complete Source & Version Changelog */}
+          {/* Code.gs Complete Source */}
           <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-display text-base font-bold text-[#0A2463] dark:text-sky-100">
-                    Google Apps Script (<span className="font-mono">Code.gs</span>) Lengkap
-                  </h3>
-                  <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950">
-                    v{CODE_GS_VERSION} · {CODE_GS_RELEASE_DATE}
-                  </span>
-                </div>
+                <h3 className="font-display text-base font-bold text-[#0A2463] dark:text-sky-100">
+                  Google Apps Script (<span className="font-mono">Code.gs</span>) Lengkap
+                </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  Skrip di bawah sudah <strong>lengkap &amp; siap pakai</strong> (termasuk <code>getSpreadsheet_()</code>, akun default <code>Administrator</code>, resolver <code>s.id</code>, format no. HP awalan 0, dan tautan Spreadsheet otomatis di sisi GS).
+                  Skrip di bawah sudah <strong>lengkap &amp; siap pakai</strong> (termasuk <code>getSpreadsheet_()</code>, akun default <code>Administrator</code>, resolver <code>s.id</code>, format no. HP awalan 0, sinkronisasi Push/Pull, dan aksi massal).
                 </p>
               </div>
               <button
@@ -1578,42 +2033,15 @@ export function AdminDashboardView({
                 {copiedKey === 'code_gs' ? (
                   <>
                     <Check className="w-3.5 h-3.5 text-[#F4B400] dark:text-[#0A2463]" />
-                    <span>Code.gs v{CODE_GS_VERSION} Tersalin</span>
+                    <span>Code.gs Tersalin</span>
                   </>
                 ) : (
                   <>
                     <Copy className="w-3.5 h-3.5" />
-                    <span>Salin Code.gs Lengkap (v{CODE_GS_VERSION})</span>
+                    <span>Salin Code.gs Lengkap</span>
                   </>
                 )}
               </button>
-            </div>
-
-            {/* Riwayat Versi Code.gs */}
-            <div className="px-5 py-3.5 bg-[#F8FAFC] dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 space-y-2">
-              <p className="text-xs font-bold text-[#0A2463] dark:text-sky-100">
-                Riwayat Versi &amp; Perubahan Code.gs:
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {CODE_GS_CHANGELOG.map((log) => (
-                  <div
-                    key={log.version}
-                    className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs space-y-1"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono font-bold text-[#0A2463] dark:text-[#F4B400]">
-                        v{log.version}
-                      </span>
-                      <span className="text-[11px] text-slate-400">{log.date}</span>
-                    </div>
-                    <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-slate-600 dark:text-slate-300">
-                      {log.notes.map((n, i) => (
-                        <li key={i}>{n}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
             </div>
 
             <pre className="p-5 bg-slate-950 text-slate-100 text-xs font-mono overflow-x-auto max-h-80 leading-relaxed">
@@ -2146,6 +2574,39 @@ export function AdminDashboardView({
                 className="min-h-[40px] px-5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
               >
                 Ya, Hapus Permanen
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: KONFIRMASI HAPUS MASSAL */}
+      {batchDeleteConfirmOpen && selectedIds.length > 0 && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <h3 className="font-display text-base font-bold text-red-600 dark:text-red-400 flex items-center gap-2">
+              <Trash2 className="w-5 h-5" />
+              <span>Hapus Massal ({selectedIds.length} Alumni)</span>
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+              Yakin ingin menghapus permanen <strong>{selectedIds.length} data alumni terpilih</strong>? Pastikan Anda telah mengunduh Backup JSON atau CSV apabila masih diperlukan.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={batchDeleting}
+                onClick={() => setBatchDeleteConfirmOpen(false)}
+                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={batchDeleting}
+                onClick={confirmBatchDeleteAlumni}
+                className="min-h-[40px] px-5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                {batchDeleting ? 'Menghapus...' : `Ya, Hapus ${selectedIds.length} Data`}
               </button>
             </div>
           </div>

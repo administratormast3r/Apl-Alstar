@@ -2,22 +2,27 @@
  * JEJAK TARKI — Google Apps Script Backend API (Web App)
  * Jaringan Sekolah Yayasan Tarakanita
  *
- * Versi Script : 2.6.0 (2026-12-08)
- * Catatan      : Link Database Spreadsheet ditanamkan langsung di dalam Code.gs
- *                (tidak perlu input link DB di aplikasi web).
+ * Versi Script : 2.7.0 (2026-12-08)
+ * Catatan      : File ini SUDAH LENGKAP dan siap ditempel ke Apps Script.
  *
- * CARA MENGHUBUNGKAN DATABASE SPREADSHEET:
- * - Cara 1 (Disarankan): Buka Google Spreadsheet database Anda > Extensions > Apps Script,
- *   tempel script ini, lalu jalankan setupInitialDatabase() sekali. Link DB otomatis tersimpan!
- * - Cara 2 (Script terpisah): Isi konstanta SPREADSHEET_LINK di bawah dengan URL Google Sheets
- *   atau shortlink s.id Anda.
+ * CARA MENGHUBUNGKAN DATABASE SPREADSHEET & DEPLOY WEB APP:
+ * - Langkah 1: Buka Google Spreadsheet database Anda > klik Extensions > Apps Script, tempel seluruh script ini.
+ * - Langkah 2: Pilih fungsi "setupInitialDatabase" di toolbar atas lalu klik "Run" SEKALI untuk membuat
+ *   3 tab (Data_Alumni, Users, Info_Reuni), mengunci link DB, memberi izin akses Google Sheets, dan membuat
+ *   akun Super Admin otomatis (admin@tarakanita.sch.id | @Admin123456).
+ * - Langkah 3: Klik Deploy > New deployment > pilih type "Web App".
+ *   Setel: Execute as = "Me", Who has access = "Anyone" (Siapa saja), lalu salin URL Web App (/exec).
+ *   (Catatan: Jika deploy menggunakan akun Google Workspace sekolah/institusi terkena HTTP 401,
+ *   gunakan akun @gmail.com pribadi untuk membuat/deploy script agar akses publik Anyone tidak diblokir.)
+ * - Opsional (Standalone): Isi konstanta SPREADSHEET_LINK di bawah hanya jika script tidak dibuat dari dalam Sheets.
  */
 
-const CODE_GS_VERSION = '2.6.0';
+const CODE_GS_VERSION = '2.7.1';
 const CODE_GS_RELEASE_DATE = '2026-12-08';
 
-// Tempel Link Google Spreadsheet / shortlink s.id / ID Spreadsheet di sini jika script dibuat terpisah:
-const SPREADSHEET_LINK = 'https://docs.google.com/spreadsheets/d/16bJ_C6tcGFlDmSEoUuWotzKmcxGSKn7IrsYFEDk24yM/edit?usp=sharing';
+// Kosongkan jika script dibuka dari menu Extensions > Apps Script di dalam Google Sheets Anda.
+// Isi hanya jika Anda membuat project Apps Script secara terpisah (standalone):
+const SPREADSHEET_LINK = '';
 
 const SHEET_NAMES = {
   ALUMNI: 'Data_Alumni',
@@ -50,14 +55,38 @@ const INFO_HEADERS = [
 
 function ensureDefaultAdminRow_(usersSheet) {
   if (!usersSheet) return;
-  if (usersSheet.getLastRow() <= 1) {
-    const defaultPass = '@Admin123456';
-    const defaultPassHash = hashPassword_(defaultPass);
-    const headers = getSheetHeaders_(usersSheet, USER_HEADERS);
+  const defaultEmail = 'admin@tarakanita.sch.id';
+  const defaultPass = '@Admin123456';
+  const defaultPassHash = hashPassword_(defaultPass);
+  const headers = getSheetHeaders_(usersSheet, USER_HEADERS);
+  const rows = sheetToObjects_(usersSheet);
+
+  let adminIdx = -1;
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i].email || '').toLowerCase().trim() === defaultEmail) {
+      adminIdx = i;
+      break;
+    }
+  }
+
+  if (adminIdx === -1) {
+    const usedIds = {};
+    for (let j = 0; j < rows.length; j++) {
+      if (rows[j].user_id) usedIds[String(rows[j].user_id)] = true;
+    }
+    let userId = 'USR-001';
+    if (usedIds[userId]) {
+      let seq = rows.length + 1;
+      while (usedIds['USR-' + String(seq).padStart(3, '0')]) {
+        seq++;
+      }
+      userId = 'USR-' + String(seq).padStart(3, '0');
+    }
+
     const rowObj = {
-      user_id: 'USR-001',
+      user_id: userId,
       nama_lengkap: 'Administrator',
-      email: 'admin@tarakanita.sch.id',
+      email: defaultEmail,
       password: defaultPass,
       password_hash: defaultPassHash,
       role: 'Super Admin',
@@ -68,11 +97,38 @@ function ensureDefaultAdminRow_(usersSheet) {
     usersSheet.appendRow(headers.map(function (h) {
       return rowObj[h] !== undefined ? rowObj[h] : '';
     }));
+    return;
+  }
+
+  const existing = rows[adminIdx];
+  const sheetRow = adminIdx + 2;
+  const hasPlain = String(existing.password || '').trim() !== '';
+  const hasHash = String(existing.password_hash || '').trim() !== '';
+
+  const setCell = function (colName, value) {
+    const colIdx = headers.indexOf(colName) + 1;
+    if (colIdx > 0) {
+      usersSheet.getRange(sheetRow, colIdx).setValue(value);
+    }
+  };
+
+  if (!existing.user_id) setCell('user_id', 'USR-001');
+  if (!existing.nama_lengkap) setCell('nama_lengkap', 'Administrator');
+  if (existing.role !== 'Super Admin') setCell('role', 'Super Admin');
+  if (String(existing.angkatan_pic || '') !== 'ALL') setCell('angkatan_pic', 'ALL');
+  if (existing.status_akun !== 'Aktif') setCell('status_akun', 'Aktif');
+
+  if (!hasPlain && !hasHash) {
+    setCell('password', defaultPass);
+    setCell('password_hash', defaultPassHash);
+  } else if (hasPlain && !hasHash) {
+    setCell('password_hash', hashPassword_(String(existing.password)));
   }
 }
 
 /**
- * Menjalankan inisialisasi otomatis 3 tab + mengunci tautan Spreadsheet + akun Super Admin default.
+ * Jalankan fungsi ini SEKALI dari editor Apps Script untuk membuat 3 tab,
+ * mengunci tautan Spreadsheet ke Script Properties, & membuat akun Super Admin default.
  */
 function setupInitialDatabase() {
   const ss = getSpreadsheet_();
@@ -127,7 +183,8 @@ function doGet(e) {
 
 function doPost(e) {
   try {
-    const body = JSON.parse(e.postData.contents || '{}');
+    const rawContents = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    const body = JSON.parse(rawContents);
     const action = body.action || '';
 
     switch (action) {
@@ -158,6 +215,18 @@ function doPost(e) {
       case 'adminDeleteAlumni':
         return jsonResponse_(handleAdminDeleteAlumni_(body.token, body.id_alumni));
 
+      case 'adminBatchDeleteAlumni':
+        return jsonResponse_(handleAdminBatchDeleteAlumni_(body.token, body.id_alumnis || []));
+
+      case 'adminSyncPush':
+        return jsonResponse_(handleAdminSyncPush_(body.token, body.alumni || []));
+
+      case 'adminSyncPull':
+        return jsonResponse_(handleGetAdminDashboard_(body.token));
+
+      case 'adminSetEmailNotif':
+        return jsonResponse_(handleAdminSetEmailNotif_(body.token, body.enabled));
+
       case 'superAdminDeleteUser':
         return jsonResponse_(handleSuperAdminDeleteUser_(body.token, body.user_id));
 
@@ -178,8 +247,13 @@ function doPost(e) {
 
 function handleGetPublicData_() {
   const ss = getSpreadsheet_();
-  const alumniRows = sheetToObjects_(ss.getSheetByName(SHEET_NAMES.ALUMNI));
-  const infoRows = sheetToObjects_(ss.getSheetByName(SHEET_NAMES.INFO));
+  const alumniSheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.ALUMNI, ALUMNI_HEADERS);
+  const usersSheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.USERS, USER_HEADERS);
+  const infoSheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.INFO, INFO_HEADERS);
+  ensureDefaultAdminRow_(usersSheet);
+
+  const alumniRows = sheetToObjects_(alumniSheet);
+  const infoRows = sheetToObjects_(infoSheet);
 
   const publicAlumni = alumniRows.map(function (row) {
     return {
@@ -332,7 +406,7 @@ function handleSubmitAlumni_(payload) {
     }
 
     sendFonnteNotification_(record, isUpdate);
-    sendEmailNotification_(record, isUpdate);
+    sendEmailNotification_(record, isUpdate, payload.send_email === false);
 
     return {
       ok: true,
@@ -341,7 +415,7 @@ function handleSubmitAlumni_(payload) {
       id_alumni: idAlumni,
       message: isUpdate
         ? 'Data alumni berhasil diperbarui. Status data Anda tetap tersimpan dan dapat ditinjau oleh Admin.'
-        : 'Pendaftaran alumni & Tracer Study berhasil disimpan dengan status "Menunggu Verifikasi". Pihak Humas / Koordinator Angkatan akan memeriksa dan mengonfirmasi data Anda sebelum diterbitkan di Direktori Resmi.'
+        : 'Pendaftaran alumni & Tracer Study berhasil disimpan dengan status "Menunggu Verifikasi". Admin Sekolah / Koordinator Angkatan akan mengonfirmasi data Anda sebelum diterbitkan di Direktori Resmi.'
     };
   } finally {
     lock.releaseLock();
@@ -349,7 +423,7 @@ function handleSubmitAlumni_(payload) {
 }
 
 /* =========================================================================
- * AUTHENTICATION, RBAC & SPREADSHEET SYNC ENDPOINTS
+ * AUTHENTICATION, RBAC & ADMIN SPREADSHEET SYNC ENDPOINTS
  * ========================================================================= */
 
 function handleSetSpreadsheetLink_(token, spreadsheetUrl) {
@@ -453,8 +527,13 @@ function handleGetAdminDashboard_(token) {
   const session = verifyToken_(token);
   const ss = getSpreadsheet_();
 
-  const allAlumni = sheetToObjects_(ss.getSheetByName(SHEET_NAMES.ALUMNI));
-  const allInfo = sheetToObjects_(ss.getSheetByName(SHEET_NAMES.INFO));
+  const alumniSheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.ALUMNI, ALUMNI_HEADERS);
+  const usersSheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.USERS, USER_HEADERS);
+  const infoSheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.INFO, INFO_HEADERS);
+  ensureDefaultAdminRow_(usersSheet);
+
+  const allAlumni = sheetToObjects_(alumniSheet);
+  const allInfo = sheetToObjects_(infoSheet);
 
   const isSuperAdmin = session.role === 'Super Admin';
   const filteredAlumni = isSuperAdmin
@@ -470,7 +549,7 @@ function handleGetAdminDashboard_(token) {
 
   let usersList = [];
   if (isSuperAdmin) {
-    usersList = sheetToObjects_(ss.getSheetByName(SHEET_NAMES.USERS)).map(function (u) {
+    usersList = sheetToObjects_(usersSheet).map(function (u) {
       return {
         user_id: u.user_id,
         nama_lengkap: u.nama_lengkap,
@@ -484,9 +563,15 @@ function handleGetAdminDashboard_(token) {
     });
   }
 
+  const props = PropertiesService.getScriptProperties();
+  const emailNotifEnabled = props.getProperty('DISABLE_EMAIL_NOTIF') !== 'true';
+
   return {
     ok: true,
     version: CODE_GS_VERSION,
+    spreadsheetName: ss.getName(),
+    spreadsheetUrl: ss.getUrl(),
+    emailNotifEnabled: emailNotifEnabled,
     alumni: filteredAlumni,
     infoReuni: filteredInfo.reverse(),
     users: usersList
@@ -687,6 +772,122 @@ function handleAdminDeleteAlumni_(token, idAlumni) {
   return { ok: true };
 }
 
+function handleAdminBatchDeleteAlumni_(token, idAlumnis) {
+  const session = verifyToken_(token);
+  if (!idAlumnis || !idAlumnis.length) return { ok: true, deletedCount: 0 };
+
+  const ss = getSpreadsheet_();
+  const sheet = ss.getSheetByName(SHEET_NAMES.ALUMNI);
+  const rows = sheetToObjects_(sheet);
+  const toDeleteMap = {};
+  for (let k = 0; k < idAlumnis.length; k++) {
+    toDeleteMap[idAlumnis[k]] = true;
+  }
+
+  let deletedCount = 0;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const r = rows[i];
+    if (toDeleteMap[r.id_alumni]) {
+      if (session.role !== 'Super Admin' && String(r.angkatan) !== String(session.angkatan_pic)) {
+        continue;
+      }
+      sheet.deleteRow(i + 2);
+      deletedCount++;
+    }
+  }
+  return { ok: true, deletedCount: deletedCount };
+}
+
+function handleAdminSyncPush_(token, incomingList) {
+  const session = verifyToken_(token);
+  if (!incomingList || !incomingList.length) {
+    return { ok: true, syncedCount: 0, message: 'Tidak ada data alumni untuk dikirim.' };
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getSpreadsheet_();
+    const sheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.ALUMNI, ALUMNI_HEADERS);
+    const rows = sheetToObjects_(sheet);
+    const phoneColIndex = ALUMNI_HEADERS.indexOf('no_whatsapp') + 1;
+
+    const existingById = {};
+    const existingByNorm = {};
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      existingById[r.id_alumni] = i;
+      const key = String(r.email || '').toLowerCase().trim() + '|' + normalizePhone_(String(r.no_whatsapp || ''));
+      existingByNorm[key] = i;
+    }
+
+    let updatedCount = 0;
+    let addedCount = 0;
+    const nowIso = new Date().toISOString();
+
+    for (let j = 0; j < incomingList.length; j++) {
+      const item = incomingList[j];
+      if (!item.nama_lengkap || !item.angkatan) continue;
+      if (session.role !== 'Super Admin' && String(item.angkatan) !== String(session.angkatan_pic)) {
+        continue;
+      }
+
+      const key = String(item.email || '').toLowerCase().trim() + '|' + normalizePhone_(String(item.no_whatsapp || ''));
+      let targetRowIndex = -1;
+      if (item.id_alumni && existingById[item.id_alumni] !== undefined) {
+        targetRowIndex = existingById[item.id_alumni];
+      } else if (existingByNorm[key] !== undefined) {
+        targetRowIndex = existingByNorm[key];
+      }
+
+      const cleanPhone = preservePhoneInput_(item.no_whatsapp || '');
+      const record = Object.assign({}, item, {
+        no_whatsapp: cleanPhone,
+        email: String(item.email || '').toLowerCase().trim(),
+        updated_at: item.updated_at || nowIso
+      });
+
+      const rowArray = ALUMNI_HEADERS.map(function (h) { return record[h] !== undefined ? record[h] : ''; });
+
+      if (targetRowIndex !== -1) {
+        const sheetRow = targetRowIndex + 2;
+        sheet.getRange(sheetRow, phoneColIndex).setNumberFormat('@');
+        sheet.getRange(sheetRow, 1, 1, ALUMNI_HEADERS.length).setValues([rowArray]);
+        updatedCount++;
+      } else {
+        const sheetRow = sheet.getLastRow() + 1;
+        sheet.getRange(sheetRow, phoneColIndex).setNumberFormat('@');
+        sheet.getRange(sheetRow, 1, 1, ALUMNI_HEADERS.length).setValues([rowArray]);
+        existingById[record.id_alumni] = rows.length;
+        addedCount++;
+      }
+    }
+
+    return {
+      ok: true,
+      version: CODE_GS_VERSION,
+      syncedCount: updatedCount + addedCount,
+      updatedCount: updatedCount,
+      addedCount: addedCount,
+      message: 'Kirim data berhasil! ' + (updatedCount + addedCount) + ' data alumni telah disinkronkan ke Google Sheets (' + addedCount + ' baru, ' + updatedCount + ' diperbarui).'
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleAdminSetEmailNotif_(token, enabled) {
+  verifyToken_(token);
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty('DISABLE_EMAIL_NOTIF', enabled ? 'false' : 'true');
+  return {
+    ok: true,
+    enabled: Boolean(enabled),
+    message: enabled
+      ? 'Notifikasi email otomatis pendaftaran alumni baru telah DIAKTIFKAN.'
+      : 'Notifikasi email otomatis pendaftaran alumni baru telah DINONAKTIFKAN.'
+  };
+}
+
 function handleSuperAdminDeleteUser_(token, userId) {
   const session = verifyToken_(token);
   if (session.role !== 'Super Admin') {
@@ -732,11 +933,7 @@ function sendFonnteNotification_(alumni, isUpdate) {
     UrlFetchApp.fetch('https://api.fonnte.com/send', {
       method: 'post',
       headers: { Authorization: token },
-      payload: {
-        target: waNumber,
-        message: pesan,
-        countryCode: '62'
-      },
+      payload: { target: waNumber, message: pesan, countryCode: '62' },
       muteHttpExceptions: true
     });
   } catch (e) {
@@ -744,7 +941,16 @@ function sendFonnteNotification_(alumni, isUpdate) {
   }
 }
 
-function sendEmailNotification_(alumni, isUpdate) {
+function sendEmailNotification_(alumni, isUpdate, isForceDisabled) {
+  if (isForceDisabled) {
+    Logger.log('Pengiriman email dilewati karena parameter send_email bernilai false.');
+    return;
+  }
+  const notifDisabled = PropertiesService.getScriptProperties().getProperty('DISABLE_EMAIL_NOTIF');
+  if (notifDisabled === 'true') {
+    Logger.log('Notifikasi email alumni dinonaktifkan oleh pengaturan Admin.');
+    return;
+  }
   if (!alumni.email) return;
   const subject = isUpdate
     ? '[JEJAK TARKI] Konfirmasi Pembaruan Data Alumni — ' + alumni.nama_lengkap
@@ -754,11 +960,8 @@ function sendEmailNotification_(alumni, isUpdate) {
     'Salam Tarakanita,\n\n' +
     'Terima kasih Kak ' + alumni.nama_lengkap + ' (' + (alumni.unit_sekolah || 'Sekolah Tarakanita') + ' · Angkatan ' + alumni.angkatan + ') ' +
     'telah melengkapi data pada portal JEJAK TARKI.\n\n' +
-    'Ringkasan Data:\n' +
-    '- ID Alumni: ' + alumni.id_alumni + '\n' +
-    '- Domisili: ' + alumni.kota_domisili + ', ' + alumni.negara_domisili + '\n' +
-    '- Pendidikan Lanjut: ' + alumni.status_studi + (alumni.nama_kampus ? ' - ' + alumni.nama_kampus : '') + '\n' +
-    '- Aktivitas / Karier: ' + alumni.status_aktivitas + (alumni.nama_perusahaan ? ' di ' + alumni.nama_perusahaan : '') + '\n\n' +
+    'ID Alumni: ' + alumni.id_alumni + '\n' +
+    'Domisili: ' + alumni.kota_domisili + ', ' + alumni.negara_domisili + '\n\n' +
     'Hormat kami,\nTim Humas & Pengurus Alumni Yayasan Tarakanita';
 
   try {
@@ -774,20 +977,16 @@ function sendAdminConfirmationNotification_(alumni, adminName) {
   if (fonnteToken && waNumber) {
     const pesan =
       'Salam Tarakanita! ✨\n\n' +
-      'Data profil Anda pada *JEJAK TARKI* telah *RESMI DIKONFIRMASI & DIVERIFIKASI* oleh ' + (adminName || 'Admin Sekolah') + '.\n\n' +
+      'Data profil Anda pada *JEJAK TARKI* telah *RESMI DIKONFIRMASI* oleh ' + (adminName || 'Admin Sekolah') + '.\n' +
       '• ID Alumni: ' + alumni.id_alumni + '\n' +
       '• Unit: ' + (alumni.unit_sekolah || 'Sekolah Tarakanita') + '\n' +
-      '• Status: Terverifikasi (Aktif di Direktori Publik)';
+      'Profil Anda kini aktif di Direktori Publik.';
 
     try {
       UrlFetchApp.fetch('https://api.fonnte.com/send', {
         method: 'post',
         headers: { Authorization: fonnteToken },
-        payload: {
-          target: waNumber,
-          message: pesan,
-          countryCode: '62'
-        },
+        payload: { target: waNumber, message: pesan, countryCode: '62' },
         muteHttpExceptions: true
       });
     } catch (e) {
@@ -799,8 +998,8 @@ function sendAdminConfirmationNotification_(alumni, adminName) {
     try {
       MailApp.sendEmail(
         alumni.email,
-        '[JEJAK TARKI] Selamat! Data Alumni Anda Telah Terverifikasi',
-        'Halo Kak ' + alumni.nama_lengkap + ', data Anda di JEJAK TARKI (ID: ' + alumni.id_alumni + ') telah selesai ditinjau dan dikonfirmasi oleh ' + (adminName || 'Admin Tarakanita') + '.'
+        '[JEJAK TARKI] Data Alumni Anda Telah Terverifikasi',
+        'Halo Kak ' + alumni.nama_lengkap + ', data Anda di JEJAK TARKI (ID: ' + alumni.id_alumni + ') telah dikonfirmasi oleh ' + (adminName || 'Admin Tarakanita') + '.'
       );
     } catch (e) {
       Logger.log('Email confirm error: ' + e.message);
@@ -855,7 +1054,6 @@ function resolveSpreadsheetId_(rawInput) {
 function getSpreadsheet_() {
   const props = PropertiesService.getScriptProperties();
 
-  // 1. Jika SPREADSHEET_LINK diisi/diubah langsung di dalam Code.gs
   const codeLink = String(SPREADSHEET_LINK || '').trim();
   if (codeLink) {
     const lastCodeLink = props.getProperty('CODE_SPREADSHEET_LINK') || '';
@@ -873,7 +1071,13 @@ function getSpreadsheet_() {
     }
   }
 
-  // 2. Gunakan SPREADSHEET_ID atau SPREADSHEET_URL yang tersimpan di Script Properties
+  const active = SpreadsheetApp.getActiveSpreadsheet();
+  if (active) {
+    props.setProperty('SPREADSHEET_ID', active.getId());
+    props.setProperty('SPREADSHEET_URL', active.getUrl());
+    return active;
+  }
+
   let id = props.getProperty('SPREADSHEET_ID') || '';
   if (!id) {
     const linkCandidate = props.getProperty('SPREADSHEET_URL') || '';
@@ -886,14 +1090,6 @@ function getSpreadsheet_() {
   }
   if (id) {
     return SpreadsheetApp.openById(id);
-  }
-
-  // 3. Jika script dibuat dari Extensions > Apps Script di dalam Google Sheets (Container-bound)
-  const active = SpreadsheetApp.getActiveSpreadsheet();
-  if (active) {
-    props.setProperty('SPREADSHEET_ID', active.getId());
-    props.setProperty('SPREADSHEET_URL', active.getUrl());
-    return active;
   }
 
   throw new Error(

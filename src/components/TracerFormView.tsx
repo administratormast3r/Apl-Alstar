@@ -18,7 +18,7 @@ interface TracerFormViewProps {
 }
 
 const INITIAL_FORM = {
-  unit_sekolah: 'SMA Tarakanita Citra Raya',
+  unit_sekolah: '',
   nama_lengkap: '',
   nama_panggilan: '',
   jenis_kelamin: 'Laki-laki' as JenisKelamin,
@@ -128,6 +128,14 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!form.unit_sekolah) {
+      setSubmitState({
+        submitting: false,
+        error: 'Silakan pilih Unit Sekolah Yayasan Tarakanita asal Anda terlebih dahulu.',
+        result: null,
+      });
+      return;
+    }
     setSubmitState({ submitting: true, error: '', result: null });
     try {
       const res = await submitAlumniForm(form);
@@ -285,7 +293,9 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
               <p className="font-semibold text-[#0A2463] dark:text-sky-100">
                 {lookupState.loadedRecord.nama_lengkap} (Angkatan {lookupState.loadedRecord.angkatan} · Lulus {lookupState.loadedRecord.tahun_lulus})
               </p>
-              <p className="text-slate-500 dark:text-slate-400">ID Alumni: {lookupState.loadedRecord.id_alumni}</p>
+              <p className="text-slate-500 dark:text-slate-400">
+                Unit: {lookupState.loadedRecord.unit_sekolah} · ID: {lookupState.loadedRecord.id_alumni}
+              </p>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="text-slate-500 dark:text-slate-400">Status Konfirmasi:</span>
@@ -322,30 +332,38 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
         <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
           <div className="border-b border-slate-100 dark:border-slate-800 pb-3">
             <h2 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
-              Bagian A · Identitas &amp; Kontak
+              Bagian A · Identitas, Unit Sekolah &amp; Kontak
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Nomor WhatsApp &amp; Email menjadi kunci verifikasi agar data tidak tercatat ganda.
+              Pilih unit sekolah asal agar profil Anda terkelompok rapi pada Direktori Yayasan Tarakanita. Nomor WhatsApp &amp; Email menjadi kunci anti-duplikasi.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                Asal Sekolah / Unit Yayasan Tarakanita *
+              <label
+                htmlFor="tracer-unit-sekolah"
+                className="block text-xs font-semibold text-[#0A2463] dark:text-sky-200 mb-1"
+              >
+                Pilih Unit Sekolah (Asal Yayasan Tarakanita) *
               </label>
               <select
+                id="tracer-unit-sekolah"
                 required
                 value={form.unit_sekolah}
                 onChange={(e) => setForm({ ...form, unit_sekolah: e.target.value })}
-                className="w-full min-h-[44px] px-3.5 text-sm bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC] font-medium"
+                className="w-full min-h-[44px] px-3.5 text-sm bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-[#3E92CC] dark:border-sky-600 rounded-xl focus:outline-none focus:border-[#0A2463] font-medium"
               >
+                <option value="">-- Pilih Unit Sekolah Yayasan Tarakanita --</option>
                 {TARAKANITA_SCHOOL_UNITS.map((unit) => (
                   <option key={unit} value={unit}>
                     {unit}
                   </option>
                 ))}
               </select>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                Data alumni otomatis dikelompokkan berdasarkan unit sekolah asal pada Direktori dan Rekap Admin.
+              </p>
             </div>
 
             <div>

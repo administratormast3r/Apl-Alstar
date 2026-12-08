@@ -1,4 +1,3 @@
-import { CODE_GS_VERSION } from '../data/appsScriptBlueprint';
 import {
   ANGKATAN_LIST,
   INITIAL_ALUMNI,
@@ -13,6 +12,10 @@ const STORAGE_KEYS = {
   INFO: 'jejak_tarki_info_v1',
   GAS_URL: 'jejak_tarki_gas_url_v1',
   RESOLVED_GAS_URL: 'jejak_tarki_resolved_gas_url_v1',
+  SPREADSHEET_URL: 'jejak_tarki_spreadsheet_url_v1',
+  EMAIL_NOTIF_ENABLED: 'jejak_tarki_email_notif_v1',
+  AUTO_SYNC_10M: 'jejak_tarki_auto_sync_10m_v1',
+  LAST_SYNC_AT: 'jejak_tarki_last_sync_at_v1',
   SESSION: 'jejak_tarki_session_v1',
 };
 
@@ -64,6 +67,47 @@ export function setGasUrl(url: string): void {
   } else {
     localStorage.setItem(STORAGE_KEYS.GAS_URL, normalized);
   }
+}
+
+export function getSpreadsheetUrl(): string {
+  return localStorage.getItem(STORAGE_KEYS.SPREADSHEET_URL) || '';
+}
+
+export function setSpreadsheetUrl(url: string): void {
+  const normalized = normalizeConnectionUrl(url);
+  if (!normalized) {
+    localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_URL);
+  } else {
+    localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, normalized);
+  }
+}
+
+export function getEmailNotifEnabled(): boolean {
+  const raw = localStorage.getItem(STORAGE_KEYS.EMAIL_NOTIF_ENABLED);
+  if (raw === null) return true;
+  return raw !== 'false';
+}
+
+export function setEmailNotifEnabledLocal(enabled: boolean): void {
+  localStorage.setItem(STORAGE_KEYS.EMAIL_NOTIF_ENABLED, enabled ? 'true' : 'false');
+}
+
+export function getAutoSyncEnabled(): boolean {
+  const raw = localStorage.getItem(STORAGE_KEYS.AUTO_SYNC_10M);
+  if (raw === null) return true;
+  return raw !== 'false';
+}
+
+export function setAutoSyncEnabled(enabled: boolean): void {
+  localStorage.setItem(STORAGE_KEYS.AUTO_SYNC_10M, enabled ? 'true' : 'false');
+}
+
+export function getLastSyncAt(): string {
+  return localStorage.getItem(STORAGE_KEYS.LAST_SYNC_AT) || '';
+}
+
+export function setLastSyncAt(iso: string): void {
+  if (iso) localStorage.setItem(STORAGE_KEYS.LAST_SYNC_AT, iso);
 }
 
 async function resolveGasEndpoint(rawUrl: string): Promise<string> {
@@ -177,29 +221,133 @@ export function resetDemoDatabase(): void {
   saveLocal(STORAGE_KEYS.INFO, INITIAL_INFO_REUNI);
 }
 
+function validateResolvedGasUrl(endpoint: string): void {
+  if (!endpoint) {
+    throw new Error('URL Google Apps Script belum diisi.');
+  }
+  try {
+    const parsed = new URL(endpoint);
+    if (parsed.hostname === 'docs.google.com') {
+      throw new Error(
+        'Link tersebut adalah Google Spreadsheet, bukan URL Web App Google Apps Script (/exec). Buka Extensions > Apps Script di Spreadsheet Anda, klik Deploy > Web App, lalu salin URL berakhiran /exec.'
+      );
+    }
+    if (parsed.hostname === 'script.google.com' && !parsed.pathname.includes('/macros/')) {
+      throw new Error(
+        'Link tersebut adalah halaman editor Apps Script, bukan URL Web App (/exec). Klik Deploy > New deployment > Web App lalu salin URL berakhiran /exec.'
+      );
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('Link tersebut')) {
+      throw err;
+    }
+    throw new Error('Format URL Google Apps Script tidak valid. Pastikan diawali https:// dan mengarah ke URL Web App /exec.');
+  }
+}
+
+async function callGasViaProxy<T>(
+  url: string,
+  method: 'GET' | 'POST',
+  body?: Record<string, unknown>
+): Promise<T> {
+  const res = await fetch('/api/gas-proxy', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url, method, body }),
+  });
+  if (!res.ok) {
+    throw new Error(`Proxy Apps Script merespons HTTP ${res.status}.`);
+  }
+  const json = await res.json();
+  if (!json.ok) {
+    throw new Error(json.error || 'Terjadi kesalahan pada API Apps Script.');
+  }
+  return json as T;
+}
+
+function formatGasNetworkError(err: unknown, originalUrl: string): Error {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  if (/failed to fetch|networkerror|load failed|fetch/i.test(msg)) {
+    const extraHint = originalUrl.includes('/dev')
+      ? ' URL Anda berakhiran /dev (khusus pemilik script); gantilah dengan URL deployment produksi berakhiran /exec.'
+      : '';
+    return new Error(
+      `Tidak dapat terhubung ke Google Apps Script (${msg}). Pastikan koneksi internet aktif, URL berakhiran /exec, dan saat Deploy Web App opsi "Who has access" disetel ke "Anyone (Siapa saja)".${extraHint}`
+    );
+  }
+  return err instanceof Error ? err : new Error(msg || 'Gagal menghubungi Google Apps Script.');
+}
+
 async function callGasGet<T>(gasUrl: string, params: Record<string, string>): Promise<T> {
   const endpoint = await resolveGasEndpoint(gasUrl);
+  validateResolvedGasUrl(endpoint);
   const query = new URLSearchParams(params).toString();
   const sep = endpoint.includes('?') ? '&' : '?';
-  const res = await fetch(`${endpoint}${sep}${query}`, { redirect: 'follow' });
-  if (!res.ok) throw new Error('Gagal menghubungi Google Apps Script.');
-  const json = await res.json();
-  if (!json.ok) throw new Error(json.error || 'Terjadi kesalahan pada API Apps Script.');
-  return json as T;
+  const targetUrl = `${endpoint}${sep}${query}`;
+
+  try {
+    const res = await fetch(targetUrl, { redirect: 'follow' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'Terjadi kesalahan pada API Apps Script.');
+    return json as T;
+  } catch (directErr) {
+    if (
+      directErr instanceof Error &&
+      !directErr.message.startsWith('HTTP ') &&
+      !/failed to fetch|networkerror|load failed|json|unexpected token/i.test(directErr.message)
+    ) {
+      throw directErr;
+    }
+    try {
+      return await callGasViaProxy<T>(targetUrl, 'GET');
+    } catch (proxyErr) {
+      if (
+        proxyErr instanceof Error &&
+        !/failed to fetch|proxy apps script/i.test(proxyErr.message)
+      ) {
+        throw proxyErr;
+      }
+      throw formatGasNetworkError(directErr, endpoint);
+    }
+  }
 }
 
 async function callGasPost<T>(gasUrl: string, body: Record<string, unknown>): Promise<T> {
   const endpoint = await resolveGasEndpoint(gasUrl);
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    redirect: 'follow',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // menghindari preflight CORS di Google Apps Script
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error('Gagal mengirim permintaan ke Google Apps Script.');
-  const json = await res.json();
-  if (!json.ok) throw new Error(json.error || 'Operasi Apps Script gagal.');
-  return json as T;
+  validateResolvedGasUrl(endpoint);
+
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // menghindari preflight CORS di Google Apps Script
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'Operasi Apps Script gagal.');
+    return json as T;
+  } catch (directErr) {
+    if (
+      directErr instanceof Error &&
+      !directErr.message.startsWith('HTTP ') &&
+      !/failed to fetch|networkerror|load failed|json|unexpected token/i.test(directErr.message)
+    ) {
+      throw directErr;
+    }
+    try {
+      return await callGasViaProxy<T>(endpoint, 'POST', body);
+    } catch (proxyErr) {
+      if (
+        proxyErr instanceof Error &&
+        !/failed to fetch|proxy apps script/i.test(proxyErr.message)
+      ) {
+        throw proxyErr;
+      }
+      throw formatGasNetworkError(directErr, endpoint);
+    }
+  }
 }
 
 function normalizeRecord(r: AlumniRecord): AlumniRecord {
@@ -268,6 +416,7 @@ export async function submitAlumniForm(
     no_whatsapp: cleanedPhone,
   };
 
+  const emailNotifEnabled = getEmailNotifEnabled();
   const gasUrl = getGasUrl();
   if (gasUrl) {
     const res = await callGasPost<{
@@ -276,7 +425,10 @@ export async function submitAlumniForm(
       message: string;
     }>(gasUrl, {
       action: 'submitAlumni',
-      payload: payloadWithPhone,
+      payload: {
+        ...payloadWithPhone,
+        send_email: emailNotifEnabled,
+      },
     });
     return {
       ...res,
@@ -396,25 +548,96 @@ export function loginLocalAdministrator(clearBrokenGasUrl = false): AuthSession 
   return session;
 }
 
+export async function upgradeLocalSessionToGas(session: AuthSession): Promise<AuthSession> {
+  const gasUrl = getGasUrl();
+  if (!gasUrl || !session.token.startsWith('local-demo-')) {
+    return session;
+  }
+  const email = session.user.email.toLowerCase().trim();
+  if (email === 'admin@tarakanita.sch.id') {
+    return await loginAdmin('admin@tarakanita.sch.id', '@Admin123456');
+  }
+  const localUser = loadUsersLocal().find((u) => u.email.toLowerCase().trim() === email);
+  if (localUser?.password) {
+    return await loginAdmin(localUser.email, localUser.password);
+  }
+  return session;
+}
+
+async function callGasPostWithSession<T>(
+  gasUrl: string,
+  session: AuthSession,
+  body: Record<string, unknown>
+): Promise<T> {
+  let activeSession = session;
+  if (activeSession.token.startsWith('local-demo-')) {
+    activeSession = await upgradeLocalSessionToGas(activeSession);
+  }
+
+  try {
+    return await callGasPost<T>(gasUrl, {
+      ...body,
+      token: activeSession.token,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    const isTokenErr =
+      msg.includes('Sesi tidak valid') ||
+      msg.includes('Tanda tangan sesi tidak valid') ||
+      msg.includes('Sesi berakhir');
+
+    if (
+      isTokenErr &&
+      activeSession.user.email.toLowerCase().trim() === 'admin@tarakanita.sch.id'
+    ) {
+      try {
+        const refreshed = await loginAdmin('admin@tarakanita.sch.id', '@Admin123456');
+        return await callGasPost<T>(gasUrl, {
+          ...body,
+          token: refreshed.token,
+        });
+      } catch {
+        throw err;
+      }
+    }
+    throw err;
+  }
+}
+
 export async function fetchAdminDashboard(session: AuthSession): Promise<{
   alumni: AlumniRecord[];
   infoReuni: InfoReuni[];
   users: AdminUser[];
+  emailNotifEnabled?: boolean;
+  spreadsheetUrl?: string;
+  spreadsheetName?: string;
 }> {
   const gasUrl = getGasUrl();
   if (gasUrl) {
-    const res = await callGasPost<{
+    const res = await callGasPostWithSession<{
       alumni: AlumniRecord[];
       infoReuni: InfoReuni[];
       users: AdminUser[];
-    }>(gasUrl, {
+      emailNotifEnabled?: boolean;
+      spreadsheetUrl?: string;
+      spreadsheetName?: string;
+    }>(gasUrl, session, {
       action: 'getAdminDashboard',
-      token: session.token,
     });
+    const normalizedAlumni = (res.alumni || []).map(normalizeRecord);
+    if (typeof res.emailNotifEnabled === 'boolean') {
+      setEmailNotifEnabledLocal(res.emailNotifEnabled);
+    }
+    if (res.spreadsheetUrl && !getSpreadsheetUrl()) {
+      setSpreadsheetUrl(res.spreadsheetUrl);
+    }
     return {
-      alumni: (res.alumni || []).map(normalizeRecord),
+      alumni: normalizedAlumni,
       infoReuni: res.infoReuni || [],
       users: res.users || [],
+      emailNotifEnabled: res.emailNotifEnabled,
+      spreadsheetUrl: res.spreadsheetUrl,
+      spreadsheetName: res.spreadsheetName,
     };
   }
 
@@ -441,6 +664,8 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
     alumni: filteredAlumni,
     infoReuni: filteredInfo,
     users: usersList,
+    emailNotifEnabled: getEmailNotifEnabled(),
+    spreadsheetUrl: getSpreadsheetUrl(),
   };
 }
 
@@ -455,9 +680,8 @@ export async function adminUpdateAlumni(
 
   const gasUrl = getGasUrl();
   if (gasUrl) {
-    const res = await callGasPost<{ alumni: AlumniRecord }>(gasUrl, {
+    const res = await callGasPostWithSession<{ alumni: AlumniRecord }>(gasUrl, session, {
       action: 'adminUpdateAlumni',
-      token: session.token,
       payload: sanitizedPayload,
     });
     return res.alumni;
@@ -491,9 +715,8 @@ export async function adminSaveInfoReuni(
 ): Promise<InfoReuni> {
   const gasUrl = getGasUrl();
   if (gasUrl) {
-    const res = await callGasPost<{ info: InfoReuni }>(gasUrl, {
+    const res = await callGasPostWithSession<{ info: InfoReuni }>(gasUrl, session, {
       action: 'adminSaveInfoReuni',
-      token: session.token,
       payload,
     });
     return res.info;
@@ -543,9 +766,8 @@ export async function adminSaveInfoReuni(
 export async function adminDeleteInfoReuni(session: AuthSession, infoId: string): Promise<void> {
   const gasUrl = getGasUrl();
   if (gasUrl) {
-    await callGasPost(gasUrl, {
+    await callGasPostWithSession(gasUrl, session, {
       action: 'adminDeleteInfoReuni',
-      token: session.token,
       info_id: infoId,
     });
     return;
@@ -574,9 +796,8 @@ export async function superAdminSaveUser(
 
   const gasUrl = getGasUrl();
   if (gasUrl) {
-    await callGasPost(gasUrl, {
+    await callGasPostWithSession(gasUrl, session, {
       action: 'superAdminSaveUser',
-      token: session.token,
       payload,
     });
     return;
@@ -632,9 +853,8 @@ export async function superAdminResetPassword(
 
   const gasUrl = getGasUrl();
   if (gasUrl) {
-    await callGasPost(gasUrl, {
+    await callGasPostWithSession(gasUrl, session, {
       action: 'superAdminResetPassword',
-      token: session.token,
       user_id: userId,
       new_password: newPassword,
     });
@@ -651,9 +871,8 @@ export async function superAdminResetPassword(
 export async function adminDeleteAlumni(session: AuthSession, idAlumni: string): Promise<void> {
   const gasUrl = getGasUrl();
   if (gasUrl) {
-    await callGasPost(gasUrl, {
+    await callGasPostWithSession(gasUrl, session, {
       action: 'adminDeleteAlumni',
-      token: session.token,
       id_alumni: idAlumni,
     });
     return;
@@ -679,9 +898,8 @@ export async function superAdminDeleteUser(session: AuthSession, userId: string)
 
   const gasUrl = getGasUrl();
   if (gasUrl) {
-    await callGasPost(gasUrl, {
+    await callGasPostWithSession(gasUrl, session, {
       action: 'superAdminDeleteUser',
-      token: session.token,
       user_id: userId,
     });
     return;
@@ -702,8 +920,6 @@ export async function testGasConnection(url: string): Promise<{
   message: string;
   rowCount?: number;
   latencyMs?: number;
-  remoteVersion?: string;
-  isLatestVersion?: boolean;
   resolvedUrl?: string;
   spreadsheetName?: string;
   spreadsheetUrl?: string;
@@ -715,18 +931,14 @@ export async function testGasConnection(url: string): Promise<{
   const start = Date.now();
   try {
     const endpoint = await resolveGasEndpoint(normalized);
-    const sep = endpoint.includes('?') ? '&' : '?';
-    const res = await fetch(`${endpoint}${sep}action=getPublicData`, {
-      method: 'GET',
-      redirect: 'follow',
-    });
+    const json = await callGasGet<{
+      alumni?: AlumniRecord[];
+      infoReuni?: InfoReuni[];
+      spreadsheetName?: string;
+      spreadsheetUrl?: string;
+    }>(normalized, { action: 'getPublicData' });
     const latencyMs = Date.now() - start;
-    if (!res.ok) throw new Error(`Server merespons kode HTTP ${res.status}`);
-    const json = await res.json();
-    if (!json.ok) throw new Error(json.error || 'Respon Apps Script tidak valid.');
     const count = json.alumni?.length ?? 0;
-    const remoteVersion = json.version ? String(json.version) : 'Pra-2.4.0 (Versi Lama)';
-    const isLatestVersion = json.version === CODE_GS_VERSION;
     const ssName = json.spreadsheetName ? String(json.spreadsheetName) : '';
     const ssUrl = json.spreadsheetUrl ? String(json.spreadsheetUrl) : '';
 
@@ -734,11 +946,9 @@ export async function testGasConnection(url: string): Promise<{
       ok: true,
       message: `Koneksi Google Apps Script berhasil! ${
         ssName ? `Database "${ssName}" terhubung` : 'Database terhubung'
-      } (${count} data alumni, ${json.infoReuni?.length ?? 0} agenda reuni). Versi Code.gs aktif: ${remoteVersion}. Latensi: ${latencyMs}ms.`,
+      } (${count} data alumni, ${json.infoReuni?.length ?? 0} agenda reuni). Latensi: ${latencyMs}ms.`,
       rowCount: count,
       latencyMs,
-      remoteVersion,
-      isLatestVersion,
       resolvedUrl: endpoint !== normalized ? endpoint : undefined,
       spreadsheetName: ssName || undefined,
       spreadsheetUrl: ssUrl || undefined,
@@ -748,7 +958,7 @@ export async function testGasConnection(url: string): Promise<{
       ok: false,
       message:
         err instanceof Error
-          ? `${err.message} — Pastikan deployment disetel: Execute as: Me dan Who has access: Anyone (atau jika memakai shortlink s.id, pastikan mengarah ke URL /exec).`
+          ? err.message
           : 'Gagal menghubungi Google Apps Script Web App.',
     };
   }
@@ -782,3 +992,218 @@ export async function adminBatchConfirmAlumni(
   }
   return count;
 }
+
+export async function adminBatchDeleteAlumni(
+  session: AuthSession,
+  id_alumnis: string[]
+): Promise<number> {
+  if (!id_alumnis.length) return 0;
+  const gasUrl = getGasUrl();
+  if (gasUrl) {
+    const res = await callGasPostWithSession<{ deletedCount?: number }>(gasUrl, session, {
+      action: 'adminBatchDeleteAlumni',
+      id_alumnis,
+    });
+    return res.deletedCount ?? id_alumnis.length;
+  }
+
+  const list = loadLocal<AlumniRecord[]>(STORAGE_KEYS.ALUMNI, INITIAL_ALUMNI);
+  const idSet = new Set(id_alumnis);
+  let deletedCount = 0;
+  const remaining = list.filter((item) => {
+    if (!idSet.has(item.id_alumni)) return true;
+    if (
+      session.user.role !== 'Super Admin' &&
+      String(item.angkatan) !== String(session.user.angkatan_pic)
+    ) {
+      return true;
+    }
+    deletedCount++;
+    return false;
+  });
+  saveLocal(STORAGE_KEYS.ALUMNI, remaining);
+  return deletedCount;
+}
+
+export async function adminSetEmailNotif(
+  session: AuthSession,
+  enabled: boolean
+): Promise<{ enabled: boolean; message: string }> {
+  setEmailNotifEnabledLocal(enabled);
+  const gasUrl = getGasUrl();
+  if (gasUrl) {
+    try {
+      const res = await callGasPostWithSession<{ enabled: boolean; message: string }>(
+        gasUrl,
+        session,
+        {
+          action: 'adminSetEmailNotif',
+          enabled,
+        }
+      );
+      return {
+        enabled: res.enabled,
+        message: res.message,
+      };
+    } catch (err) {
+      const fallbackMsg = err instanceof Error ? err.message : 'Gagal sinkron ke GS.';
+      return {
+        enabled,
+        message: `Pengaturan lokal disimpan (${enabled ? 'Aktif' : 'Nonaktif'}), namun GS mengembalikan catatan: ${fallbackMsg}`,
+      };
+    }
+  }
+  return {
+    enabled,
+    message: enabled
+      ? 'Notifikasi email otomatis saat alumni baru mendaftar DIAKTIFKAN.'
+      : 'Notifikasi email otomatis saat alumni baru mendaftar DINONAKTIFKAN.',
+  };
+}
+
+export async function syncPushToGas(
+  session: AuthSession,
+  recordsOverride?: AlumniRecord[]
+): Promise<{
+  syncedCount: number;
+  addedCount?: number;
+  updatedCount?: number;
+  message: string;
+  syncedAt: string;
+}> {
+  const gasUrl = getGasUrl();
+  if (!gasUrl) {
+    throw new Error(
+      'Link Google Apps Script (GS) belum diatur. Masukkan Link GS terlebih dahulu di tab Google Sheets & Code.gs.'
+    );
+  }
+  const sourceRecords =
+    recordsOverride && recordsOverride.length > 0
+      ? recordsOverride
+      : loadLocal<AlumniRecord[]>(STORAGE_KEYS.ALUMNI, INITIAL_ALUMNI).map(normalizeRecord);
+
+  const res = await callGasPostWithSession<{
+    syncedCount: number;
+    addedCount?: number;
+    updatedCount?: number;
+    message?: string;
+  }>(gasUrl, session, {
+    action: 'adminSyncPush',
+    alumni: sourceRecords,
+  });
+  const syncedAt = new Date().toISOString();
+  setLastSyncAt(syncedAt);
+  return {
+    syncedCount: res.syncedCount ?? sourceRecords.length,
+    addedCount: res.addedCount,
+    updatedCount: res.updatedCount,
+    message:
+      res.message ||
+      `Kirim data berhasil! ${res.syncedCount ?? sourceRecords.length} data alumni disinkronkan ke Google Sheets.`,
+    syncedAt,
+  };
+}
+
+export async function syncPullFromGas(session: AuthSession): Promise<{
+  alumni: AlumniRecord[];
+  infoReuni: InfoReuni[];
+  users: AdminUser[];
+  emailNotifEnabled?: boolean;
+  spreadsheetUrl?: string;
+  spreadsheetName?: string;
+  syncedAt: string;
+  message: string;
+}> {
+  const gasUrl = getGasUrl();
+  if (!gasUrl) {
+    throw new Error(
+      'Link Google Apps Script (GS) belum diatur. Masukkan Link GS terlebih dahulu di tab Google Sheets & Code.gs.'
+    );
+  }
+
+  const res = await callGasPostWithSession<{
+    alumni: AlumniRecord[];
+    infoReuni: InfoReuni[];
+    users: AdminUser[];
+    emailNotifEnabled?: boolean;
+    spreadsheetUrl?: string;
+    spreadsheetName?: string;
+  }>(gasUrl, session, {
+    action: 'adminSyncPull',
+  });
+
+  const normalizedAlumni = (res.alumni || []).map(normalizeRecord);
+  const infoReuni = res.infoReuni || [];
+  const users = res.users || [];
+
+  // Perbarui cache lokal agar arsip lokal dan dashboard sinkron dengan database GS
+  if (session.user.role === 'Super Admin') {
+    saveLocal(STORAGE_KEYS.ALUMNI, normalizedAlumni);
+    saveLocal(STORAGE_KEYS.INFO, infoReuni);
+    if (users.length > 0) {
+      saveLocal(STORAGE_KEYS.USERS, users);
+    }
+  }
+  if (typeof res.emailNotifEnabled === 'boolean') {
+    setEmailNotifEnabledLocal(res.emailNotifEnabled);
+  }
+  if (res.spreadsheetUrl && !getSpreadsheetUrl()) {
+    setSpreadsheetUrl(res.spreadsheetUrl);
+  }
+
+  const syncedAt = new Date().toISOString();
+  setLastSyncAt(syncedAt);
+
+  return {
+    alumni: normalizedAlumni,
+    infoReuni,
+    users,
+    emailNotifEnabled: res.emailNotifEnabled,
+    spreadsheetUrl: res.spreadsheetUrl,
+    spreadsheetName: res.spreadsheetName,
+    syncedAt,
+    message: `Tarik data dari Google Sheets berhasil! Memuat ${normalizedAlumni.length} data alumni dan ${infoReuni.length} agenda reuni.`,
+  };
+}
+
+export async function linkSpreadsheetToGas(
+  session: AuthSession,
+  spreadsheetUrl: string
+): Promise<{
+  spreadsheetId?: string;
+  spreadsheetName?: string;
+  message: string;
+}> {
+  const normalized = normalizeConnectionUrl(spreadsheetUrl);
+  setSpreadsheetUrl(normalized);
+  if (!normalized) {
+    return {
+      message: 'Link Google Spreadsheet dikosongkan.',
+    };
+  }
+
+  const gasUrl = getGasUrl();
+  if (!gasUrl) {
+    return {
+      message:
+        'Link Google Spreadsheet disimpan di browser. Simpan & sambungkan Link GS agar link Spreadsheet ini ditautkan ke Apps Script.',
+    };
+  }
+
+  const res = await callGasPostWithSession<{
+    spreadsheetId?: string;
+    spreadsheetName?: string;
+    message?: string;
+  }>(gasUrl, session, {
+    action: 'setSpreadsheetLink',
+    spreadsheet_url: normalized,
+  });
+  return {
+    spreadsheetId: res.spreadsheetId,
+    spreadsheetName: res.spreadsheetName,
+    message:
+      res.message ||
+      `Spreadsheet "${res.spreadsheetName || normalized}" berhasil ditautkan ke Google Apps Script!`,
+  };
+}
+

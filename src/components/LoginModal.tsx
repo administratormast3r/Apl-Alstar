@@ -84,19 +84,31 @@ export function LoginModal({ isOpen, onClose, onSuccess }: LoginModalProps) {
         <div className="p-3.5 rounded-xl bg-sky-50/80 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70 text-xs">
           <div className="flex items-start gap-2 text-[#0A2463] dark:text-sky-100">
             <Info className="w-4 h-4 text-[#3E92CC] shrink-0 mt-0.5" />
-            <p className="leading-relaxed">
+            <div className="leading-relaxed space-y-1">
               {isGasConnected ? (
                 <>
-                  Aplikasi terhubung ke <strong>Google Apps Script</strong>. Masuk menggunakan akun
-                  pengurus yang terdaftar di tab <code className="font-mono">Users</code>.
+                  <p>
+                    Aplikasi terhubung ke <strong>Google Apps Script</strong> &amp; Google Sheets.
+                  </p>
+                  <p>
+                    Akun <strong>Super Admin</strong>:{' '}
+                    <code className="font-mono font-semibold text-[#0A2463] dark:text-[#F4B400]">
+                      admin@tarakanita.sch.id
+                    </code>{' '}
+                    · Sandi:{' '}
+                    <code className="font-mono font-semibold text-[#0A2463] dark:text-[#F4B400]">
+                      @Admin123456
+                    </code>{' '}
+                    (atau akun pengurus di tab <code className="font-mono">Users</code>).
+                  </p>
                 </>
               ) : (
-                <>
+                <p>
                   <strong>Google Script (GS) belum diatur.</strong> Aplikasi berjalan di{' '}
                   <strong>Mode Simulasi Lokal</strong> menggunakan akun pengurus yang terdaftar.
-                </>
+                </p>
               )}
-            </p>
+            </div>
           </div>
         </div>
 

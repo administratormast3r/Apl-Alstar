@@ -113,6 +113,7 @@ export default function App() {
                 onDataMutated={loadPublic}
                 onSelectAlumni={(a) => setSelectedAlumni(a)}
                 onOpenGoogleSheets={() => setGasModalOpen(true)}
+                onSessionUpdated={(nextSession) => setSession(nextSession)}
               />
             )}
           </>
@@ -155,8 +156,10 @@ export default function App() {
       {session && (
         <GoogleSheetsModal
           isOpen={gasModalOpen}
+          session={session}
           onClose={() => setGasModalOpen(false)}
           onConnectionChanged={loadPublic}
+          onSessionUpdated={(nextSession) => setSession(nextSession)}
         />
       )}
 

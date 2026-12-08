@@ -9,6 +9,7 @@ import {
   MapPin,
   MessageCircle,
   Phone,
+  Printer,
   Quote,
   School,
   ShieldCheck,
@@ -18,7 +19,7 @@ import {
 import { useState } from 'react';
 import { normalizePhone } from '../services/alumniService';
 import { AlumniRecord } from '../types/alumni';
-import { exportSingleAlumniToPdf } from '../utils/exportReports';
+import { exportSingleAlumniToPdf, printSingleAlumniDossier } from '../utils/exportReports';
 
 interface AlumniDetailModalProps {
   alumni: AlumniRecord | null;
@@ -322,16 +323,25 @@ export function AlumniDetailModal({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={() => printSingleAlumniDossier(alumni, { includePrivate: isAdminView })}
+                className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#3E92CC] bg-[#F8FAFC] dark:bg-slate-800 text-[#0A2463] dark:text-sky-200 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                title="Cetak langsung lembar pemberkasan data alumni ke printer"
+              >
+                <Printer className="w-4 h-4 text-[#3E92CC]" />
+                <span>Print Pemberkasan</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => exportSingleAlumniToPdf(alumni, { includePrivate: isAdminView })}
                 className="min-h-[42px] px-4 py-2 rounded-xl bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 title={
                   isAdminView
-                    ? 'Cetak Arsip PDF Biodata Lengkap (dengan kontak & TTL)'
-                    : 'Cetak Ringkasan Profil Publik PDF (kontak tetap terlindungi)'
+                    ? 'Unduh Arsip PDF Biodata Lengkap (dengan kontak & TTL)'
+                    : 'Unduh Ringkasan Profil Publik PDF (kontak tetap terlindungi)'
                 }
               >
                 <FileDown className="w-4 h-4 text-[#F4B400] dark:text-[#0A2463]" />
-                <span>{isAdminView ? 'Cetak PDF Data Diri' : 'Unduh Profil PDF'}</span>
+                <span>{isAdminView ? 'PDF Data Diri' : 'Unduh Profil PDF'}</span>
               </button>
               {isAdminView && alumni.status_verifikasi === 'Menunggu Verifikasi' && onConfirmStatus && (
                 <button

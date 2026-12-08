@@ -6,57 +6,6 @@ export interface SheetColumnSpec {
   note: string;
 }
 
-export const CODE_GS_VERSION = '2.7.0';
-export const CODE_GS_RELEASE_DATE = '2026-12-08';
-
-export const CODE_GS_CHANGELOG: { version: string; date: string; notes: string[] }[] = [
-  {
-    version: '2.7.0',
-    date: '2026-12-08',
-    notes: [
-      'Fitur Kirim Data (Push Sync) dan Tarik Data (Pull Sync) dari Panel Admin ke Google Sheets dengan timer otomatis tiap 10 menit.',
-      'Endpoint adminBatchDeleteAlumni untuk menghapus banyak data alumni sekaligus secara massal.',
-      'Opsi aktif/nonaktif notifikasi email otomatis saat ada alumni baru mendaftar (via Script Properties DISABLE_EMAIL_NOTIF atau payload send_email).',
-    ],
-  },
-  {
-    version: '2.6.0',
-    date: '2026-12-08',
-    notes: [
-      'Link Database Google Spreadsheet sekarang ditanamkan langsung di dalam Code.gs (mendukung auto-binding saat script dibuat dari Extensions > Apps Script maupun variabel SPREADSHEET_LINK di baris atas script).',
-      'Aplikasi web cukup memasukkan 1 link saja yaitu Link Web App Google Apps Script (GS), tanpa perlu memasukkan link DB lagi di aplikasi web.',
-      'setupInitialDatabase() otomatis menyimpan ID & URL Spreadsheet aktif serta melaporkan nama Spreadsheet saat uji koneksi.',
-    ],
-  },
-  {
-    version: '2.5.0',
-    date: '2026-12-08',
-    notes: [
-      'Penambahan akun default awal Administrator (username: admin@tarakanita.sch.id, password: @Admin123456) secara otomatis saat setupInitialDatabase() maupun saat menautkan Database Spreadsheet.',
-      'Penambahan kolom password di tab Users serta sinkronisasi login/reset sandi agar setiap kata sandi pengurus dapat dilihat langsung oleh Super Admin dan langsung aktif saat impor template Excel.',
-    ],
-  },
-  {
-    version: '2.4.0',
-    date: '2026-12-08',
-    notes: [
-      'Perbaikan Code.gs lengkap (menyertakan getSpreadsheet_, helper hash/token, Fonnte, & Email) sehingga setupInitialDatabase() langsung berjalan tanpa error.',
-      'Dukungan penuh Link Database Google Sheets maupun shortlink (s.id, bit.ly, dll.) yang otomatis di-resolve ke Spreadsheet ID.',
-      'Endpoint setSpreadsheetLink untuk menyuntikkan link DB langsung dari Panel Admin ke Script Properties Google Apps Script.',
-      'Pelestarian angka 0 di depan nomor telepon/WhatsApp (format teks "@" di Google Sheets agar 0812... tidak terpotong).',
-      'Penambahan versi API (getVersion & metadata versi di getPublicData) serta kolom unit_sekolah Tarakanita.',
-    ],
-  },
-  {
-    version: '2.3.0',
-    date: '2026-12-01',
-    notes: [
-      'Penambahan kolom unit_sekolah untuk mendukung seluruh sekolah Yayasan Tarakanita.',
-      'Pengamanan privasi publik pada getPublicData (menyembunyikan nomor WhatsApp dan email dari tampilan umum).',
-    ],
-  },
-];
-
 export const SHEETS_BLUEPRINT: {
   tabName: string;
   description: string;
@@ -151,27 +100,33 @@ function escapeSingleQuotedJs(str: string): string {
   return (str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, '');
 }
 
-export function buildCodeGsSource(): string {
+export function buildCodeGsSource(customSpreadsheetLink?: string): string {
+  const embeddedLink = escapeSingleQuotedJs((customSpreadsheetLink || '').trim());
+
   return `/**
  * JEJAK TARKI — Google Apps Script Backend API (Web App)
  * Jaringan Sekolah Yayasan Tarakanita
  *
- * Versi Script : ${CODE_GS_VERSION} (${CODE_GS_RELEASE_DATE})
- * Catatan      : File ini SUDAH LENGKAP dan siap ditempel ke Apps Script.
- *                Link Database Spreadsheet ditanamkan langsung di sini (tidak perlu input DB di web app).
+ * Catatan : File ini SUDAH LENGKAP dan siap ditempel ke Apps Script.
  *
- * CARA MENGHUBUNGKAN DATABASE SPREADSHEET:
- * - Cara 1 (Disarankan): Buka Google Spreadsheet database Anda > klik menu Extensions > Apps Script,
- *   tempel script ini, lalu jalankan fungsi setupInitialDatabase() sekali. Link DB otomatis tersimpan!
- * - Cara 2 (Script terpisah / Standalone): Isi konstanta SPREADSHEET_LINK di bawah dengan URL Google Sheets
- *   (contoh: 'https://docs.google.com/spreadsheets/d/1ABC.../edit') atau shortlink s.id Anda.
+ * CARA MENGHUBUNGKAN DATABASE SPREADSHEET & DEPLOY WEB APP:
+ * - Langkah 1: Buka Google Spreadsheet database Anda > klik Extensions > Apps Script, tempel seluruh script ini.
+ * - Langkah 2: Pilih fungsi "setupInitialDatabase" di toolbar atas lalu klik "Run" SEKALI untuk membuat
+ *   3 tab (Data_Alumni, Users, Info_Reuni), mengunci link DB, memberi izin akses Google Sheets, dan membuat
+ *   akun Super Admin otomatis (admin@tarakanita.sch.id | @Admin123456).
+ * - Langkah 3: Klik Deploy > New deployment > pilih type "Web App".
+ *   Setel: Execute as = "Me", Who has access = "Anyone" (Siapa saja), lalu salin URL Web App (/exec).
+ *   (Catatan: Jika deploy menggunakan akun Google Workspace sekolah/institusi terkena HTTP 401,
+ *   gunakan akun @gmail.com pribadi untuk membuat/deploy script agar akses publik Anyone tidak diblokir.)
+ * - Opsional (Standalone): Isi konstanta SPREADSHEET_LINK di bawah hanya jika script tidak dibuat dari dalam Sheets.
  */
 
-const CODE_GS_VERSION = '${CODE_GS_VERSION}';
-const CODE_GS_RELEASE_DATE = '${CODE_GS_RELEASE_DATE}';
+const CODE_GS_VERSION = '2.7.1';
+const CODE_GS_RELEASE_DATE = '2026-12-08';
 
-// Tempel Link Google Spreadsheet / shortlink s.id / ID Spreadsheet di sini jika script dibuat terpisah:
-const SPREADSHEET_LINK = 'https://docs.google.com/spreadsheets/d/16bJ_C6tcGFlDmSEoUuWotzKmcxGSKn7IrsYFEDk24yM/edit?usp=sharing';
+// Kosongkan jika script dibuka dari menu Extensions > Apps Script di dalam Google Sheets Anda.
+// Isi hanya jika Anda membuat project Apps Script secara terpisah (standalone):
+const SPREADSHEET_LINK = '${embeddedLink}';
 
 const SHEET_NAMES = {
   ALUMNI: 'Data_Alumni',
@@ -204,14 +159,38 @@ const INFO_HEADERS = [
 
 function ensureDefaultAdminRow_(usersSheet) {
   if (!usersSheet) return;
-  if (usersSheet.getLastRow() <= 1) {
-    const defaultPass = '@Admin123456';
-    const defaultPassHash = hashPassword_(defaultPass);
-    const headers = getSheetHeaders_(usersSheet, USER_HEADERS);
+  const defaultEmail = 'admin@tarakanita.sch.id';
+  const defaultPass = '@Admin123456';
+  const defaultPassHash = hashPassword_(defaultPass);
+  const headers = getSheetHeaders_(usersSheet, USER_HEADERS);
+  const rows = sheetToObjects_(usersSheet);
+
+  let adminIdx = -1;
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i].email || '').toLowerCase().trim() === defaultEmail) {
+      adminIdx = i;
+      break;
+    }
+  }
+
+  if (adminIdx === -1) {
+    const usedIds = {};
+    for (let j = 0; j < rows.length; j++) {
+      if (rows[j].user_id) usedIds[String(rows[j].user_id)] = true;
+    }
+    let userId = 'USR-001';
+    if (usedIds[userId]) {
+      let seq = rows.length + 1;
+      while (usedIds['USR-' + String(seq).padStart(3, '0')]) {
+        seq++;
+      }
+      userId = 'USR-' + String(seq).padStart(3, '0');
+    }
+
     const rowObj = {
-      user_id: 'USR-001',
+      user_id: userId,
       nama_lengkap: 'Administrator',
-      email: 'admin@tarakanita.sch.id',
+      email: defaultEmail,
       password: defaultPass,
       password_hash: defaultPassHash,
       role: 'Super Admin',
@@ -222,6 +201,32 @@ function ensureDefaultAdminRow_(usersSheet) {
     usersSheet.appendRow(headers.map(function (h) {
       return rowObj[h] !== undefined ? rowObj[h] : '';
     }));
+    return;
+  }
+
+  const existing = rows[adminIdx];
+  const sheetRow = adminIdx + 2;
+  const hasPlain = String(existing.password || '').trim() !== '';
+  const hasHash = String(existing.password_hash || '').trim() !== '';
+
+  const setCell = function (colName, value) {
+    const colIdx = headers.indexOf(colName) + 1;
+    if (colIdx > 0) {
+      usersSheet.getRange(sheetRow, colIdx).setValue(value);
+    }
+  };
+
+  if (!existing.user_id) setCell('user_id', 'USR-001');
+  if (!existing.nama_lengkap) setCell('nama_lengkap', 'Administrator');
+  if (existing.role !== 'Super Admin') setCell('role', 'Super Admin');
+  if (String(existing.angkatan_pic || '') !== 'ALL') setCell('angkatan_pic', 'ALL');
+  if (existing.status_akun !== 'Aktif') setCell('status_akun', 'Aktif');
+
+  if (!hasPlain && !hasHash) {
+    setCell('password', defaultPass);
+    setCell('password_hash', defaultPassHash);
+  } else if (hasPlain && !hasHash) {
+    setCell('password_hash', hashPassword_(String(existing.password)));
   }
 }
 
@@ -282,7 +287,8 @@ function doGet(e) {
 
 function doPost(e) {
   try {
-    const body = JSON.parse(e.postData.contents || '{}');
+    const rawContents = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    const body = JSON.parse(rawContents);
     const action = body.action || '';
 
     switch (action) {
@@ -345,8 +351,13 @@ function doPost(e) {
 
 function handleGetPublicData_() {
   const ss = getSpreadsheet_();
-  const alumniRows = sheetToObjects_(ss.getSheetByName(SHEET_NAMES.ALUMNI));
-  const infoRows = sheetToObjects_(ss.getSheetByName(SHEET_NAMES.INFO));
+  const alumniSheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.ALUMNI, ALUMNI_HEADERS);
+  const usersSheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.USERS, USER_HEADERS);
+  const infoSheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.INFO, INFO_HEADERS);
+  ensureDefaultAdminRow_(usersSheet);
+
+  const alumniRows = sheetToObjects_(alumniSheet);
+  const infoRows = sheetToObjects_(infoSheet);
 
   const publicAlumni = alumniRows.map(function (row) {
     return {
@@ -620,8 +631,13 @@ function handleGetAdminDashboard_(token) {
   const session = verifyToken_(token);
   const ss = getSpreadsheet_();
 
-  const allAlumni = sheetToObjects_(ss.getSheetByName(SHEET_NAMES.ALUMNI));
-  const allInfo = sheetToObjects_(ss.getSheetByName(SHEET_NAMES.INFO));
+  const alumniSheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.ALUMNI, ALUMNI_HEADERS);
+  const usersSheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.USERS, USER_HEADERS);
+  const infoSheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.INFO, INFO_HEADERS);
+  ensureDefaultAdminRow_(usersSheet);
+
+  const allAlumni = sheetToObjects_(alumniSheet);
+  const allInfo = sheetToObjects_(infoSheet);
 
   const isSuperAdmin = session.role === 'Super Admin';
   const filteredAlumni = isSuperAdmin
@@ -637,7 +653,7 @@ function handleGetAdminDashboard_(token) {
 
   let usersList = [];
   if (isSuperAdmin) {
-    usersList = sheetToObjects_(ss.getSheetByName(SHEET_NAMES.USERS)).map(function (u) {
+    usersList = sheetToObjects_(usersSheet).map(function (u) {
       return {
         user_id: u.user_id,
         nama_lengkap: u.nama_lengkap,
@@ -651,9 +667,15 @@ function handleGetAdminDashboard_(token) {
     });
   }
 
+  const props = PropertiesService.getScriptProperties();
+  const emailNotifEnabled = props.getProperty('DISABLE_EMAIL_NOTIF') !== 'true';
+
   return {
     ok: true,
     version: CODE_GS_VERSION,
+    spreadsheetName: ss.getName(),
+    spreadsheetUrl: ss.getUrl(),
+    emailNotifEnabled: emailNotifEnabled,
     alumni: filteredAlumni,
     infoReuni: filteredInfo.reverse(),
     users: usersList
@@ -958,10 +980,7 @@ function handleAdminSyncPush_(token, incomingList) {
 }
 
 function handleAdminSetEmailNotif_(token, enabled) {
-  const session = verifyToken_(token);
-  if (session.role !== 'Super Admin') {
-    return { ok: false, error: 'Hanya Super Admin yang berwenang mengubah preferensi notifikasi email.' };
-  }
+  verifyToken_(token);
   const props = PropertiesService.getScriptProperties();
   props.setProperty('DISABLE_EMAIL_NOTIF', enabled ? 'false' : 'true');
   return {
@@ -1141,7 +1160,7 @@ function resolveSpreadsheetId_(rawInput) {
 function getSpreadsheet_() {
   const props = PropertiesService.getScriptProperties();
 
-  // 1. Jika admin menulis SPREADSHEET_LINK baru di Code.gs, ikuti jika berbeda dari link sebelumnya
+  // 1. Jika admin menulis SPREADSHEET_LINK secara manual di Code.gs (Standalone), ikuti link tersebut
   const codeLink = String(SPREADSHEET_LINK || '').trim();
   if (codeLink) {
     const lastCodeLink = props.getProperty('CODE_SPREADSHEET_LINK') || '';
@@ -1159,7 +1178,15 @@ function getSpreadsheet_() {
     }
   }
 
-  // 2. Gunakan SPREADSHEET_ID atau SPREADSHEET_URL yang tersimpan di Script Properties
+  // 2. Jika script dibuka dari menu Extensions > Apps Script di dalam Google Sheets (Container-bound)
+  const active = SpreadsheetApp.getActiveSpreadsheet();
+  if (active) {
+    props.setProperty('SPREADSHEET_ID', active.getId());
+    props.setProperty('SPREADSHEET_URL', active.getUrl());
+    return active;
+  }
+
+  // 3. Gunakan SPREADSHEET_ID atau SPREADSHEET_URL yang tersimpan di Script Properties
   let id = props.getProperty('SPREADSHEET_ID') || '';
   if (!id) {
     const linkCandidate = props.getProperty('SPREADSHEET_URL') || '';
@@ -1172,14 +1199,6 @@ function getSpreadsheet_() {
   }
   if (id) {
     return SpreadsheetApp.openById(id);
-  }
-
-  // 3. Jika script dibuka dari menu Extensions > Apps Script di dalam Google Sheets (Container-bound)
-  const active = SpreadsheetApp.getActiveSpreadsheet();
-  if (active) {
-    props.setProperty('SPREADSHEET_ID', active.getId());
-    props.setProperty('SPREADSHEET_URL', active.getUrl());
-    return active;
   }
 
   throw new Error(

@@ -46,7 +46,7 @@ export function PanduanView({ session }: PanduanViewProps) {
 
   useEffect(() => {
     const map: Record<string, string> = {};
-    const ids: ScreenshotId[] = ['direktori', 'tracer', 'koordinator', 'admin'];
+    const ids: ScreenshotId[] = ['direktori', 'tracer', 'koordinator', 'admin', 'sync'];
     ids.forEach((id) => {
       map[id] = renderManualScreenshotPng(id);
     });
@@ -66,17 +66,17 @@ export function PanduanView({ session }: PanduanViewProps) {
     {
       id: 'alumni',
       label: 'Alumni & Umum',
-      shortDesc: 'Direktori & Isi Tracer Study',
+      shortDesc: 'Filter Unit Sekolah, Direktori & Tracer',
     },
     {
       id: 'koordinator',
       label: 'Koordinator Angkatan (PIC)',
-      shortDesc: 'Konfirmasi, WA & Ekspor Angkatan',
+      shortDesc: 'Konfirmasi, Print Pemberkasan, Checkbox PDF/CSV & Backup',
     },
     {
       id: 'super_admin',
       label: 'Super Admin Sekolah / Yayasan',
-      shortDesc: 'Multi-Sekolah, RBAC & Koneksi Sheets',
+      shortDesc: 'Multi-Unit, Laporan PDF Terpilih, Email & Sinkron GS',
     },
   ];
 
