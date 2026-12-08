@@ -1,0 +1,497 @@
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import * as XLSX from 'xlsx';
+import { getTarkiLogoPngDataUrl } from '../components/TarkiLogo';
+import { AlumniRecord } from '../types/alumni';
+
+export function exportAlumniToExcel(records: AlumniRecord[], filterLabel: string): void {
+  // 1. Sheet Utama: Rekap Data Alumni Lengkap (Semua Data untuk Pelaporan & Arsip Sekolah)
+  const rows = records.map((a, idx) => ({
+    No: idx + 1,
+    'ID Alumni': a.id_alumni,
+    'Unit Sekolah Tarakanita': a.unit_sekolah || 'SMA Tarakanita Citra Raya',
+    'Nama Lengkap': a.nama_lengkap,
+    Panggilan: a.nama_panggilan || '-',
+    'Jenis Kelamin': a.jenis_kelamin,
+    'Tempat Lahir': a.tempat_lahir || '-',
+    'Tanggal Lahir': a.tanggal_lahir || '-',
+    Angkatan: `Angkatan ${a.angkatan}`,
+    'Tahun Lulus': a.tahun_lulus,
+    'Jurusan SMA': a.jurusan_sma,
+    'Nomor WhatsApp / Telp': a.no_whatsapp,
+    Email: a.email,
+    'Alamat Lengkap Domisili': a.alamat_lengkap || '-',
+    'Kota Domisili': a.kota_domisili,
+    'Negara Domisili': a.negara_domisili,
+    'Status Studi Lanjut': a.status_studi,
+    'Perguruan Tinggi': a.nama_kampus || '-',
+    'Fakultas & Prodi': a.fakultas_prodi || '-',
+    'Jalur Masuk PT': a.jalur_masuk,
+    'Status Aktivitas': a.status_aktivitas,
+    'Bidang Industri': a.bidang_industri || '-',
+    'Jabatan / Posisi': a.jabatan_posisi || '-',
+    'Perusahaan / Instansi': a.nama_perusahaan || '-',
+    'Waktu Tunggu Kerja': a.waktu_tunggu_kerja,
+    'Bersedia Mentor': a.bersedia_mentor,
+    'Kesan & Pesan': a.kesan_pesan || '-',
+    LinkedIn: a.linkedin_url || '-',
+    Instagram: a.instagram_handle || '-',
+    'Pengaturan Privasi': a.privasi_kontak,
+    'Status Verifikasi Admin': a.status_verifikasi,
+    'Waktu Pembaruan': a.updated_at,
+  }));
+
+  const worksheet = XLSX.utils.json_to_sheet(rows);
+
+  const colKeys = Object.keys(rows[0] || {});
+  worksheet['!cols'] = colKeys.map((k) => ({
+    wch: Math.max(k.length + 3, 14),
+  }));
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Data Alumni Lengkap');
+
+  // 2. Sheet Ringkasan Statistik Tracer Study (Untuk Akreditasi & Rapat Pimpinan)
+  const total = records.length;
+  const verifiedCount = records.filter((r) => r.status_verifikasi === 'Terverifikasi').length;
+  const kuliahCount = records.filter((r) => r.status_studi !== 'Tidak Kuliah').length;
+  const kerjaCount = records.filter((r) => r.status_aktivitas === 'Bekerja').length;
+  const usahaCount = records.filter((r) => r.status_aktivitas === 'Wirausaha').length;
+  const mentorCount = records.filter((r) => r.bersedia_mentor === 'Ya').length;
+
+  const activityMap = new Map<string, number>();
+  records.forEach((r) => {
+    activityMap.set(r.status_aktivitas, (activityMap.get(r.status_aktivitas) || 0) + 1);
+  });
+
+  const jalurMap = new Map<string, number>();
+  records.forEach((r) => {
+    if (r.jalur_masuk && r.jalur_masuk !== '-') {
+      jalurMap.set(r.jalur_masuk, (jalurMap.get(r.jalur_masuk) || 0) + 1);
+    }
+  });
+
+  const unitMap = new Map<string, number>();
+  records.forEach((r) => {
+    const unit = r.unit_sekolah || 'SMA Tarakanita Citra Raya';
+    unitMap.set(unit, (unitMap.get(unit) || 0) + 1);
+  });
+
+  const summaryRows = [
+    { Indikator: 'Nama Lembaga', Nilai: 'Yayasan Tarakanita (Seluruh Sekolah Tarakanita)' },
+    { Indikator: 'Cakupan Filter Laporan', Nilai: filterLabel },
+    { Indikator: 'Tanggal Pembuatan Laporan', Nilai: new Date().toLocaleDateString('id-ID', { dateStyle: 'full' }) },
+    { Indikator: 'Total Alumni Terdata dalam Tampilan Ini', Nilai: total },
+    {
+      Indikator: 'Jumlah Alumni Terverifikasi Admin',
+      Nilai: `${verifiedCount} (${total ? Math.round((verifiedCount / total) * 100) : 0}%)`,
+    },
+    {
+      Indikator: 'Melanjutkan ke Perguruan Tinggi (D3/S1/S2/S3)',
+      Nilai: `${kuliahCount} (${total ? Math.round((kuliahCount / total) * 100) : 0}%)`,
+    },
+    {
+      Indikator: 'Bekerja (Karyawan / Profesional)',
+      Nilai: `${kerjaCount} (${total ? Math.round((kerjaCount / total) * 100) : 0}%)`,
+    },
+    {
+      Indikator: 'Wirausaha / Membuka Usaha Sendiri',
+      Nilai: `${usahaCount} (${total ? Math.round((usahaCount / total) * 100) : 0}%)`,
+    },
+    {
+      Indikator: 'Alumni Bersedia Menjadi Mentor / Narasumber Siswa',
+      Nilai: `${mentorCount} (${total ? Math.round((mentorCount / total) * 100) : 0}%)`,
+    },
+    { Indikator: '--- Sebaran per Unit Sekolah Tarakanita ---', Nilai: '---' },
+    ...Array.from(unitMap.entries()).map(([k, v]) => ({
+      Indikator: `Unit: ${k}`,
+      Nilai: `${v} alumni`,
+    })),
+    { Indikator: '--- Rincian Sebaran Aktivitas Utama ---', Nilai: '---' },
+    ...Array.from(activityMap.entries()).map(([k, v]) => ({
+      Indikator: `Aktivitas: ${k}`,
+      Nilai: `${v} (${total ? Math.round((v / total) * 100) : 0}%)`,
+    })),
+    { Indikator: '--- Rincian Jalur Masuk Perguruan Tinggi ---', Nilai: '---' },
+    ...Array.from(jalurMap.entries()).map(([k, v]) => ({
+      Indikator: `Jalur Masuk: ${k}`,
+      Nilai: `${v} orang`,
+    })),
+  ];
+
+  const summarySheet = XLSX.utils.json_to_sheet(summaryRows);
+  summarySheet['!cols'] = [{ wch: 48 }, { wch: 38 }];
+  XLSX.utils.book_append_sheet(workbook, summarySheet, 'Ringkasan Statistik Akreditasi');
+
+  // 3. Sheet Sebaran per Angkatan
+  const angkatanMap = new Map<number, { total: number; terverifikasi: number; kuliah: number; kerja: number }>();
+  records.forEach((r) => {
+    const cur = angkatanMap.get(r.angkatan) || { total: 0, terverifikasi: 0, kuliah: 0, kerja: 0 };
+    cur.total += 1;
+    if (r.status_verifikasi === 'Terverifikasi') cur.terverifikasi += 1;
+    if (r.status_studi !== 'Tidak Kuliah') cur.kuliah += 1;
+    if (r.status_aktivitas === 'Bekerja' || r.status_aktivitas === 'Wirausaha') cur.kerja += 1;
+    angkatanMap.set(r.angkatan, cur);
+  });
+
+  const angkatanRows = Array.from(angkatanMap.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([akt, data]) => ({
+      Angkatan: `Angkatan ${akt}`,
+      'Total Terdata': data.total,
+      'Terverifikasi Admin': data.terverifikasi,
+      'Studi Lanjut': data.kuliah,
+      'Bekerja / Wirausaha': data.kerja,
+      '% Terverifikasi': `${Math.round((data.terverifikasi / data.total) * 100)}%`,
+    }));
+
+  const angkatanSheet = XLSX.utils.json_to_sheet(angkatanRows);
+  angkatanSheet['!cols'] = [{ wch: 18 }, { wch: 16 }, { wch: 22 }, { wch: 16 }, { wch: 22 }, { wch: 18 }];
+  XLSX.utils.book_append_sheet(workbook, angkatanSheet, 'Rekap per Angkatan');
+
+  const safeName = filterLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  XLSX.writeFile(workbook, `laporan-alumni-tarki-${safeName}.xlsx`);
+}
+
+export function exportAlumniToCsv(records: AlumniRecord[], filterLabel: string): void {
+  const headers = [
+    'No',
+    'ID Alumni',
+    'Unit Sekolah Tarakanita',
+    'Nama Lengkap',
+    'Nama Panggilan',
+    'Jenis Kelamin',
+    'Tempat Lahir',
+    'Tanggal Lahir',
+    'Angkatan',
+    'Tahun Lulus',
+    'Jurusan SMA',
+    'Nomor WhatsApp / Telp',
+    'Email',
+    'Alamat Lengkap',
+    'Kota Domisili',
+    'Negara Domisili',
+    'Status Studi',
+    'Perguruan Tinggi',
+    'Fakultas & Prodi',
+    'Jalur Masuk',
+    'Status Aktivitas',
+    'Bidang Industri',
+    'Jabatan / Posisi',
+    'Perusahaan / Instansi',
+    'Waktu Tunggu Kerja',
+    'Bersedia Mentor',
+    'Kesan & Pesan',
+    'LinkedIn',
+    'Instagram',
+    'Status Verifikasi Admin',
+    'Terakhir Diperbarui',
+  ];
+
+  const escapeCsv = (val: string | number) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+  const lines = [
+    headers.map(escapeCsv).join(','),
+    ...records.map((a, idx) =>
+      [
+        idx + 1,
+        a.id_alumni,
+        a.unit_sekolah || 'SMA Tarakanita Citra Raya',
+        a.nama_lengkap,
+        a.nama_panggilan || '',
+        a.jenis_kelamin,
+        a.tempat_lahir || '',
+        a.tanggal_lahir || '',
+        a.angkatan,
+        a.tahun_lulus,
+        a.jurusan_sma,
+        a.no_whatsapp,
+        a.email,
+        a.alamat_lengkap || '',
+        a.kota_domisili,
+        a.negara_domisili,
+        a.status_studi,
+        a.nama_kampus || '',
+        a.fakultas_prodi || '',
+        a.jalur_masuk || '',
+        a.status_aktivitas,
+        a.bidang_industri || '',
+        a.jabatan_posisi || '',
+        a.nama_perusahaan || '',
+        a.waktu_tunggu_kerja || '',
+        a.bersedia_mentor,
+        a.kesan_pesan || '',
+        a.linkedin_url || '',
+        a.instagram_handle || '',
+        a.status_verifikasi,
+        a.updated_at,
+      ]
+        .map(escapeCsv)
+        .join(',')
+    ),
+  ];
+
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const safeName = filterLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  a.href = url;
+  a.download = `laporan-alumni-tarki-${safeName}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export async function exportAlumniToPdf(records: AlumniRecord[], filterLabel: string): Promise<void> {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const logoData = await getTarkiLogoPngDataUrl(120);
+
+  doc.setFillColor(10, 36, 99); // #0A2463
+  doc.rect(0, 0, 297, 26, 'F');
+  if (logoData) {
+    doc.addImage(logoData, 'PNG', 10, 4, 18, 18);
+  }
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(14);
+  doc.text('JEJAK TARKI — Laporan Resmi Pendataan & Tracer Study Alumni', logoData ? 32 : 14, 11);
+  doc.setFontSize(9);
+  doc.text(
+    `Jaringan Sekolah Yayasan Tarakanita  |  Cakupan: ${filterLabel}  |  Total: ${records.length} Alumni Terdata`,
+    logoData ? 32 : 14,
+    18
+  );
+
+  const verifiedCount = records.filter((r) => r.status_verifikasi === 'Terverifikasi').length;
+  const workingCount = records.filter(
+    (r) => r.status_aktivitas === 'Bekerja' || r.status_aktivitas === 'Wirausaha'
+  ).length;
+  const studyingCount = records.filter((r) => r.status_studi !== 'Tidak Kuliah').length;
+
+  doc.setTextColor(15, 23, 42);
+  doc.setFontSize(8.5);
+  doc.text(
+    `Ringkasan Akreditasi: Terverifikasi ${verifiedCount} (${records.length ? Math.round((verifiedCount / records.length) * 100) : 0}%)   ·   Studi Lanjut ${studyingCount} (${records.length ? Math.round((studyingCount / records.length) * 100) : 0}%)   ·   Bekerja / Wirausaha ${workingCount}   ·   Dicetak ${new Date().toLocaleDateString('id-ID')}`,
+    14,
+    33
+  );
+
+  autoTable(doc, {
+    startY: 37,
+    head: [
+      [
+        'No',
+        'Unit Sekolah',
+        'Nama Lengkap',
+        'Akt / Lulus',
+        'No. Telp / WA',
+        'Email',
+        'Domisili',
+        'Studi Lanjut',
+        'Karier & Instansi',
+        'Verifikasi',
+      ],
+    ],
+    body: records.map((a, idx) => [
+      idx + 1,
+      a.unit_sekolah || 'SMA Tarakanita Citra Raya',
+      a.nama_lengkap,
+      `Akt ${a.angkatan} (${a.tahun_lulus})`,
+      a.no_whatsapp,
+      a.email,
+      a.kota_domisili,
+      a.status_studi === 'Tidak Kuliah' ? 'Tidak Kuliah' : `${a.status_studi} · ${a.nama_kampus || '-'}`,
+      `${a.status_aktivitas}${a.nama_perusahaan ? ` (${a.nama_perusahaan})` : ''}`,
+      a.status_verifikasi,
+    ]),
+    styles: {
+      fontSize: 7.2,
+      cellPadding: 2,
+      textColor: [15, 23, 42],
+    },
+    headStyles: {
+      fillColor: [10, 36, 99],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252],
+    },
+  });
+
+  const safeName = filterLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  doc.save(`laporan-akreditasi-tarki-${safeName}.pdf`);
+}
+
+export async function exportSingleAlumniToPdf(
+  alumni: AlumniRecord,
+  options: { includePrivate?: boolean } = {}
+): Promise<void> {
+  const includePrivate = Boolean(options.includePrivate);
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const logoData = await getTarkiLogoPngDataUrl(150);
+
+  // Header Banner
+  doc.setFillColor(10, 36, 99);
+  doc.rect(0, 0, 210, 32, 'F');
+  doc.setFillColor(244, 180, 0);
+  doc.rect(0, 32, 210, 1.5, 'F');
+
+  if (logoData) {
+    doc.addImage(logoData, 'PNG', 12, 5, 22, 22);
+  }
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.text('JEJAK TARKI — ARSIP BIODATA & TRACER STUDY ALUMNI', logoData ? 38 : 14, 13);
+
+  doc.setFontSize(9.5);
+  doc.setFont('helvetica', 'normal');
+  doc.text(
+    `${alumni.unit_sekolah || 'SMA Tarakanita Citra Raya'} · Yayasan Tarakanita`,
+    logoData ? 38 : 14,
+    20
+  );
+  doc.setFontSize(8.5);
+  doc.setTextColor(219, 234, 254);
+  doc.text(
+    `ID Arsip: ${alumni.id_alumni}   |   Status: ${alumni.status_verifikasi}   |   Dicetak: ${new Date().toLocaleDateString('id-ID', { dateStyle: 'long' })}`,
+    logoData ? 38 : 14,
+    26.5
+  );
+
+  // Identity Title Box
+  doc.setTextColor(10, 36, 99);
+  doc.setFontSize(15);
+  doc.setFont('helvetica', 'bold');
+  doc.text(alumni.nama_lengkap, 14, 44);
+
+  doc.setFontSize(9.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    `Sapaan: Kak ${alumni.nama_panggilan || '-'}   ·   Angkatan ${alumni.angkatan} (Lulus ${alumni.tahun_lulus})   ·   Jurusan ${alumni.jurusan_sma}`,
+    14,
+    50
+  );
+
+  if (!includePrivate) {
+    doc.setFillColor(240, 249, 255);
+    doc.roundedRect(14, 54, 182, 9, 2, 2, 'F');
+    doc.setFontSize(8);
+    doc.setTextColor(3, 105, 161);
+    doc.text(
+      'Catatan Privasi: Dicetak dari tampilan publik. Nomor WhatsApp, Email, TTL, dan Alamat Lengkap dilindungi.',
+      17,
+      59.8
+    );
+  }
+
+  let currentY = includePrivate ? 56 : 67;
+
+  // Section A: Identitas & Domisili
+  autoTable(doc, {
+    startY: currentY,
+    head: [['A. IDENTITAS PRIBADI & ASAL SEKOLAH', 'KETERANGAN']],
+    body: [
+      ['Asal Sekolah Tarakanita', alumni.unit_sekolah || 'SMA Tarakanita Citra Raya'],
+      ['Nama Lengkap & Panggilan', `${alumni.nama_lengkap} (${alumni.nama_panggilan || '-'})`],
+      ['Angkatan & Tahun Lulus', `Angkatan ke-${alumni.angkatan} · Tahun Lulus ${alumni.tahun_lulus}`],
+      ['Jurusan / Peminatan', alumni.jurusan_sma],
+      ['Jenis Kelamin', alumni.jenis_kelamin],
+      [
+        'Tempat, Tanggal Lahir',
+        includePrivate
+          ? `${alumni.tempat_lahir || '-'}, ${alumni.tanggal_lahir || '-'}`
+          : 'Dilindungi (Hanya Admin Sekolah)',
+      ],
+      ['Kota & Negara Domisili', `${alumni.kota_domisili}, ${alumni.negara_domisili}`],
+      [
+        'Alamat Lengkap',
+        includePrivate ? alumni.alamat_lengkap || '-' : 'Dilindungi (Hanya Admin Sekolah)',
+      ],
+    ],
+    theme: 'grid',
+    styles: { fontSize: 8.5, cellPadding: 2.5, textColor: [15, 23, 42] },
+    headStyles: { fillColor: [10, 36, 99], textColor: [255, 255, 255], fontStyle: 'bold' },
+    columnStyles: { 0: { cellWidth: 62, fontStyle: 'bold', fillColor: [248, 250, 252] } },
+  });
+
+  currentY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 5;
+
+  // Section B: Kontak & Jejaring
+  autoTable(doc, {
+    startY: currentY,
+    head: [['B. KONTAK & JEJARING DIGITAL', 'KETERANGAN']],
+    body: [
+      [
+        'Nomor WhatsApp / Telepon',
+        includePrivate ? alumni.no_whatsapp || '-' : 'Dilindungi (Hanya Admin Sekolah)',
+      ],
+      [
+        'Email Aktif',
+        includePrivate ? alumni.email || '-' : 'Dilindungi (Hanya Admin Sekolah)',
+      ],
+      ['Pengaturan Privasi Kontak', alumni.privasi_kontak],
+      ['Profil LinkedIn', alumni.linkedin_url || '-'],
+      ['Instagram', alumni.instagram_handle || '-'],
+    ],
+    theme: 'grid',
+    styles: { fontSize: 8.5, cellPadding: 2.5, textColor: [15, 23, 42] },
+    headStyles: { fillColor: [62, 146, 204], textColor: [255, 255, 255], fontStyle: 'bold' },
+    columnStyles: { 0: { cellWidth: 62, fontStyle: 'bold', fillColor: [248, 250, 252] } },
+  });
+
+  currentY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 5;
+
+  // Section C & D: Studi & Karier
+  autoTable(doc, {
+    startY: currentY,
+    head: [['C. DATA TRACER STUDY (STUDI & KARIER)', 'KETERANGAN']],
+    body: [
+      ['Jenjang Pendidikan Lanjutan', alumni.status_studi],
+      ['Nama Perguruan Tinggi', alumni.nama_kampus || '-'],
+      ['Fakultas & Program Studi', alumni.fakultas_prodi || '-'],
+      ['Jalur Masuk Perguruan Tinggi', alumni.jalur_masuk || '-'],
+      ['Status Aktivitas Saat Ini', alumni.status_aktivitas],
+      ['Bidang Industri / Sektor', alumni.bidang_industri || '-'],
+      ['Jabatan / Posisi', alumni.jabatan_posisi || '-'],
+      ['Perusahaan / Instansi / Usaha', alumni.nama_perusahaan || '-'],
+      ['Waktu Tunggu Kerja Pertama', alumni.waktu_tunggu_kerja || '-'],
+      ['Kesediaan Jadi Mentor Adik Kelas', alumni.bersedia_mentor],
+    ],
+    theme: 'grid',
+    styles: { fontSize: 8.5, cellPadding: 2.5, textColor: [15, 23, 42] },
+    headStyles: { fillColor: [10, 36, 99], textColor: [255, 255, 255], fontStyle: 'bold' },
+    columnStyles: { 0: { cellWidth: 62, fontStyle: 'bold', fillColor: [248, 250, 252] } },
+  });
+
+  currentY = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 6;
+
+  // Section D: Kesan & Pesan
+  if (currentY < 252) {
+    doc.setFontSize(9.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(10, 36, 99);
+    doc.text('D. Kesan & Pesan untuk Sekolah Tarakanita:', 14, currentY);
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(9);
+    doc.setTextColor(51, 65, 85);
+    const wrappedNote = doc.splitTextToSize(`"${alumni.kesan_pesan || '-'}"`, 180);
+    doc.text(wrappedNote, 14, currentY + 5.5);
+  }
+
+  // Footer
+  doc.setDrawColor(226, 232, 240);
+  doc.line(14, 278, 196, 278);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(
+    `Arsip Resmi JEJAK TARKI · Yayasan Tarakanita · Terakhir diperbarui: ${new Date(alumni.updated_at).toLocaleDateString('id-ID')}`,
+    14,
+    284
+  );
+
+  const safeSlug = alumni.nama_lengkap.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  doc.save(`arsip-alumni-${alumni.id_alumni}-${safeSlug}.pdf`);
+}

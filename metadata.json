@@ -1,0 +1,6 @@
+{
+  "name": "JEJAK TARKI — Sistem Pendataan, Tracer Study & Jejaring Alumni SMA Tarakanita Citra Raya",
+  "description": "Platform resmi pendataan, tracer study, dan jejaring alumni lintas angkatan seluruh sekolah Yayasan Tarakanita dari Angkatan ke-1 hingga angkatan terbaru.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

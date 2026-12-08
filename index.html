@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0A2463" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" type="image/svg+xml" href="/logo-tarki.svg" />
+    <link rel="manifest" href="/manifest.json" />
+    <title>JEJAK TARKI — Jejaring &amp; Tracer Study Alumni Sekolah Yayasan Tarakanita</title>
+    <meta
+      name="description"
+      content="Sistem Pendataan, Tracer Study & Jejaring Resmi Alumni seluruh Sekolah Yayasan Tarakanita dari Angkatan ke-1 hingga angkatan terbaru."
+    />
+    <meta property="og:title" content="JEJAK TARKI — Alumni Sekolah Yayasan Tarakanita" />
+    <meta
+      property="og:description"
+      content="Menjalin jejaring, memetakan rekam jejak studi & karier lulusan, serta menjadi bank data resmi seluruh Sekolah Yayasan Tarakanita."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('jejak_tarki_theme_v1');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F8FAFC] dark:bg-slate-950 text-[#0F172A] dark:text-slate-100 antialiased selection:bg-[#0A2463] selection:text-white dark:selection:bg-[#3E92CC] dark:selection:text-slate-950 transition-colors duration-200">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

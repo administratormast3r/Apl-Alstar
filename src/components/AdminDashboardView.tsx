@@ -1,0 +1,2187 @@
+import {
+  Check,
+  CheckCheck,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Database,
+  Download,
+  Edit3,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileSpreadsheet,
+  FileText,
+  KeyRound,
+  Link2,
+  LogOut,
+  MessageCircle,
+  Plus,
+  Printer,
+  RefreshCw,
+  Trash2,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  CODE_GS_CHANGELOG,
+  CODE_GS_RELEASE_DATE,
+  CODE_GS_VERSION,
+  SHEETS_BLUEPRINT,
+  buildCodeGsSource,
+} from '../data/appsScriptBlueprint';
+import { ANGKATAN_LIST, TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
+import {
+  AuthSession,
+  adminBatchConfirmAlumni,
+  adminConfirmAlumni,
+  adminDeleteAlumni,
+  adminDeleteInfoReuni,
+  adminSaveInfoReuni,
+  adminUpdateAlumni,
+  fetchAdminDashboard,
+  getGasUrl,
+  normalizePhone,
+  resetDemoDatabase,
+  setGasUrl,
+  setStoredSession,
+  superAdminDeleteUser,
+  superAdminResetPassword,
+  superAdminSaveUser,
+  testGasConnection,
+} from '../services/alumniService';
+import { AdminUser, AlumniRecord, InfoReuni, KategoriInfoReuni, UserRole } from '../types/alumni';
+import {
+  exportAlumniToCsv,
+  exportAlumniToExcel,
+  exportAlumniToPdf,
+  exportSingleAlumniToPdf,
+} from '../utils/exportReports';
+
+interface AdminDashboardViewProps {
+  session: AuthSession;
+  onLogout: () => void;
+  onDataMutated: () => void;
+  onSelectAlumni: (record: AlumniRecord) => void;
+  onOpenGoogleSheets: () => void;
+}
+
+type DashboardTab = 'konfirmasi' | 'alumni' | 'agenda' | 'users' | 'blueprint';
+
+export function AdminDashboardView({
+  session,
+  onLogout,
+  onDataMutated,
+  onSelectAlumni,
+  onOpenGoogleSheets,
+}: AdminDashboardViewProps) {
+  const isSuperAdmin = session.user.role === 'Super Admin';
+
+  const [activeTab, setActiveTab] = useState<DashboardTab>('konfirmasi');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const [alumniList, setAlumniList] = useState<AlumniRecord[]>([]);
+  const [infoList, setInfoList] = useState<InfoReuni[]>([]);
+  const [usersList, setUsersList] = useState<AdminUser[]>([]);
+  const [revealedPasswords, setRevealedPasswords] = useState<Record<string, boolean>>({});
+  const [showUserFormPass, setShowUserFormPass] = useState(false);
+  const [showResetPass, setShowResetPass] = useState(false);
+
+  // Filter states
+  const [search, setSearch] = useState('');
+  const [filterSekolah, setFilterSekolah] = useState<string>('ALL');
+  const [filterAngkatan, setFilterAngkatan] = useState<string>('ALL');
+  const [filterKampus, setFilterKampus] = useState<string>('ALL');
+  const [filterStatus, setFilterStatus] = useState<string>('ALL');
+
+  // Edit Alumni modal
+  const [editingAlumni, setEditingAlumni] = useState<AlumniRecord | null>(null);
+
+  // Agenda form modal
+  const [agendaModalOpen, setAgendaModalOpen] = useState(false);
+  const [agendaForm, setAgendaForm] = useState<{
+    info_id?: string;
+    judul: string;
+    kategori: KategoriInfoReuni;
+    target_angkatan: string;
+    tanggal_acara: string;
+    waktu_lokasi: string;
+    ringkasan: string;
+    kontak_panitia: string;
+  }>({
+    judul: '',
+    kategori: 'Reuni Angkatan',
+    target_angkatan: isSuperAdmin ? 'Semua Angkatan' : `Angkatan ${session.user.angkatan_pic}`,
+    tanggal_acara: '',
+    waktu_lokasi: '',
+    ringkasan: '',
+    kontak_panitia: '',
+  });
+
+  // User Management modal (Super Admin only)
+  const [userModalOpen, setUserModalOpen] = useState(false);
+  const [userForm, setUserForm] = useState<{
+    user_id?: string;
+    nama_lengkap: string;
+    email: string;
+    password: string;
+    role: UserRole;
+    angkatan_pic: string;
+    status_akun: 'Aktif' | 'Nonaktif';
+  }>({
+    nama_lengkap: '',
+    email: '',
+    password: '',
+    role: 'Koordinator Angkatan',
+    angkatan_pic: '1',
+    status_akun: 'Aktif',
+  });
+
+  const [resetPassTarget, setResetPassTarget] = useState<AdminUser | null>(null);
+  const [newPasswordInput, setNewPasswordInput] = useState('');
+
+  // Blueprint & Google Sheets Connector state
+  const [gasUrlInput, setGasUrlInput] = useState(() => getGasUrl());
+  const [testingGas, setTestingGas] = useState(false);
+  const [gasCheckInfo, setGasCheckInfo] = useState<{
+    ok: boolean;
+    message: string;
+    remoteVersion?: string;
+    isLatestVersion?: boolean;
+    resolvedUrl?: string;
+    spreadsheetName?: string;
+  } | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string>('');
+
+  const completeCodeGs = useMemo(() => buildCodeGsSource(), []);
+
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await fetchAdminDashboard(session);
+      setAlumniList(data.alumni);
+      setInfoList(data.infoReuni);
+      setUsersList(data.users);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat dashboard.');
+    } finally {
+      setLoading(false);
+    }
+  }, [session]);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  const sekolahOptions = useMemo(
+    () =>
+      Array.from(
+        new Set([...TARAKANITA_SCHOOL_UNITS, ...alumniList.map((a) => a.unit_sekolah).filter(Boolean)])
+      ),
+    [alumniList]
+  );
+
+  const kampusOptions = useMemo(
+    () => Array.from(new Set(alumniList.map((a) => a.nama_kampus).filter(Boolean))).sort(),
+    [alumniList]
+  );
+
+  const filteredAlumni = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return alumniList.filter((a) => {
+      if (filterSekolah !== 'ALL' && a.unit_sekolah !== filterSekolah) return false;
+      if (filterAngkatan !== 'ALL' && String(a.angkatan) !== filterAngkatan) return false;
+      if (filterKampus !== 'ALL' && a.nama_kampus !== filterKampus) return false;
+      if (filterStatus !== 'ALL' && a.status_verifikasi !== filterStatus) return false;
+      if (!q) return true;
+      return [
+        a.nama_lengkap,
+        a.unit_sekolah,
+        a.email,
+        a.kota_domisili,
+        a.nama_kampus,
+        a.nama_perusahaan,
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [alumniList, search, filterSekolah, filterAngkatan, filterKampus, filterStatus]);
+
+  const activeFilterLabel = useMemo(() => {
+    const parts: string[] = [];
+    if (filterSekolah !== 'ALL') parts.push(filterSekolah);
+    if (!isSuperAdmin) parts.push(`Angkatan-${session.user.angkatan_pic}`);
+    else if (filterAngkatan !== 'ALL') parts.push(`Angkatan-${filterAngkatan}`);
+    if (filterKampus !== 'ALL') parts.push(filterKampus);
+    return parts.length > 0 ? parts.join('-') : 'Seluruh-Unit-Angkatan';
+  }, [isSuperAdmin, session.user.angkatan_pic, filterSekolah, filterAngkatan, filterKampus]);
+
+  const pendingAlumni = useMemo(
+    () => alumniList.filter((a) => a.status_verifikasi === 'Menunggu Verifikasi'),
+    [alumniList]
+  );
+
+  const handleConfirmSingle = async (record: AlumniRecord) => {
+    try {
+      await adminConfirmAlumni(session, record.id_alumni);
+      setNotice(`Pendaftaran ${record.nama_lengkap} (Angkatan ${record.angkatan}) telah DIKONFIRMASI & DIVERIFIKASI!`);
+      await loadDashboard();
+      onDataMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengonfirmasi data alumni.');
+    }
+  };
+
+  const handleConfirmBatch = async () => {
+    if (pendingAlumni.length === 0) return;
+    try {
+      const count = await adminBatchConfirmAlumni(
+        session,
+        pendingAlumni.map((a) => a.id_alumni)
+      );
+      setNotice(`Berhasil mengonfirmasi ${count} data alumni secara massal!`);
+      await loadDashboard();
+      onDataMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal konfirmasi massal.');
+    }
+  };
+
+  const handleToggleVerify = async (record: AlumniRecord) => {
+    const nextStatus =
+      record.status_verifikasi === 'Terverifikasi' ? 'Menunggu Verifikasi' : 'Terverifikasi';
+    try {
+      await adminUpdateAlumni(session, {
+        id_alumni: record.id_alumni,
+        status_verifikasi: nextStatus,
+      });
+      setNotice(`Status ${record.nama_lengkap} diubah menjadi ${nextStatus}.`);
+      await loadDashboard();
+      onDataMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memperbarui status.');
+    }
+  };
+
+  const handleSaveAlumniEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingAlumni) return;
+    try {
+      await adminUpdateAlumni(session, editingAlumni);
+      setEditingAlumni(null);
+      setNotice(`Perubahan data ${editingAlumni.nama_lengkap} berhasil disimpan.`);
+      await loadDashboard();
+      onDataMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan perubahan.');
+    }
+  };
+
+  const handleSaveAgenda = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      await adminSaveInfoReuni(session, agendaForm);
+      setAgendaModalOpen(false);
+      setNotice('Agenda reuni berhasil dipublikasikan.');
+      await loadDashboard();
+      onDataMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan agenda.');
+    }
+  };
+
+  const handleDeleteAgenda = async (infoId: string) => {
+    try {
+      await adminDeleteInfoReuni(session, infoId);
+      setNotice('Agenda berhasil dihapus.');
+      await loadDashboard();
+      onDataMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghapus agenda.');
+    }
+  };
+
+  const handleSaveUser = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      await superAdminSaveUser(session, userForm);
+      setUserModalOpen(false);
+      setNotice(`Akun pengurus ${userForm.nama_lengkap} berhasil disimpan.`);
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan akun.');
+    }
+  };
+
+  const handleResetPassword = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!resetPassTarget) return;
+    try {
+      await superAdminResetPassword(session, resetPassTarget.user_id, newPasswordInput);
+      setResetPassTarget(null);
+      setNewPasswordInput('');
+      setNotice(`Kata sandi akun ${resetPassTarget.nama_lengkap} berhasil direset.`);
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mereset kata sandi.');
+    }
+  };
+
+  const [deletingAlumni, setDeletingAlumni] = useState<AlumniRecord | null>(null);
+  const [deletingUser, setDeletingUser] = useState<AdminUser | null>(null);
+
+  const handleDeleteAlumni = (record: AlumniRecord) => {
+    setDeletingAlumni(record);
+  };
+
+  const confirmDeleteAlumni = async () => {
+    if (!deletingAlumni) return;
+    try {
+      await adminDeleteAlumni(session, deletingAlumni.id_alumni);
+      setNotice(`Data alumni ${deletingAlumni.nama_lengkap} berhasil dihapus.`);
+      setDeletingAlumni(null);
+      await loadDashboard();
+      onDataMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghapus data alumni.');
+      setDeletingAlumni(null);
+    }
+  };
+
+  const handleDeleteUser = (user: AdminUser) => {
+    if (user.email.toLowerCase().trim() === 'admin@tarakanita.sch.id') {
+      setError('Akun Administrator utama tidak dapat dihapus.');
+      return;
+    }
+    setDeletingUser(user);
+  };
+
+  const confirmDeleteUser = async () => {
+    if (!deletingUser) return;
+    try {
+      await superAdminDeleteUser(session, deletingUser.user_id);
+      setNotice(`Akun pengurus ${deletingUser.nama_lengkap} berhasil dihapus.`);
+      setDeletingUser(null);
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghapus akun pengurus.');
+      setDeletingUser(null);
+    }
+  };
+
+  const handleSaveGasConnection = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setGasUrl(gasUrlInput);
+
+    setNotice(
+      gasUrlInput.trim()
+        ? 'Link Google Apps Script disimpan. Aplikasi sekarang terhubung ke Google Spreadsheet yang tertaut di Code.gs Anda.'
+        : 'Mode Simulasi Lokal diaktifkan.'
+    );
+
+    loadDashboard();
+    onDataMutated();
+  };
+
+  const handleTestGasInTab = async () => {
+    setTestingGas(true);
+    setGasCheckInfo(null);
+    const res = await testGasConnection(gasUrlInput);
+    setGasCheckInfo(res);
+    setTestingGas(false);
+  };
+
+  const handleCopyText = async (key: string, text: string) => {
+    await navigator.clipboard.writeText(text);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(''), 2000);
+  };
+
+  const verifiedCount = alumniList.filter((a) => a.status_verifikasi === 'Terverifikasi').length;
+  const studyingCount = alumniList.filter((a) => a.status_studi !== 'Tidak Kuliah').length;
+  const workingCount = alumniList.filter(
+    (a) => a.status_aktivitas === 'Bekerja' || a.status_aktivitas === 'Wirausaha'
+  ).length;
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {/* Contextual Top Header */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium text-[#3E92CC]">
+            {session.user.role} ·{' '}
+            {isSuperAdmin
+              ? 'Akses Penuh Angkatan 1 s.d. 22'
+              : `Hak Akses Terbatas: Khusus Angkatan ${session.user.angkatan_pic}`}
+          </p>
+          <h1 className="font-display text-2xl font-bold text-[#0A2463] dark:text-sky-100 mt-0.5">
+            Dashboard Pengurus JEJAK TARKI
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Masuk sebagai {session.user.nama_lengkap} ({session.user.email})
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={loadDashboard}
+            className="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#3E92CC] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Segarkan</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setStoredSession(null);
+              onLogout();
+            }}
+            className="min-h-[40px] px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Keluar</span>
+          </button>
+        </div>
+      </div>
+
+      {!getGasUrl() && (
+        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs sm:text-sm text-amber-950 dark:text-amber-100">
+            <p className="font-bold">
+              Mode Simulasi Lokal Aktif — Google Apps Script (GS) Belum Terhubung
+            </p>
+            <p className="text-xs text-amber-800 dark:text-amber-200/90 mt-0.5">
+              Anda sudah bisa mengakses seluruh menu Admin. Jika Google Spreadsheet &amp; Code.gs sudah siap, cukup masukkan <strong>1 Link GS</strong> di tab <em>Google Sheets &amp; Code.gs</em>.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('blueprint')}
+            className="min-h-[38px] px-4 py-2 rounded-xl bg-[#0A2463] dark:bg-[#F4B400] text-white dark:text-[#0A2463] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Atur Link GS Sekarang
+          </button>
+        </div>
+      )}
+
+      {/* Workspace Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <button
+          type="button"
+          onClick={() => setActiveTab('konfirmasi')}
+          className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer transition-colors ${
+            activeTab === 'konfirmasi'
+              ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 shadow-sm'
+              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-white'
+          }`}
+        >
+          <Clock className="w-4 h-4 text-[#F4B400]" />
+          <span>Antrean Konfirmasi</span>
+          {pendingAlumni.length > 0 && (
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#F4B400] text-[#0A2463]">
+              {pendingAlumni.length} Baru
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('alumni')}
+          className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            activeTab === 'alumni'
+              ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
+              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-white'
+          }`}
+        >
+          Data Alumni &amp; Ekspor Laporan
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('agenda')}
+          className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            activeTab === 'agenda'
+              ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
+              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-white'
+          }`}
+        >
+          Kelola Agenda Reuni
+        </button>
+        {isSuperAdmin && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('users')}
+            className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              activeTab === 'users'
+                ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
+                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-white'
+            }`}
+          >
+            Manajemen Akun PIC
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setActiveTab('blueprint')}
+          className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+            activeTab === 'blueprint'
+              ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
+              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-white'
+          }`}
+        >
+          Google Sheets &amp; Code.gs
+        </button>
+      </div>
+
+      {notice && (
+        <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm font-medium px-4 py-3 rounded-xl flex items-center justify-between gap-3">
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice('')}
+            className="text-xs underline cursor-pointer"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <div className="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 text-red-800 dark:text-red-200 text-xs sm:text-sm font-medium px-4 py-3 rounded-xl">
+          {error}
+        </div>
+      )}
+
+      {/* TAB 0: ANTREAN KONFIRMASI DATA ALUMNI BARU */}
+      {activeTab === 'konfirmasi' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100 flex items-center gap-2">
+                <Clock className="w-5 h-5 text-[#F4B400]" />
+                <span>Antrean Konfirmasi &amp; Verifikasi Data Alumni</span>
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                Alumni mengisi data diri secara mandiri dan menunggu konfirmasi Admin Sekolah / Koordinator Angkatan agar terbit di Direktori Publik.
+              </p>
+            </div>
+
+            {pendingAlumni.length > 0 && (
+              <button
+                type="button"
+                onClick={handleConfirmBatch}
+                className="min-h-[42px] px-5 py-2.5 rounded-xl bg-[#F4B400] hover:bg-[#DDA300] text-[#0A2463] text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <CheckCheck className="w-4 h-4" />
+                <span>Konfirmasi Semua ({pendingAlumni.length})</span>
+              </button>
+            )}
+          </div>
+
+          {pendingAlumni.length === 0 ? (
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center space-y-3">
+              <CheckCircle2 className="w-12 h-12 text-emerald-600 dark:text-emerald-400 mx-auto" />
+              <h3 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
+                Semua Data Alumni Telah Dikonfirmasi!
+              </h3>
+              <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto">
+                Tidak ada data pendaftaran yang sedang menunggu verifikasi saat ini. Setiap kali ada alumni baru mengisi atau memperbarui data diri, data tersebut akan otomatis muncul di sini untuk dikonfirmasi.
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTab('alumni')}
+                className="mt-2 min-h-[40px] px-5 py-2 rounded-xl bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 text-xs font-semibold cursor-pointer"
+              >
+                Lihat Seluruh Data Alumni
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {pendingAlumni.map((item) => (
+                <div
+                  key={item.id_alumni}
+                  className="bg-white dark:bg-slate-900 border-2 border-amber-200 dark:border-amber-700/70 rounded-2xl p-5 sm:p-6 space-y-4 hover:border-amber-300 dark:hover:border-amber-500 transition-colors flex flex-col justify-between"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <span className="text-[11px] font-bold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-950/70 px-2.5 py-0.5 rounded-full inline-block mb-1">
+                          Menunggu Konfirmasi Admin
+                        </span>
+                        <h3 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
+                          {item.nama_lengkap} {item.nama_panggilan ? `(${item.nama_panggilan})` : ''}
+                        </h3>
+                        <p className="text-xs font-semibold text-[#3E92CC] mt-0.5">
+                          {item.unit_sekolah || 'SMA Tarakanita Citra Raya'}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                          Angkatan {item.angkatan} · Lulus {item.tahun_lulus} · Jurusan {item.jurusan_sma}
+                        </p>
+                      </div>
+
+                      <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+                        {item.id_alumni}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5 text-xs bg-[#F8FAFC] dark:bg-slate-800/70 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                      <div>
+                        <p className="text-slate-400 font-medium">Studi Lanjut:</p>
+                        <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                          {item.status_studi} {item.nama_kampus ? `· ${item.nama_kampus}` : ''}
+                        </p>
+                        {item.fakultas_prodi && (
+                          <p className="text-slate-500 dark:text-slate-400">{item.fakultas_prodi}</p>
+                        )}
+                      </div>
+
+                      <div>
+                        <p className="text-slate-400 font-medium">Karier &amp; Aktivitas:</p>
+                        <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
+                          {item.status_aktivitas}
+                        </p>
+                        {item.jabatan_posisi && (
+                          <p className="text-slate-500 dark:text-slate-400">
+                            {item.jabatan_posisi} {item.nama_perusahaan ? `di ${item.nama_perusahaan}` : ''}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <p className="text-slate-400 font-medium">Domisili:</p>
+                        <p className="text-slate-800 dark:text-slate-200 mt-0.5">
+                          {item.kota_domisili}, {item.negara_domisili}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-slate-400 font-medium">Kontak WhatsApp:</p>
+                        <p className="text-slate-800 dark:text-slate-200 mt-0.5 tabular-nums">
+                          {item.no_whatsapp}
+                        </p>
+                        <p className="text-slate-500 dark:text-slate-400 truncate">{item.email}</p>
+                      </div>
+                    </div>
+
+                    {item.kesan_pesan && (
+                      <p className="text-xs text-slate-600 dark:text-slate-300 italic bg-amber-50/50 dark:bg-amber-950/30 p-2.5 rounded-lg border border-amber-100 dark:border-amber-800/60">
+                        “{item.kesan_pesan}”
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleConfirmSingle(item)}
+                        className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                      >
+                        <Check className="w-4 h-4 text-[#F4B400] dark:text-[#0A2463]" />
+                        <span>Konfirmasi &amp; Setujui</span>
+                      </button>
+
+                      {item.no_whatsapp && (
+                        <a
+                          href={`https://wa.me/${normalizePhone(item.no_whatsapp)}?text=${encodeURIComponent(
+                            `Salam Tarakanita! ✨ Halo Kak ${item.nama_panggilan || item.nama_lengkap}, data pendaftaran alumni Anda di JEJAK TARKI SMA Tarakanita Citra Raya (ID: ${item.id_alumni}) telah RESMI DIKONFIRMASI & DIVERIFIKASI oleh Admin. Profil Anda kini aktif di Direktori Publik. Terima kasih!`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-[40px] px-3 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5"
+                          title="Kirim konfirmasi via WhatsApp"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>Kirim WA Konfirmasi</span>
+                        </a>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => exportSingleAlumniToPdf(item, { includePrivate: true })}
+                        className="text-xs font-semibold text-[#0A2463] dark:text-sky-200 hover:text-[#3E92CC] inline-flex items-center gap-1 cursor-pointer"
+                        title="Cetak PDF Data Diri untuk Arsip Sekolah"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>PDF</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onSelectAlumni(item)}
+                        className="text-xs font-semibold text-[#3E92CC] hover:text-[#0A2463] dark:hover:text-sky-200 cursor-pointer"
+                      >
+                        Detail
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingAlumni(item)}
+                        className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteAlumni(item);
+                        }}
+                        className="text-xs font-semibold text-red-600 dark:text-red-400 hover:text-red-800 inline-flex items-center gap-1 cursor-pointer"
+                        title="Hapus data pendaftaran"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Hapus</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 1: DATA ALUMNI & EKSPOR */}
+      {activeTab === 'alumni' && (
+        <div className="space-y-6">
+          {/* Summary KPI Row */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Alumni Dalam Cakupan</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#0A2463] dark:text-sky-100 tabular-nums">
+                {alumniList.length}
+              </p>
+            </div>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Terverifikasi</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#0A2463] dark:text-sky-100 tabular-nums">
+                {verifiedCount}
+              </p>
+            </div>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Studi Lanjut</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#0A2463] dark:text-sky-100 tabular-nums">
+                {studyingCount}
+              </p>
+            </div>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Bekerja / Wirausaha</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#0A2463] dark:text-sky-100 tabular-nums">
+                {workingCount}
+              </p>
+            </div>
+          </div>
+
+          {/* Filters & Export Toolbar */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari nama, sekolah, email, kota..."
+                className="min-h-[42px] px-3.5 text-sm bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC]"
+              />
+
+              <select
+                value={filterSekolah}
+                onChange={(e) => setFilterSekolah(e.target.value)}
+                className="min-h-[42px] px-3 text-sm bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC]"
+              >
+                <option value="ALL">Semua Unit Sekolah Tarakanita</option>
+                {sekolahOptions.map((u) => (
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
+                ))}
+              </select>
+
+              {isSuperAdmin ? (
+                <select
+                  value={filterAngkatan}
+                  onChange={(e) => setFilterAngkatan(e.target.value)}
+                  className="min-h-[42px] px-3 text-sm bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC]"
+                >
+                  <option value="ALL">Semua Angkatan (1–22)</option>
+                  {ANGKATAN_LIST.map((x) => (
+                    <option key={x.angkatan} value={String(x.angkatan)}>
+                      Angkatan {x.angkatan} ({x.tahunLulus})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <div className="min-h-[42px] px-3.5 flex items-center text-sm font-medium text-[#0A2463] dark:text-sky-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl">
+                  Terkunci: Angkatan {session.user.angkatan_pic}
+                </div>
+              )}
+
+              <select
+                value={filterKampus}
+                onChange={(e) => setFilterKampus(e.target.value)}
+                className="min-h-[42px] px-3 text-sm bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC]"
+              >
+                <option value="ALL">Semua Perguruan Tinggi</option>
+                {kampusOptions.map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+                className="min-h-[42px] px-3 text-sm bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC]"
+              >
+                <option value="ALL">Semua Status Verifikasi</option>
+                <option value="Terverifikasi">Terverifikasi</option>
+                <option value="Menunggu Verifikasi">Menunggu Verifikasi</option>
+              </select>
+            </div>
+
+            {/* Fitur Ekspor Tampilan Saat Ini untuk Laporan Sekolah */}
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-sky-50 to-indigo-50/50 dark:from-sky-950/40 dark:to-indigo-950/30 p-4 rounded-xl border border-sky-100 dark:border-sky-800/70">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-[#0A2463] dark:text-sky-100 uppercase tracking-wider flex items-center gap-1.5">
+                      <FileSpreadsheet className="w-4 h-4 text-[#3E92CC]" />
+                      <span>Ekspor Tampilan Saat Ini untuk Laporan Sekolah</span>
+                    </span>
+                    <span className="text-[11px] font-semibold text-sky-800 dark:text-sky-200 bg-sky-100 dark:bg-sky-900/70 px-2 py-0.5 rounded-full">
+                      {filteredAlumni.length} Data Terpilih ({activeFilterLabel})
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
+                    Unduh data alumni sesuai hasil pencarian dan filter aktif di atas untuk keperluan akreditasi, arsip humas, atau rapat pimpinan sekolah. Format <strong>Excel (.xlsx)</strong> menyertakan 3 sheet (Data Rekap 31 Atribut, Statistik Tracer Study, &amp; Rekap per Angkatan), sedangkan <strong>CSV</strong> siap diimpor ke sistem database sekolah.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => exportAlumniToExcel(filteredAlumni, activeFilterLabel)}
+                    className="min-h-[42px] px-4 py-2 rounded-xl bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-2 shadow-xs cursor-pointer transition-colors"
+                    title="Unduh file Excel 3-sheet terformat lengkap untuk akreditasi"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-[#F4B400] dark:text-[#0A2463]" />
+                    <span>Unduh Excel (.xlsx)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => exportAlumniToCsv(filteredAlumni, activeFilterLabel)}
+                    className="min-h-[42px] px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:border-[#3E92CC] text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                    title="Unduh file CSV UTF-8 siap impor"
+                  >
+                    <Download className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+                    <span>Unduh CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => exportAlumniToPdf(filteredAlumni, activeFilterLabel)}
+                    className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#F4B400] hover:bg-[#DDA300] text-[#0A2463] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                    title="Cetak ringkasan laporan PDF"
+                  >
+                    <FileText className="w-4 h-4" />
+                    <span>Cetak PDF</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Data Table */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+            {loading ? (
+              <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                Memuat data alumni...
+              </div>
+            ) : filteredAlumni.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                Tidak ada data alumni sesuai filter yang dipilih.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-800/80 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      <th className="py-3 px-4">Nama &amp; Kontak Pribadi (Admin View)</th>
+                      <th className="py-3 px-4">Angkatan &amp; Jurusan</th>
+                      <th className="py-3 px-4">Studi Lanjut</th>
+                      <th className="py-3 px-4">Karier &amp; Domisili</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                    {filteredAlumni.map((item) => (
+                      <tr key={item.id_alumni} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td className="py-3.5 px-4">
+                          <button
+                            type="button"
+                            onClick={() => onSelectAlumni(item)}
+                            className="font-semibold text-[#0A2463] dark:text-sky-100 hover:text-[#3E92CC] text-left cursor-pointer"
+                          >
+                            {item.nama_lengkap}
+                          </button>
+                          {item.nama_panggilan && (
+                            <span className="text-xs text-slate-500 dark:text-slate-400 ml-1.5">
+                              (Kak {item.nama_panggilan})
+                            </span>
+                          )}
+                          <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 space-y-0.5">
+                            <p className="tabular-nums font-medium text-slate-800 dark:text-slate-200">
+                              WA/Telp: {item.no_whatsapp || '-'} · {item.email || '-'}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              TTL: {item.tempat_lahir || '-'}, {item.tanggal_lahir || '-'} ({item.jenis_kelamin})
+                            </p>
+                            {item.alamat_lengkap && (
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1" title={item.alamat_lengkap}>
+                                Alamat: {item.alamat_lengkap}
+                              </p>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 tabular-nums text-xs text-slate-700 dark:text-slate-300">
+                          <span className="block font-semibold text-[#3E92CC] mb-0.5">
+                            {item.unit_sekolah || 'SMA Tarakanita Citra Raya'}
+                          </span>
+                          <span className="font-semibold text-[#0A2463] dark:text-sky-200">
+                            Angkatan {item.angkatan}
+                          </span>{' '}
+                          ({item.tahun_lulus})
+                          <span className="block text-slate-500 dark:text-slate-400 mt-0.5">
+                            {item.jurusan_sma}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-xs text-slate-700 dark:text-slate-300">
+                          <span className="font-medium text-slate-900 dark:text-slate-100">
+                            {item.status_studi}
+                          </span>
+                          {item.nama_kampus && (
+                            <span className="block text-slate-600 dark:text-slate-300 mt-0.5 font-medium">
+                              {item.nama_kampus}
+                            </span>
+                          )}
+                          {item.fakultas_prodi && (
+                            <span className="block text-slate-500 dark:text-slate-400 text-[11px]">
+                              {item.fakultas_prodi}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-xs text-slate-700 dark:text-slate-300">
+                          <span className="font-medium text-slate-900 dark:text-slate-100">
+                            {item.status_aktivitas}
+                            {item.nama_perusahaan ? ` · ${item.nama_perusahaan}` : ''}
+                          </span>
+                          {item.jabatan_posisi && (
+                            <span className="block text-slate-600 dark:text-slate-400 text-[11px]">
+                              {item.jabatan_posisi}
+                            </span>
+                          )}
+                          <span className="block text-slate-500 dark:text-slate-400 text-[11px] mt-0.5">
+                            {item.kota_domisili}, {item.negara_domisili}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleVerify(item)}
+                            className={`font-semibold cursor-pointer px-2 py-0.5 rounded text-[11px] ${
+                              item.status_verifikasi === 'Terverifikasi'
+                                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100'
+                                : 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100'
+                            }`}
+                            title="Klik untuk mengubah status verifikasi"
+                          >
+                            {item.status_verifikasi}
+                          </button>
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => exportSingleAlumniToPdf(item, { includePrivate: true })}
+                              className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                              title="Cetak PDF Data Diri Alumni untuk Arsip"
+                            >
+                              <Printer className="w-3 h-3 text-[#F4B400] dark:text-[#0A2463]" />
+                              <span>PDF Data Diri</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onSelectAlumni(item)}
+                              className="min-h-[34px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+                              title="Buka data lengkap termasuk kontak & TTL"
+                            >
+                              Detail
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingAlumni(item)}
+                              className="min-h-[34px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#3E92CC] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <Edit3 className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteAlumni(item);
+                              }}
+                              className="min-h-[34px] px-2.5 py-1 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-900/50 text-xs font-semibold text-red-700 dark:text-red-300 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                              title="Hapus data alumni"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              <span>Hapus</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: KELOLA AGENDA REUNI */}
+      {activeTab === 'agenda' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
+                Pengumuman &amp; Agenda Reuni
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                {isSuperAdmin
+                  ? 'Anda dapat membuat pengumuman untuk Semua Angkatan atau angkatan tertentu.'
+                  : `Anda dapat memposting pengumuman khusus untuk Angkatan ${session.user.angkatan_pic}.`}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setAgendaForm({
+                  judul: '',
+                  kategori: isSuperAdmin ? 'Reuni Akbar' : 'Reuni Angkatan',
+                  target_angkatan: isSuperAdmin
+                    ? 'Semua Angkatan'
+                    : `Angkatan ${session.user.angkatan_pic}`,
+                  tanggal_acara: '',
+                  waktu_lokasi: '',
+                  ringkasan: '',
+                  kontak_panitia: '',
+                });
+                setAgendaModalOpen(true);
+              }}
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-[#F4B400] hover:bg-[#DDA300] text-[#0A2463] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Tambah Pengumuman</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {infoList.map((info) => {
+              const canManage =
+                isSuperAdmin || info.target_angkatan === `Angkatan ${session.user.angkatan_pic}`;
+              return (
+                <div
+                  key={info.info_id}
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col justify-between gap-4"
+                >
+                  <div>
+                    <p className="text-xs font-medium text-[#3E92CC]">
+                      {info.kategori} · {info.target_angkatan} · {info.tanggal_acara}
+                    </p>
+                    <h3 className="mt-1 font-display text-base font-bold text-[#0A2463] dark:text-sky-100">
+                      {info.judul}
+                    </h3>
+                    <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{info.ringkasan}</p>
+                    <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{info.waktu_lokasi}</p>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                    <span className="text-xs text-slate-400">Oleh: {info.dibuat_oleh}</span>
+                    {canManage ? (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAgendaForm({
+                              info_id: info.info_id,
+                              judul: info.judul,
+                              kategori: info.kategori,
+                              target_angkatan: info.target_angkatan,
+                              tanggal_acara: info.tanggal_acara,
+                              waktu_lokasi: info.waktu_lokasi,
+                              ringkasan: info.ringkasan,
+                              kontak_panitia: info.kontak_panitia,
+                            });
+                            setAgendaModalOpen(true);
+                          }}
+                          className="min-h-[36px] px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAgenda(info.info_id)}
+                          className="min-h-[36px] px-3 py-1 rounded-lg border border-red-200 dark:border-red-800 text-xs font-semibold text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/50 inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Hapus</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-400">Pengumuman Sekolah</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: MANAJEMEN AKUN PIC (SUPER ADMIN ONLY) */}
+      {activeTab === 'users' && isSuperAdmin && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
+                Manajemen Akun Super Admin &amp; Koordinator Angkatan
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Tambah, ubah hak akses angkatan, lihat kata sandi akun, nonaktifkan, atau reset password Koordinator Angkatan secara langsung.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  const anyHidden = usersList.some((u) => !revealedPasswords[u.user_id]);
+                  const nextMap: Record<string, boolean> = {};
+                  usersList.forEach((u) => {
+                    nextMap[u.user_id] = anyHidden;
+                  });
+                  setRevealedPasswords(nextMap);
+                }}
+                className="min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#3E92CC] text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {usersList.some((u) => !revealedPasswords[u.user_id]) ? (
+                  <>
+                    <Eye className="w-4 h-4 text-[#3E92CC]" />
+                    <span>Lihat Semua Sandi</span>
+                  </>
+                ) : (
+                  <>
+                    <EyeOff className="w-4 h-4 text-slate-400" />
+                    <span>Sembunyikan Semua</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setUserForm({
+                    nama_lengkap: '',
+                    email: '',
+                    password: '',
+                    role: 'Koordinator Angkatan',
+                    angkatan_pic: '1',
+                    status_akun: 'Aktif',
+                  });
+                  setShowUserFormPass(true);
+                  setUserModalOpen(true);
+                }}
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Tambah Koordinator / Admin</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-800/80 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <th className="py-3 px-4">Nama &amp; Username/Email</th>
+                    <th className="py-3 px-4">Kata Sandi</th>
+                    <th className="py-3 px-4">Peran</th>
+                    <th className="py-3 px-4">Cakupan Angkatan</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                  {usersList.map((u, uIdx) => {
+                    const isRevealed = Boolean(revealedPasswords[u.user_id]);
+                    const passValue = u.password || '';
+                    return (
+                      <tr key={`${u.user_id}-${u.email}-${uIdx}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td className="py-3 px-4">
+                          <p className="font-semibold text-[#0A2463] dark:text-sky-100">
+                            {u.nama_lengkap}
+                          </p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{u.email}</p>
+                        </td>
+                        <td className="py-3 px-4 text-xs">
+                          <div className="inline-flex items-center gap-1.5 bg-[#F8FAFC] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1">
+                            <span className="font-mono text-slate-800 dark:text-slate-100 min-w-[96px]">
+                              {passValue
+                                ? isRevealed
+                                  ? passValue
+                                  : '••••••••'
+                                : '(Belum tercatat)'}
+                            </span>
+                            {passValue && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRevealedPasswords((prev) => ({
+                                      ...prev,
+                                      [u.user_id]: !prev[u.user_id],
+                                    }))
+                                  }
+                                  aria-label={isRevealed ? 'Sembunyikan sandi' : 'Lihat sandi'}
+                                  title={isRevealed ? 'Sembunyikan sandi' : 'Lihat sandi'}
+                                  className="p-1 text-slate-500 dark:text-slate-400 hover:text-[#0A2463] dark:hover:text-white cursor-pointer"
+                                >
+                                  {isRevealed ? (
+                                    <EyeOff className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Eye className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyText(`pass_${u.user_id}`, passValue)}
+                                  aria-label="Salin kata sandi"
+                                  title="Salin kata sandi"
+                                  className="p-1 text-slate-500 dark:text-slate-400 hover:text-[#0A2463] dark:hover:text-white cursor-pointer"
+                                >
+                                  {copiedKey === `pass_${u.user_id}` ? (
+                                    <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                  ) : (
+                                    <Copy className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-xs font-medium text-slate-700 dark:text-slate-300">
+                          {u.role}
+                        </td>
+                        <td className="py-3 px-4 text-xs text-slate-700 dark:text-slate-300 tabular-nums">
+                          {u.angkatan_pic === 'ALL'
+                            ? 'Semua Angkatan'
+                            : `Angkatan ${u.angkatan_pic}`}
+                        </td>
+                        <td className="py-3 px-4 text-xs font-semibold">
+                          <span
+                            className={
+                              u.status_akun === 'Aktif'
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-slate-400'
+                            }
+                          >
+                            {u.status_akun}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setUserForm({
+                                  user_id: u.user_id,
+                                  nama_lengkap: u.nama_lengkap,
+                                  email: u.email,
+                                  password: u.password || '',
+                                  role: u.role,
+                                  angkatan_pic: u.angkatan_pic,
+                                  status_akun: u.status_akun,
+                                });
+                                setShowUserFormPass(false);
+                                setUserModalOpen(true);
+                              }}
+                              className="min-h-[36px] px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setResetPassTarget(u);
+                                setNewPasswordInput('');
+                                setShowResetPass(true);
+                              }}
+                              className="min-h-[36px] px-3 py-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-xs font-semibold text-amber-900 dark:text-amber-200 inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <KeyRound className="w-3.5 h-3.5" />
+                              <span>Reset Sandi</span>
+                            </button>
+                            {u.email.toLowerCase().trim() !== 'admin@tarakanita.sch.id' && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteUser(u);
+                                }}
+                                className="min-h-[36px] px-3 py-1 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/30 hover:bg-red-100 text-xs font-semibold text-red-700 dark:text-red-300 inline-flex items-center gap-1 cursor-pointer"
+                                title="Hapus akun pengurus"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Hapus</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: BLUEPRINT GOOGLE SHEETS & CODE.GS */}
+      {activeTab === 'blueprint' && (
+        <div className="space-y-6">
+          {/* Connector Form — EKSKLUSIF HANYA DI PANEL ADMIN */}
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <Database className="w-5 h-5 text-[#3E92CC] shrink-0 mt-0.5" />
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
+                      Koneksi Google Apps Script (GS)
+                    </h2>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      Eksklusif Khusus Pengurus / Admin
+                    </span>
+                    <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-[#0A2463] dark:text-sky-200 border border-sky-200 dark:border-sky-800">
+                      Code.gs v{CODE_GS_VERSION}
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
+                    Link Database Google Spreadsheet sudah tertanam langsung di dalam <strong>Code.gs</strong> (otomatis terikat via <em>Extensions &gt; Apps Script</em> atau variabel <code className="font-mono">SPREADSHEET_LINK</code>). Di aplikasi web ini Anda <strong>cukup memasukkan Link Web App GS</strong> saja (mendukung URL penuh maupun <strong>s.id</strong>).
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={onOpenGoogleSheets}
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-[#F4B400] hover:bg-[#DDA300] text-[#0A2463] text-xs sm:text-sm font-bold inline-flex items-center gap-2 shrink-0 cursor-pointer transition-colors"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                <span>Buka Wizard Koneksi &amp; Template</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveGasConnection} className="space-y-3">
+              <div className="p-4 rounded-xl bg-sky-50/60 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/70 space-y-2.5">
+                <label className="text-xs font-bold text-[#0A2463] dark:text-sky-100 flex items-center gap-1.5">
+                  <Link2 className="w-3.5 h-3.5 text-[#3E92CC]" />
+                  <span>Link Web App Google Apps Script (Mendukung URL /exec atau Shortlink s.id / bit.ly):</span>
+                </label>
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <input
+                    type="text"
+                    value={gasUrlInput}
+                    onChange={(e) => setGasUrlInput(e.target.value)}
+                    placeholder="https://s.id/gs-tarki  atau  https://script.google.com/macros/s/.../exec"
+                    className="flex-1 min-h-[44px] px-3.5 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC] font-mono"
+                  />
+                  <button
+                    type="button"
+                    disabled={testingGas}
+                    onClick={handleTestGasInTab}
+                    className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#3E92CC] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>{testingGas ? 'Menguji...' : 'Uji & Cek Versi'}</span>
+                  </button>
+                  <button
+                    type="submit"
+                    className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Simpan Link GS
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetDemoDatabase();
+                      setNotice('Data simulasi lokal dikembalikan ke kondisi awal.');
+                      loadDashboard();
+                      onDataMutated();
+                    }}
+                    className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Reset Simulasi
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            {gasCheckInfo && (
+              <div
+                className={`p-3.5 rounded-xl border text-xs font-medium space-y-1 ${
+                  gasCheckInfo.ok
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                    : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+                }`}
+              >
+                <p>{gasCheckInfo.message}</p>
+                {gasCheckInfo.spreadsheetName && (
+                  <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                    Spreadsheet tertaut di GS: {gasCheckInfo.spreadsheetName}
+                  </p>
+                )}
+                {gasCheckInfo.resolvedUrl && (
+                  <p className="text-[11px] font-mono break-all">
+                    Shortlink terurai ke: {gasCheckInfo.resolvedUrl}
+                  </p>
+                )}
+                {gasCheckInfo.remoteVersion && (
+                  <p
+                    className={
+                      gasCheckInfo.isLatestVersion
+                        ? 'text-emerald-700 dark:text-emerald-300 font-bold'
+                        : 'text-amber-800 dark:text-amber-300 font-bold'
+                    }
+                  >
+                    {gasCheckInfo.isLatestVersion
+                      ? `Status Versi: Code.gs di server sudah terbaru (v${CODE_GS_VERSION}).`
+                      : `Perlu Pembaruan: Server GS masih memakai ${gasCheckInfo.remoteVersion}. Salin ulang Code.gs v${CODE_GS_VERSION} di bawah dan deploy ulang.`}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* 3 Google Sheets Tabs Blueprint */}
+          <section className="space-y-4">
+            <h2 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
+              Struktur 3 Tab Google Sheets (Data_Alumni, Users, Info_Reuni)
+            </h2>
+
+            {SHEETS_BLUEPRINT.map((sheet) => {
+              const headerRowText = sheet.columns.map((c) => c.name).join('\t');
+              return (
+                <div
+                  key={sheet.tabName}
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden"
+                >
+                  <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h3 className="font-display text-base font-bold text-[#0A2463] dark:text-sky-100">
+                        Tab: <span className="font-mono">{sheet.tabName}</span>
+                      </h3>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                        {sheet.description}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText(sheet.tabName, headerRowText)}
+                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#3E92CC] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    >
+                      {copiedKey === sheet.tabName ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <span>Header Disalin</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Salin Header Kolom</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="overflow-x-auto max-h-72 overflow-y-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead className="sticky top-0 bg-[#F8FAFC] dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+                        <tr>
+                          <th className="py-2.5 px-4">Kolom</th>
+                          <th className="py-2.5 px-4">Nama Header</th>
+                          <th className="py-2.5 px-4">Tipe</th>
+                          <th className="py-2.5 px-4">Contoh</th>
+                          <th className="py-2.5 px-4">Keterangan</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {sheet.columns.map((c) => (
+                          <tr key={c.col}>
+                            <td className="py-2 px-4 font-mono text-slate-500 dark:text-slate-400">
+                              {c.col}
+                            </td>
+                            <td className="py-2 px-4 font-mono font-semibold text-[#0A2463] dark:text-sky-200">
+                              {c.name}
+                            </td>
+                            <td className="py-2 px-4 text-slate-600 dark:text-slate-300">{c.type}</td>
+                            <td className="py-2 px-4 text-slate-700 dark:text-slate-200">{c.example}</td>
+                            <td className="py-2 px-4 text-slate-500 dark:text-slate-400">{c.note}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+
+          {/* Code.gs Complete Source & Version Changelog */}
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-display text-base font-bold text-[#0A2463] dark:text-sky-100">
+                    Google Apps Script (<span className="font-mono">Code.gs</span>) Lengkap
+                  </h3>
+                  <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950">
+                    v{CODE_GS_VERSION} · {CODE_GS_RELEASE_DATE}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                  Skrip di bawah sudah <strong>lengkap &amp; siap pakai</strong> (termasuk <code>getSpreadsheet_()</code>, akun default <code>Administrator</code>, resolver <code>s.id</code>, format no. HP awalan 0, dan tautan Spreadsheet otomatis di sisi GS).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleCopyText('code_gs', completeCodeGs)}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                {copiedKey === 'code_gs' ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-[#F4B400] dark:text-[#0A2463]" />
+                    <span>Code.gs v{CODE_GS_VERSION} Tersalin</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Salin Code.gs Lengkap (v{CODE_GS_VERSION})</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Riwayat Versi Code.gs */}
+            <div className="px-5 py-3.5 bg-[#F8FAFC] dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 space-y-2">
+              <p className="text-xs font-bold text-[#0A2463] dark:text-sky-100">
+                Riwayat Versi &amp; Perubahan Code.gs:
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {CODE_GS_CHANGELOG.map((log) => (
+                  <div
+                    key={log.version}
+                    className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs space-y-1"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono font-bold text-[#0A2463] dark:text-[#F4B400]">
+                        v{log.version}
+                      </span>
+                      <span className="text-[11px] text-slate-400">{log.date}</span>
+                    </div>
+                    <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                      {log.notes.map((n, i) => (
+                        <li key={i}>{n}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <pre className="p-5 bg-slate-950 text-slate-100 text-xs font-mono overflow-x-auto max-h-80 leading-relaxed">
+              {completeCodeGs}
+            </pre>
+          </section>
+        </div>
+      )}
+
+      {/* MODAL: EDIT ALUMNI */}
+      {editingAlumni && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveAlumniEdit}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl"
+          >
+            <h3 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
+              Edit Data Alumni · {editingAlumni.nama_lengkap}
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Unit Sekolah Tarakanita
+                </label>
+                <select
+                  value={editingAlumni.unit_sekolah || 'SMA Tarakanita Citra Raya'}
+                  onChange={(e) =>
+                    setEditingAlumni({ ...editingAlumni, unit_sekolah: e.target.value })
+                  }
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                >
+                  {TARAKANITA_SCHOOL_UNITS.map((unit) => (
+                    <option key={unit} value={unit}>
+                      {unit}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Nama Lengkap
+                </label>
+                <input
+                  required
+                  type="text"
+                  value={editingAlumni.nama_lengkap}
+                  onChange={(e) =>
+                    setEditingAlumni({ ...editingAlumni, nama_lengkap: e.target.value })
+                  }
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Nomor WhatsApp / Telepon (bisa awalan 0)
+                </label>
+                <input
+                  type="tel"
+                  value={editingAlumni.no_whatsapp}
+                  onChange={(e) =>
+                    setEditingAlumni({
+                      ...editingAlumni,
+                      no_whatsapp: e.target.value.replace(/[^0-9+\-\s]/g, ''),
+                    })
+                  }
+                  placeholder="0812xxxxxxxx"
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Kota Domisili
+                </label>
+                <input
+                  type="text"
+                  value={editingAlumni.kota_domisili}
+                  onChange={(e) =>
+                    setEditingAlumni({ ...editingAlumni, kota_domisili: e.target.value })
+                  }
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Status Verifikasi
+                </label>
+                <select
+                  value={editingAlumni.status_verifikasi}
+                  onChange={(e) =>
+                    setEditingAlumni({
+                      ...editingAlumni,
+                      status_verifikasi: e.target.value as AlumniRecord['status_verifikasi'],
+                    })
+                  }
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                >
+                  <option value="Terverifikasi">Terverifikasi</option>
+                  <option value="Menunggu Verifikasi">Menunggu Verifikasi</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Perguruan Tinggi
+                </label>
+                <input
+                  type="text"
+                  value={editingAlumni.nama_kampus}
+                  onChange={(e) =>
+                    setEditingAlumni({ ...editingAlumni, nama_kampus: e.target.value })
+                  }
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Perusahaan / Instansi
+                </label>
+                <input
+                  type="text"
+                  value={editingAlumni.nama_perusahaan}
+                  onChange={(e) =>
+                    setEditingAlumni({ ...editingAlumni, nama_perusahaan: e.target.value })
+                  }
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingAlumni(null)}
+                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="min-h-[40px] px-5 rounded-xl bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 text-xs font-semibold cursor-pointer"
+              >
+                Simpan Perubahan
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL: TAMBAH / EDIT AGENDA */}
+      {agendaModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveAgenda}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl"
+          >
+            <h3 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
+              {agendaForm.info_id ? 'Edit Pengumuman Reuni' : 'Buat Pengumuman Reuni'}
+            </h3>
+            <div className="space-y-3 text-sm">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Judul Pengumuman *
+                </label>
+                <input
+                  required
+                  type="text"
+                  value={agendaForm.judul}
+                  onChange={(e) => setAgendaForm({ ...agendaForm, judul: e.target.value })}
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Kategori
+                  </label>
+                  <select
+                    value={agendaForm.kategori}
+                    onChange={(e) =>
+                      setAgendaForm({
+                        ...agendaForm,
+                        kategori: e.target.value as KategoriInfoReuni,
+                      })
+                    }
+                    className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="Reuni Akbar">Reuni Akbar</option>
+                    <option value="Reuni Angkatan">Reuni Angkatan</option>
+                    <option value="Bakti Sosial">Bakti Sosial</option>
+                    <option value="Jejaring Bisnis & Karir">Jejaring Bisnis &amp; Karir</option>
+                    <option value="Info Sekolah">Info Sekolah</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Sasaran Angkatan
+                  </label>
+                  {isSuperAdmin ? (
+                    <select
+                      value={agendaForm.target_angkatan}
+                      onChange={(e) =>
+                        setAgendaForm({ ...agendaForm, target_angkatan: e.target.value })
+                      }
+                      className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                    >
+                      <option value="Semua Angkatan">Semua Angkatan</option>
+                      {ANGKATAN_LIST.map((x) => (
+                        <option key={x.angkatan} value={`Angkatan ${x.angkatan}`}>
+                          Angkatan {x.angkatan}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      readOnly
+                      value={`Angkatan ${session.user.angkatan_pic}`}
+                      className="w-full min-h-[42px] px-3 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-600 dark:text-slate-300"
+                    />
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Tanggal Acara *
+                  </label>
+                  <input
+                    required
+                    type="date"
+                    value={agendaForm.tanggal_acara}
+                    onChange={(e) =>
+                      setAgendaForm({ ...agendaForm, tanggal_acara: e.target.value })
+                    }
+                    className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Kontak Panitia (WA)
+                  </label>
+                  <input
+                    type="text"
+                    value={agendaForm.kontak_panitia}
+                    onChange={(e) =>
+                      setAgendaForm({ ...agendaForm, kontak_panitia: e.target.value })
+                    }
+                    placeholder="62812xxxx (Nama PIC)"
+                    className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Waktu &amp; Lokasi *
+                </label>
+                <input
+                  required
+                  type="text"
+                  value={agendaForm.waktu_lokasi}
+                  onChange={(e) => setAgendaForm({ ...agendaForm, waktu_lokasi: e.target.value })}
+                  placeholder="18.00 WIB · Aula SMA Tarakanita Citra Raya"
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Ringkasan Acara *
+                </label>
+                <textarea
+                  required
+                  rows={3}
+                  value={agendaForm.ringkasan}
+                  onChange={(e) => setAgendaForm({ ...agendaForm, ringkasan: e.target.value })}
+                  className="w-full p-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setAgendaModalOpen(false)}
+                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="min-h-[40px] px-5 rounded-xl bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 text-xs font-semibold cursor-pointer"
+              >
+                Publikasikan
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL: TAMBAH / EDIT USER (SUPER ADMIN) */}
+      {userModalOpen && isSuperAdmin && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveUser}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl"
+          >
+            <h3 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100 flex items-center gap-2">
+              <Users className="w-5 h-5 text-[#3E92CC]" />
+              <span>{userForm.user_id ? 'Edit Akun Pengurus' : 'Tambah Koordinator / Admin'}</span>
+            </h3>
+            <div className="space-y-3 text-sm">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Nama Lengkap *
+                </label>
+                <input
+                  required
+                  type="text"
+                  value={userForm.nama_lengkap}
+                  onChange={(e) => setUserForm({ ...userForm, nama_lengkap: e.target.value })}
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Username / Email *
+                </label>
+                <input
+                  required
+                  type="email"
+                  value={userForm.email}
+                  onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  {userForm.user_id ? 'Kata Sandi (lihat atau ubah bila perlu)' : 'Kata Sandi Awal *'}
+                </label>
+                <div className="relative">
+                  <input
+                    required={!userForm.user_id}
+                    type={showUserFormPass ? 'text' : 'password'}
+                    minLength={userForm.password ? 6 : undefined}
+                    value={userForm.password}
+                    onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
+                    placeholder={
+                      userForm.user_id
+                        ? 'Kosongkan jika tidak mengubah kata sandi'
+                        : 'Minimal 6 karakter'
+                    }
+                    className="w-full min-h-[42px] pl-3 pr-10 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowUserFormPass((prev) => !prev)}
+                    aria-label={showUserFormPass ? 'Sembunyikan sandi' : 'Lihat sandi'}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#0A2463] dark:hover:text-white cursor-pointer"
+                  >
+                    {showUserFormPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Peran
+                  </label>
+                  <select
+                    value={userForm.role}
+                    onChange={(e) =>
+                      setUserForm({ ...userForm, role: e.target.value as UserRole })
+                    }
+                    className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="Koordinator Angkatan">Koordinator Angkatan</option>
+                    <option value="Super Admin">Super Admin</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Angkatan PIC
+                  </label>
+                  {userForm.role === 'Super Admin' ? (
+                    <input
+                      readOnly
+                      value="ALL"
+                      className="w-full min-h-[42px] px-3 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-500 dark:text-slate-400"
+                    />
+                  ) : (
+                    <select
+                      value={userForm.angkatan_pic}
+                      onChange={(e) =>
+                        setUserForm({ ...userForm, angkatan_pic: e.target.value })
+                      }
+                      className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                    >
+                      {ANGKATAN_LIST.map((x) => (
+                        <option key={x.angkatan} value={String(x.angkatan)}>
+                          Angkatan {x.angkatan}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Status Akun
+                </label>
+                <select
+                  value={userForm.status_akun}
+                  onChange={(e) =>
+                    setUserForm({
+                      ...userForm,
+                      status_akun: e.target.value as 'Aktif' | 'Nonaktif',
+                    })
+                  }
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                >
+                  <option value="Aktif">Aktif</option>
+                  <option value="Nonaktif">Nonaktif</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setUserModalOpen(false)}
+                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="min-h-[40px] px-5 rounded-xl bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 text-xs font-semibold cursor-pointer"
+              >
+                Simpan Akun
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL: RESET PASSWORD */}
+      {resetPassTarget && isSuperAdmin && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleResetPassword}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-sm p-6 space-y-4 shadow-2xl"
+          >
+            <h3 className="font-display text-base font-bold text-[#0A2463] dark:text-sky-100">
+              Reset Kata Sandi · {resetPassTarget.nama_lengkap}
+            </h3>
+            {resetPassTarget.password && (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Sandi saat ini:{' '}
+                <code className="font-mono font-semibold text-[#0A2463] dark:text-[#F4B400]">
+                  {resetPassTarget.password}
+                </code>
+              </p>
+            )}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Kata Sandi Baru (min. 6 karakter)
+              </label>
+              <div className="relative">
+                <input
+                  required
+                  minLength={6}
+                  type={showResetPass ? 'text' : 'password'}
+                  value={newPasswordInput}
+                  onChange={(e) => setNewPasswordInput(e.target.value)}
+                  placeholder="Masukkan kata sandi baru"
+                  className="w-full min-h-[42px] pl-3 pr-10 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowResetPass((prev) => !prev)}
+                  aria-label={showResetPass ? 'Sembunyikan sandi' : 'Lihat sandi'}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#0A2463] dark:hover:text-white cursor-pointer"
+                >
+                  {showResetPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setResetPassTarget(null)}
+                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="min-h-[40px] px-4 rounded-xl bg-[#F4B400] text-[#0A2463] text-xs font-bold cursor-pointer"
+              >
+                Simpan Sandi Baru
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL: KONFIRMASI HAPUS ALUMNI */}
+      {deletingAlumni && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <h3 className="font-display text-base font-bold text-red-600 dark:text-red-400 flex items-center gap-2">
+              <Trash2 className="w-5 h-5" />
+              <span>Hapus Data Alumni</span>
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+              Yakin ingin menghapus data alumni <strong>{deletingAlumni.nama_lengkap}</strong> (ID: {deletingAlumni.id_alumni}, Angkatan {deletingAlumni.angkatan})? Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingAlumni(null)}
+                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteAlumni}
+                className="min-h-[40px] px-5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Ya, Hapus Permanen
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: KONFIRMASI HAPUS USER */}
+      {deletingUser && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <h3 className="font-display text-base font-bold text-red-600 dark:text-red-400 flex items-center gap-2">
+              <Trash2 className="w-5 h-5" />
+              <span>Hapus Akun Pengurus</span>
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+              Yakin ingin menghapus akun pengurus <strong>{deletingUser.nama_lengkap}</strong> ({deletingUser.email})? Pengguna ini tidak akan dapat masuk kembali.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingUser(null)}
+                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteUser}
+                className="min-h-[40px] px-5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Ya, Hapus Akun
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
