@@ -1,7 +1,7 @@
 import { BookOpen, Calendar, HelpCircle, Home, Info, Moon, Shield, Sun, Users } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { useBranding, AppLogo } from '../context/BrandingContext';
 import { AppView } from '../types/alumni';
-import { TarkiLogo } from './TarkiLogo';
 
 interface NavbarProps {
   activeView: AppView;
@@ -17,6 +17,7 @@ export function Navbar({
   onOpenLogin,
 }: NavbarProps) {
   const { isDark, toggleTheme } = useTheme();
+  const { appName } = useBranding();
 
   const navItems: { id: AppView; label: string }[] = [
     { id: 'beranda', label: 'Beranda' },
@@ -46,8 +47,8 @@ export function Navbar({
             onClick={() => onNavigate('beranda')}
             className="inline-flex items-center gap-2.5 font-display text-lg md:text-xl font-bold tracking-tight text-[#0A2463] dark:text-white whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3E92CC] rounded"
           >
-            <TarkiLogo size={30} />
-            <span>JEJAK TARKI</span>
+            <AppLogo size={30} />
+            <span>{appName}</span>
           </button>
 
           {/* Zone 2: 5 single-line text nav links (Desktop) */}

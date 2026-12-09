@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
 import { AppView } from '../types/alumni';
-import { TarkiLogo } from './TarkiLogo';
+import { useBranding, AppLogo } from '../context/BrandingContext';
 
 interface TentangViewProps {
   onNavigate: (view: AppView) => void;
@@ -24,6 +24,7 @@ interface TentangViewProps {
 }
 
 export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }: TentangViewProps) {
+  const { appName, appTagline } = useBranding();
   const pillars = [
     {
       title: 'Compassion',
@@ -65,8 +66,8 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
     },
     {
       icon: Database,
-      title: 'Sinkronisasi Penuh 5 Tab Database & JSON',
-      desc: 'Integrasi fleksibel Mode Lokal maupun Google Sheets & Apps Script v2.13.0 (5 tab: Data_Alumni, Users + unit sekolah, Info_Reuni + gambar/unit, Kategori_Agenda, Pengaturan hingga tema & tampilan direktori) melalui Kirim/Tarik Data Database & Auto-Kirim 10 Menit, serta Backup & Restore JSON lengkap di header Dashboard.',
+      title: 'Sinkronisasi 5 Tab Database & Kustomisasi Tampilan',
+      desc: 'Integrasi fleksibel Mode Lokal maupun Google Sheets & Apps Script v2.14.0 (5 tab: Data_Alumni, Users + unit sekolah, Info_Reuni + gambar/unit, Kategori_Agenda, Pengaturan). Menyimpan seluruh data & pengaturan visual: logo kustom, nama & tagline, gambar banner dashboard, tema terang/gelap, notifikasi email, auto-sync 10 menit, serta Backup & Restore JSON lengkap.',
     },
     {
       icon: ShieldCheck,
@@ -87,19 +88,19 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
           <div className="space-y-4 max-w-2xl">
             <div className="inline-flex items-center gap-3">
-              <TarkiLogo size={46} />
+              <AppLogo size={46} />
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#3E92CC] dark:text-sky-300">
                   Tentang Aplikasi Resmi
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0A2463] dark:text-sky-100">
-                  JEJAK TARKI
+                  {appName}
                 </h1>
               </div>
             </div>
 
             <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
-              <strong>JEJAK TARKI</strong> adalah platform resmi pendataan alumni,{' '}
+              <strong>{appName}</strong> adalah platform resmi pendataan alumni,{' '}
               <em>Tracer Study</em> pendidikan lanjutan dan karier, serta pusat jejaring lintas angkatan untuk <strong>{TARAKANITA_SCHOOL_UNITS.length} unit Sekolah Yayasan Tarakanita</strong> — mulai dari Angkatan ke-1 hingga lulusan terbaru.
             </p>
 

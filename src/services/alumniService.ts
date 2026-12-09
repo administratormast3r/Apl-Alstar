@@ -10,6 +10,10 @@ import {
   DEFAULT_AGENDA_CATEGORIES,
   InfoReuni,
 } from '../types/alumni';
+import {
+  getStoredBranding,
+  saveStoredBranding,
+} from '../context/BrandingContext';
 
 const STORAGE_KEYS = {
   ALUMNI: 'jejak_tarki_alumni_v1',
@@ -603,6 +607,33 @@ function mergeUsersWithLocalPasswords(remoteUsers: AdminUser[]): AdminUser[] {
   });
 }
 
+export function ensureUserForAlumni(alumni: AlumniRecord): void {
+  const email = String(alumni.email || '').trim().toLowerCase();
+  if (!email || !email.includes('@')) return;
+  const users = loadStoredUsersRaw();
+  const exists = users.some((u) => String(u.email || '').trim().toLowerCase() === email);
+  if (!exists) {
+    const newUser: AdminUser = {
+      user_id: `USR-${String(users.length + 1).padStart(3, '0')}`,
+      nama_lengkap: alumni.nama_lengkap,
+      email: email,
+      password: 'tarki123',
+      role: 'Koordinator Angkatan',
+      unit_sekolah: alumni.unit_sekolah || 'ALL',
+      angkatan_pic: String(alumni.angkatan || 'ALL'),
+      status_akun: 'Aktif',
+      last_login: '',
+    };
+    users.push(newUser);
+    saveLocal(STORAGE_KEYS.USERS, users);
+  }
+}
+
+export function ensureUserAccountsForAlumni(alumniList: AlumniRecord[]): void {
+  alumniList.forEach((a) => ensureUserForAlumni(a));
+}
+
+
 function applyPulledSettingsFromGas(data: {
   agendaCategories?: string[];
   customAgendaCategories?: string[];
@@ -612,6 +643,14 @@ function applyPulledSettingsFromGas(data: {
   defaultDirektoriView?: string;
   lastSyncAt?: string;
   spreadsheetUrl?: string;
+  appName?: string;
+  appTagline?: string;
+  logoUrl?: string;
+  bannerUrl?: string;
+  app_name?: string;
+  app_tagline?: string;
+  app_logo_url?: string;
+  app_banner_url?: string;
 }): void {
   syncCustomCategoriesFromGas(data.agendaCategories, data.customAgendaCategories);
   if (typeof data.emailNotifEnabled === 'boolean') {
@@ -631,6 +670,22 @@ function applyPulledSettingsFromGas(data: {
   }
   if (data.spreadsheetUrl && !getSpreadsheetUrl()) {
     setSpreadsheetUrl(data.spreadsheetUrl);
+  }
+  const patchBranding: Record<string, string> = {};
+  const candidateName = data.appName || data.app_name;
+  if (candidateName) patchBranding.appName = candidateName;
+
+  const candidateTagline = data.appTagline || data.app_tagline;
+  if (candidateTagline) patchBranding.appTagline = candidateTagline;
+
+  if (data.logoUrl !== undefined) patchBranding.logoUrl = data.logoUrl;
+  else if (data.app_logo_url !== undefined) patchBranding.logoUrl = data.app_logo_url;
+
+  if (data.bannerUrl !== undefined) patchBranding.bannerUrl = data.bannerUrl;
+  else if (data.app_banner_url !== undefined) patchBranding.bannerUrl = data.app_banner_url;
+
+  if (Object.keys(patchBranding).length > 0) {
+    saveStoredBranding(patchBranding);
   }
 }
 
@@ -657,6 +712,10 @@ export async function fetchPublicData(): Promise<{
       defaultDirektoriView?: string;
       lastSyncAt?: string;
       spreadsheetUrl?: string;
+      appName?: string;
+      appTagline?: string;
+      logoUrl?: string;
+      bannerUrl?: string;
     }>(gasUrl, {
       action: 'getPublicData',
     });
@@ -771,6 +830,7 @@ export async function submitAlumniForm(
     list.unshift(record);
   }
   saveLocal(STORAGE_KEYS.ALUMNI, list);
+  ensureUserForAlumni(record);
 
   return {
     mode: isUpdate ? 'updated' : 'created',
@@ -1058,6 +1118,7 @@ export async function adminUpdateAlumni(
     updated_at: new Date().toISOString(),
   };
   saveLocal(STORAGE_KEYS.ALUMNI, list);
+  ensureUserForAlumni(list[idx]);
   return list[idx];
 }
 
@@ -1702,6 +1763,7 @@ export async function syncPushToGas(
     )
   );
 
+  const branding = getStoredBranding();
   const settingsToPush = {
     emailNotifEnabled: getEmailNotifEnabled(),
     autoSyncEnabled: getAutoSyncEnabled(),
@@ -1709,6 +1771,10 @@ export async function syncPushToGas(
     defaultDirektoriView: getDirektoriGroupByUnit() ? 'grouped' : 'list',
     spreadsheetUrl: getSpreadsheetUrl(),
     gasUrl,
+    appName: branding.appName,
+    appTagline: branding.appTagline,
+    logoUrl: branding.logoUrl,
+    bannerUrl: branding.bannerUrl,
   };
 
   const usersToPush = isSuperAdmin
@@ -1932,6 +1998,10 @@ export interface ParsedBackupPayload {
     auto_sync_10m?: boolean;
     theme_mode?: 'light' | 'dark';
     default_direktori_view?: 'grouped' | 'list';
+    app_name?: string;
+    app_tagline?: string;
+    logo_url?: string;
+    banner_url?: string;
   };
   metadata?: {
     exported_at?: string;
@@ -2024,6 +2094,10 @@ export function parseDatabaseBackupJson(rawText: string): ParsedBackupPayload {
         settingsRaw.default_direktori_view === 'list'
           ? { default_direktori_view: settingsRaw.default_direktori_view as 'grouped' | 'list' }
           : {}),
+        ...(settingsRaw.app_name ? { app_name: String(settingsRaw.app_name) } : {}),
+        ...(settingsRaw.app_tagline ? { app_tagline: String(settingsRaw.app_tagline) } : {}),
+        ...(settingsRaw.logo_url !== undefined ? { logo_url: String(settingsRaw.logo_url) } : {}),
+        ...(settingsRaw.banner_url !== undefined ? { banner_url: String(settingsRaw.banner_url) } : {}),
       }
     : undefined;
 
@@ -2166,6 +2240,19 @@ export async function restoreDatabaseBackupJson(
       backup.settings.default_direktori_view === 'list'
     ) {
       setDirektoriGroupByUnit(backup.settings.default_direktori_view === 'grouped');
+    }
+    if (
+      backup.settings.app_name ||
+      backup.settings.app_tagline ||
+      backup.settings.logo_url !== undefined ||
+      backup.settings.banner_url !== undefined
+    ) {
+      saveStoredBranding({
+        ...(backup.settings.app_name ? { appName: backup.settings.app_name } : {}),
+        ...(backup.settings.app_tagline ? { appTagline: backup.settings.app_tagline } : {}),
+        ...(backup.settings.logo_url !== undefined ? { logoUrl: backup.settings.logo_url } : {}),
+        ...(backup.settings.banner_url !== undefined ? { bannerUrl: backup.settings.banner_url } : {}),
+      });
     }
   }
 

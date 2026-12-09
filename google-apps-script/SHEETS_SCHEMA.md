@@ -1,6 +1,6 @@
 # Struktur Database Google Sheets — JEJAK TARKI (Sekolah Yayasan Tarakanita)
 
-Buat 1 file Google Sheets baru (misal: `Database_Alumni_Sekolah_Tarakanita`) dengan **5 tab (worksheet)** berikut. Anda juga dapat menjalankan fungsi `setupInitialDatabase()` di `Code.gs` (`v2.13.0`) agar seluruh tab terbentuk dan terisi bawaan otomatis. Apabila tab `Users` masih kosong, aplikasi akan mengarahkan pembuatan akun **Super Admin** pertama saat login setelah Google Apps Script terhubung.
+Buat 1 file Google Sheets baru (misal: `Database_Alumni_Sekolah_Tarakanita`) dengan **5 tab (worksheet)** berikut. Anda juga dapat menjalankan fungsi `setupInitialDatabase()` di `Code.gs` (`v2.14.0`) agar seluruh tab terbentuk dan terisi bawaan otomatis. Apabila tab `Users` masih kosong, aplikasi akan mengarahkan pembuatan akun **Super Admin** pertama saat login setelah Google Apps Script terhubung.
 
 ---
 
@@ -96,11 +96,11 @@ Menyimpan daftar kategori agenda standar maupun kategori tambahan (**Kustom**) y
 ---
 
 ## 5. Tab `Pengaturan`
-Menyimpan seluruh pengaturan aplikasi hingga detail terkecil agar tersinkronisasi dua arah di database Google Sheets (selain `PropertiesService`).
+Menyimpan seluruh pengaturan aplikasi hingga detail terkecil (termasuk branding logo, nama, dan gambar banner dashboard) agar tersinkronisasi dua arah di database Google Sheets (selain `PropertiesService`).
 
 | Kolom | Nama Header | Tipe Data | Contoh Isi | Keterangan |
 |---|---|---|---|---|
-| A | `setting_key` | String (PK) | `theme_mode` | Kunci pengaturan (`email_notif_enabled`, `auto_sync_10m`, `theme_mode`, `default_direktori_view`, `spreadsheet_url`, `gas_web_app_url`, `code_gs_version`, `last_sync_at`, `last_sync_by`) |
-| B | `setting_value` | String | `light` | Nilai pengaturan |
-| C | `keterangan` | String | `Tema tampilan default aplikasi (light / dark)` | Penjelasan singkat |
+| A | `setting_key` | String (PK) | `app_name` | Kunci pengaturan (`app_name`, `app_tagline`, `app_logo_url`, `app_banner_url`, `email_notif_enabled`, `auto_sync_10m`, `theme_mode`, `default_direktori_view`, `spreadsheet_url`, `gas_web_app_url`, `code_gs_version`, `last_sync_at`, `last_sync_by`) |
+| B | `setting_value` | String | `JEJAK TARKI` | Nilai pengaturan aktif |
+| C | `keterangan` | String | `Nama resmi aplikasi yang tampil di navbar & dokumen` | Penjelasan singkat |
 | D | `updated_at` | ISO Timestamp | `2026-12-08T10:00:00Z` | Waktu pembaruan terakhir |

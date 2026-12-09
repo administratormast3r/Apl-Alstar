@@ -12,7 +12,7 @@ import {
 import { useMemo, useState } from 'react';
 import { TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
 import { AlumniRecord, AppView, InfoReuni } from '../types/alumni';
-import { TarkiLogo } from './TarkiLogo';
+import { useBranding, AppLogo, DEFAULT_BANNER_URL } from '../context/BrandingContext';
 
 interface BerandaViewProps {
   alumni: AlumniRecord[];
@@ -29,6 +29,7 @@ export function BerandaView({
   onSelectAlumni,
   onSelectUnit,
 }: BerandaViewProps) {
+  const { appName, appTagline, bannerUrl } = useBranding();
   const [heroImgError, setHeroImgError] = useState(false);
 
   const stats = useMemo(() => {
@@ -97,7 +98,7 @@ export function BerandaView({
             {/* Left Copy Column */}
             <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
               <div className="flex items-center gap-3">
-                <TarkiLogo size={40} className="shrink-0" />
+                <AppLogo size={40} className="shrink-0" />
                 <p className="text-xs sm:text-sm font-semibold text-[#3E92CC] dark:text-sky-300">
                   {stats.totalUnitJaringan} Unit Sekolah Yayasan Tarakanita · Angkatan 1 s.d. Terbaru
                 </p>
@@ -152,8 +153,8 @@ export function BerandaView({
               <div className="relative h-64 sm:h-80 lg:h-full min-h-[290px] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800">
                 {!heroImgError ? (
                   <img
-                    src="/src/assets/images/hero_tarakanita_campus_1796718381736.jpg"
-                    alt="Lingkungan Kampus Sekolah Tarakanita"
+                    src={bannerUrl || DEFAULT_BANNER_URL}
+                    alt={appName}
                     referrerPolicy="no-referrer"
                     onError={() => setHeroImgError(true)}
                     className="w-full h-full object-cover"

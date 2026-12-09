@@ -25,6 +25,7 @@ import {
   setupFirstAdmin,
   testGasConnection,
 } from '../services/alumniService';
+import { AppLogo, useBranding } from '../context/BrandingContext';
 import { TarkiLogo } from './TarkiLogo';
 
 interface LoginModalProps {
@@ -301,8 +302,8 @@ export function LoginModal({
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md my-6 p-6 space-y-5 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div onClick={handleSecretLogoClick} className="shrink-0 select-none">
-              <TarkiLogo size={40} />
+            <div onClick={handleSecretLogoClick} className="shrink-0 select-none cursor-pointer">
+              <AppLogo size={40} />
             </div>
             <div>
               <h2

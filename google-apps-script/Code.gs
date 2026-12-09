@@ -19,7 +19,7 @@
  * - Opsional (Standalone): Isi konstanta SPREADSHEET_LINK di bawah hanya jika script tidak dibuat dari dalam Sheets.
  */
 
-const CODE_GS_VERSION = '2.13.0';
+const CODE_GS_VERSION = '2.15.0';
 const CODE_GS_RELEASE_DATE = '2026-12-08';
 
 // Kosongkan jika script dibuka dari menu Extensions > Apps Script di dalam Google Sheets Anda.
@@ -282,6 +282,22 @@ function ensureSettingsSeeded_(ss, props) {
     toUpsert.push({ key: 'spreadsheet_url', value: ss.getUrl(), keterangan: 'Tautan Google Spreadsheet database aktif' });
     map['spreadsheet_url'] = ss.getUrl();
   }
+  if (map['app_name'] === undefined || map['app_name'] === '') {
+    toUpsert.push({ key: 'app_name', value: 'JEJAK TARKI', keterangan: 'Nama resmi aplikasi' });
+    map['app_name'] = 'JEJAK TARKI';
+  }
+  if (map['app_tagline'] === undefined || map['app_tagline'] === '') {
+    toUpsert.push({ key: 'app_tagline', value: 'Sistem Pendataan, Tracer Study & Jejaring Alumni', keterangan: 'Tagline / subjudul resmi aplikasi' });
+    map['app_tagline'] = 'Sistem Pendataan, Tracer Study & Jejaring Alumni';
+  }
+  if (map['app_logo_url'] === undefined) {
+    toUpsert.push({ key: 'app_logo_url', value: '', keterangan: 'URL atau Base64 custom logo aplikasi (kosong = logo default)' });
+    map['app_logo_url'] = '';
+  }
+  if (map['app_banner_url'] === undefined) {
+    toUpsert.push({ key: 'app_banner_url', value: '', keterangan: 'URL atau preset banner dashboard / beranda (kosong = banner default)' });
+    map['app_banner_url'] = '';
+  }
   if (String(map['code_gs_version'] || '') !== CODE_GS_VERSION) {
     toUpsert.push({ key: 'code_gs_version', value: CODE_GS_VERSION, keterangan: 'Versi backend Google Apps Script JEJAK TARKI' });
   }
@@ -297,7 +313,11 @@ function ensureSettingsSeeded_(ss, props) {
     autoSyncEnabled: parseBoolSetting_(map['auto_sync_10m'], true),
     themeMode: themeStr === 'dark' ? 'dark' : 'light',
     defaultDirektoriView: viewStr === 'list' ? 'list' : 'grouped',
-    lastSyncAt: map['last_sync_at'] ? String(map['last_sync_at']) : ''
+    lastSyncAt: map['last_sync_at'] ? String(map['last_sync_at']) : '',
+    appName: String(map['app_name'] || 'JEJAK TARKI'),
+    appTagline: String(map['app_tagline'] || 'Sistem Pendataan, Tracer Study & Jejaring Alumni'),
+    logoUrl: String(map['app_logo_url'] || ''),
+    bannerUrl: String(map['app_banner_url'] || '')
   };
 }
 
@@ -535,6 +555,10 @@ function handleGetPublicData_() {
     themeMode: settingsState.themeMode,
     defaultDirektoriView: settingsState.defaultDirektoriView,
     lastSyncAt: settingsState.lastSyncAt,
+    appName: settingsState.appName,
+    appTagline: settingsState.appTagline,
+    logoUrl: settingsState.logoUrl,
+    bannerUrl: settingsState.bannerUrl,
     agendaCategories: catState.allCategories,
     customAgendaCategories: catState.customCategories,
     alumni: publicAlumni,
@@ -902,6 +926,10 @@ function handleGetAdminDashboard_(token) {
     themeMode: settingsState.themeMode,
     defaultDirektoriView: settingsState.defaultDirektoriView,
     lastSyncAt: settingsState.lastSyncAt,
+    appName: settingsState.appName,
+    appTagline: settingsState.appTagline,
+    logoUrl: settingsState.logoUrl,
+    bannerUrl: settingsState.bannerUrl,
     agendaCategories: catState.allCategories,
     customAgendaCategories: catState.customCategories,
     alumni: filteredAlumni,
@@ -1430,6 +1458,18 @@ function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCat
       if (settingsInput.gasUrl && String(settingsInput.gasUrl).trim() !== '') {
         settingsBatch.push({ key: 'gas_web_app_url', value: String(settingsInput.gasUrl).trim(), keterangan: 'URL Web App Google Apps Script aktif' });
       }
+      if (settingsInput.appName !== undefined) {
+        settingsBatch.push({ key: 'app_name', value: String(settingsInput.appName || '').trim(), keterangan: 'Nama resmi aplikasi' });
+      }
+      if (settingsInput.appTagline !== undefined) {
+        settingsBatch.push({ key: 'app_tagline', value: String(settingsInput.appTagline || '').trim(), keterangan: 'Tagline / subjudul resmi aplikasi' });
+      }
+      if (settingsInput.logoUrl !== undefined) {
+        settingsBatch.push({ key: 'app_logo_url', value: String(settingsInput.logoUrl || '').trim(), keterangan: 'URL atau Base64 custom logo aplikasi' });
+      }
+      if (settingsInput.bannerUrl !== undefined) {
+        settingsBatch.push({ key: 'app_banner_url', value: String(settingsInput.bannerUrl || '').trim(), keterangan: 'URL atau preset banner dashboard / beranda' });
+      }
     }
     upsertSettingsBatch_(ss, settingsBatch);
 
@@ -1561,6 +1601,18 @@ function handleAdminSetSettings_(token, settings) {
     if (typeof settings.auto_sync_10m === 'boolean') {
       props.setProperty('AUTO_SYNC_10M', settings.auto_sync_10m ? 'true' : 'false');
       entries.push({ key: 'auto_sync_10m', value: settings.auto_sync_10m ? 'true' : 'false', keterangan: 'Sinkronisasi otomatis kirim data ke database setiap 10 menit' });
+    }
+    if (settings.app_name !== undefined) {
+      entries.push({ key: 'app_name', value: String(settings.app_name || '').trim(), keterangan: 'Nama resmi aplikasi' });
+    }
+    if (settings.app_tagline !== undefined) {
+      entries.push({ key: 'app_tagline', value: String(settings.app_tagline || '').trim(), keterangan: 'Tagline / subjudul resmi aplikasi' });
+    }
+    if (settings.app_logo_url !== undefined) {
+      entries.push({ key: 'app_logo_url', value: String(settings.app_logo_url || '').trim(), keterangan: 'URL atau Base64 custom logo aplikasi' });
+    }
+    if (settings.app_banner_url !== undefined) {
+      entries.push({ key: 'app_banner_url', value: String(settings.app_banner_url || '').trim(), keterangan: 'URL atau preset banner dashboard / beranda' });
     }
   }
   if (entries.length > 0) {

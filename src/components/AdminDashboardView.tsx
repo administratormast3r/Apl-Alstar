@@ -14,6 +14,7 @@ import {
   CloudUpload,
   Copy,
   Database,
+  Download,
   Edit3,
   ExternalLink,
   Eye,
@@ -22,12 +23,16 @@ import {
   FileSpreadsheet,
   FileText,
   HardDriveDownload,
+  Image,
   KeyRound,
   Link2,
   LogOut,
   MessageCircle,
+  Palette,
   Plus,
   RefreshCw,
+  RotateCcw,
+  SlidersHorizontal,
   Tag,
   Timer,
   Trash2,
@@ -40,6 +45,16 @@ import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useSta
 import { SHEETS_BLUEPRINT, buildCodeGsSource } from '../data/appsScriptBlueprint';
 import { ANGKATAN_LIST, TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
 import {
+  AppLogo,
+  BANNER_PRESETS,
+  DEFAULT_APP_NAME,
+  DEFAULT_APP_TAGLINE,
+  DEFAULT_BANNER_URL,
+  DEFAULT_LOGO_URL,
+  useBranding,
+} from '../context/BrandingContext';
+import { TarkiLogo } from './TarkiLogo';
+import {
   AuthSession,
   ParsedBackupPayload,
   adminAddAgendaCategory,
@@ -51,6 +66,7 @@ import {
   adminDeleteAlumni,
   adminDeleteInfoReuni,
   adminSaveInfoReuni,
+  adminSaveSettingsPatch,
   adminSetAutoSync,
   adminSetEmailNotif,
   adminUpdateAlumni,
@@ -81,6 +97,7 @@ import {
   syncPullFromGas,
   syncPushToGas,
   testGasConnection,
+  ensureUserAccountsForAlumni,
 } from '../services/alumniService';
 import {
   AdminUser,
@@ -95,7 +112,12 @@ import {
   exportAlumniToPdf,
   exportDatabaseBackupJson,
   exportSingleAlumniToPdf,
+  AVAILABLE_PDF_COLUMNS,
 } from '../utils/exportReports';
+import {
+  downloadExcelTemplate,
+  parseAlumniExcelFile,
+} from '../utils/excelImportExport';
 
 const TABLE_PAGE_SIZE = 10;
 
@@ -118,7 +140,7 @@ interface AdminDashboardViewProps {
   onRequireDatabaseAuth?: (opts: { message: string; needsAdminSetup?: boolean }) => void;
 }
 
-type DashboardTab = 'konfirmasi' | 'alumni' | 'agenda' | 'users' | 'blueprint';
+type DashboardTab = 'konfirmasi' | 'alumni' | 'agenda' | 'users' | 'blueprint' | 'pengaturan';
 
 export function AdminDashboardView({
   session,
@@ -131,10 +153,37 @@ export function AdminDashboardView({
 }: AdminDashboardViewProps) {
   const isSuperAdmin = session.user.role === 'Super Admin';
 
+  const {
+    appName,
+    appTagline,
+    logoUrl,
+    bannerUrl,
+    updateBranding,
+    resetBranding,
+  } = useBranding();
+
   const [activeTab, setActiveTab] = useState<DashboardTab>('konfirmasi');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  // Local state for branding tab editing
+  const [inputAppName, setInputAppName] = useState(appName);
+  const [inputAppTagline, setInputAppTagline] = useState(appTagline);
+  const [inputLogoUrl, setInputLogoUrl] = useState(logoUrl);
+  const [inputBannerUrl, setInputBannerUrl] = useState(bannerUrl);
+  const [brandingSaving, setBrandingSaving] = useState(false);
+  const [brandingNotice, setBrandingNotice] = useState('');
+
+  const logoFileInputRef = useRef<HTMLInputElement>(null);
+  const bannerFileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setInputAppName(appName);
+    setInputAppTagline(appTagline);
+    setInputLogoUrl(logoUrl);
+    setInputBannerUrl(bannerUrl);
+  }, [appName, appTagline, logoUrl, bannerUrl]);
 
   const [alumniList, setAlumniList] = useState<AlumniRecord[]>([]);
   const [infoList, setInfoList] = useState<InfoReuni[]>([]);
@@ -268,6 +317,8 @@ export function AdminDashboardView({
 
   // Restore JSON Backup state
   const restoreFileInputRef = useRef<HTMLInputElement | null>(null);
+  const excelUploadInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingExcel, setUploadingExcel] = useState(false);
   const [pendingRestore, setPendingRestore] = useState<{
     fileName: string;
     payload: ParsedBackupPayload;
@@ -929,6 +980,10 @@ export function AdminDashboardView({
         auto_sync_10m: autoSyncEnabled,
         theme_mode: getThemeModeLocal(),
         default_direktori_view: getDirektoriGroupByUnit() ? 'grouped' : 'list',
+        app_name: appName,
+        app_tagline: appTagline,
+        logo_url: logoUrl,
+        banner_url: bannerUrl,
       },
       source: getGasUrl() ? 'google_sheets' : 'local_demo',
       exportedBy: `${session.user.nama_lengkap} (${session.user.role})`,
@@ -1063,10 +1118,39 @@ export function AdminDashboardView({
     setNotice(res.message);
   };
 
-  const handleBulkExportPdf = async () => {
+  const [pdfColumnModalOpen, setPdfColumnModalOpen] = useState(false);
+  const [pdfTargetRecords, setPdfTargetRecords] = useState<AlumniRecord[]>([]);
+  const [pdfTargetLabel, setPdfTargetLabel] = useState('');
+  const [selectedPdfColumns, setSelectedPdfColumns] = useState<string[]>([
+    'no',
+    'unit_sekolah',
+    'nama_lengkap',
+    'angkatan',
+    'no_whatsapp',
+    'email',
+    'kota_domisili',
+    'status_studi',
+    'status_aktivitas',
+    'status_verifikasi',
+  ]);
+
+  const handleBulkExportPdf = () => {
     if (selectedRecords.length === 0) return;
-    await exportAlumniToPdf(selectedRecords, `${activeFilterLabel}-Terpilih-${selectedRecords.length}`);
-    setNotice(`${selectedRecords.length} data alumni terpilih berhasil diunduh sebagai laporan PDF.`);
+    setPdfTargetRecords(selectedRecords);
+    setPdfTargetLabel(`Terpilih-${selectedRecords.length}`);
+    setPdfColumnModalOpen(true);
+  };
+
+  const handleExportFilteredPdf = () => {
+    setPdfTargetRecords(sortedAlumni);
+    setPdfTargetLabel(activeFilterLabel);
+    setPdfColumnModalOpen(true);
+  };
+
+  const handleConfirmPdfExport = async () => {
+    setPdfColumnModalOpen(false);
+    await exportAlumniToPdf(pdfTargetRecords, pdfTargetLabel, selectedPdfColumns);
+    setNotice(`Laporan PDF A4 (${pdfTargetRecords.length} alumni) berhasil diunduh.`);
   };
 
   const handleOpenBatchEditModal = () => {
@@ -1146,6 +1230,180 @@ export function AdminDashboardView({
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
+  const handleLogoFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('File logo harus berupa gambar (PNG, JPG, SVG, atau WebP).');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setError('Ukuran file logo maksimal 2 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      setInputLogoUrl(result);
+      setBrandingNotice('File logo berhasil dimuat ke pratinjau! Klik "Simpan Pengaturan Tampilan" untuk menerapkan.');
+    };
+    reader.onerror = () => {
+      setError('Gagal membaca file logo.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleBannerFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('File banner harus berupa gambar (JPG, PNG, atau WebP).');
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      setError('Ukuran file banner maksimal 3 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      setInputBannerUrl(result);
+      setBrandingNotice('File banner berhasil dimuat ke pratinjau! Klik "Simpan Pengaturan Tampilan" untuk menerapkan.');
+    };
+    reader.onerror = () => {
+      setError('Gagal membaca file banner.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveBranding = async () => {
+    setBrandingSaving(true);
+    setError('');
+    const finalName = inputAppName.trim() || DEFAULT_APP_NAME;
+    const finalTagline = inputAppTagline.trim() || DEFAULT_APP_TAGLINE;
+    const finalLogo = inputLogoUrl.trim();
+    const finalBanner = inputBannerUrl.trim() || DEFAULT_BANNER_URL;
+
+    updateBranding({
+      appName: finalName,
+      appTagline: finalTagline,
+      logoUrl: finalLogo,
+      bannerUrl: finalBanner,
+    });
+
+    try {
+      await adminSaveSettingsPatch({
+        app_name: finalName,
+        app_tagline: finalTagline,
+        app_logo_url: finalLogo,
+        app_banner_url: finalBanner,
+      });
+      setNotice('Pengaturan logo, nama, dan gambar banner berhasil disimpan & disinkronkan ke Database Google Sheets.');
+      setBrandingNotice('Pengaturan tampilan berhasil disimpan dan diterapkan ke seluruh antarmuka aplikasi!');
+    } catch {
+      setNotice('Pengaturan logo, nama, dan gambar banner berhasil disimpan secara lokal.');
+      setBrandingNotice('Pengaturan tampilan berhasil disimpan secara lokal.');
+    } finally {
+      setBrandingSaving(false);
+    }
+  };
+
+  const handleResetBranding = async () => {
+    if (confirm('Kembalikan logo, nama, dan gambar banner dashboard ke pengaturan awal resmi Yayasan Tarakanita?')) {
+      resetBranding();
+      setInputAppName(DEFAULT_APP_NAME);
+      setInputAppTagline(DEFAULT_APP_TAGLINE);
+      setInputLogoUrl(DEFAULT_LOGO_URL);
+      setInputBannerUrl(DEFAULT_BANNER_URL);
+      try {
+        await adminSaveSettingsPatch({
+          app_name: DEFAULT_APP_NAME,
+          app_tagline: DEFAULT_APP_TAGLINE,
+          app_logo_url: '',
+          app_banner_url: '',
+        });
+      } catch {
+        // silent
+      }
+      setNotice('Pengaturan tampilan berhasil dikembalikan ke default Tarakanita.');
+      setBrandingNotice('Tampilan berhasil dikembalikan ke default bawaan sistem.');
+    }
+  };
+
+  const handleDownloadExcelTemplate = () => {
+    try {
+      downloadExcelTemplate();
+      setNotice('Template Excel Alumni (beserta sheet referensi unit sekolah) berhasil diunduh.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengunduh template Excel.');
+    }
+  };
+
+  const handleTriggerExcelUpload = () => {
+    setError('');
+    excelUploadInputRef.current?.click();
+  };
+
+  const handleSelectExcelFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingExcel(true);
+    setError('');
+    try {
+      const res = await parseAlumniExcelFile(file);
+      if (res.importedRecords.length === 0) {
+        throw new Error('Tidak ada data alumni valid yang ditemukan di dalam file Excel.');
+      }
+      const existingMap = new Map<string, AlumniRecord>();
+      alumniList.forEach((a) => existingMap.set(a.id_alumni, a));
+
+      res.importedRecords.forEach((item) => {
+        let foundKey: string | undefined;
+        for (const [k, v] of existingMap.entries()) {
+          if (
+            (item.email && v.email.toLowerCase().trim() === item.email.toLowerCase().trim()) ||
+            (item.no_whatsapp && normalizePhone(v.no_whatsapp) === normalizePhone(item.no_whatsapp))
+          ) {
+            foundKey = k;
+            break;
+          }
+        }
+        if (foundKey) {
+          existingMap.set(foundKey, { ...item, id_alumni: foundKey });
+        } else {
+          existingMap.set(item.id_alumni, item);
+        }
+      });
+
+      const nextAlumniList = Array.from(existingMap.values());
+      localStorage.setItem('jejak_tarki_alumni_v1', JSON.stringify(nextAlumniList));
+      ensureUserAccountsForAlumni(nextAlumniList);
+
+      let syncMsg = '';
+      if (getGasUrl()) {
+        try {
+          const syncRes = await syncPushToGas(session, nextAlumniList);
+          syncMsg = ` Berhasil dikirim ke Database Google Sheets (${syncRes.syncedCount} total tersinkronisasi).`;
+        } catch (gasErr) {
+          syncMsg = ` (Tersimpan lokal, gagal kirim ke database: ${gasErr instanceof Error ? gasErr.message : 'koneksi error'})`;
+        }
+      }
+
+      setNotice(
+        `Impor Excel berhasil! Menambahkan ${res.addedCount} alumni (${res.duplicateCount} duplikat digabung).${res.errors.length > 0 ? ` Catatan: ${res.errors.length} baris dilewati.` : ''}${syncMsg}`
+      );
+      await loadDashboard();
+      onDataMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memproses file Excel alumni.');
+    } finally {
+      setUploadingExcel(false);
+    }
+  };
+
   const verifiedCount = alumniList.filter((a) => a.status_verifikasi === 'Terverifikasi').length;
   const studyingCount = alumniList.filter((a) => a.status_studi !== 'Tidak Kuliah').length;
   const workingCount = alumniList.filter(
@@ -1154,6 +1412,75 @@ export function AdminDashboardView({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {/* Hidden file pickers for logo, banner, and excel upload */}
+      <input
+        ref={logoFileInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/svg+xml,image/webp,.png,.jpg,.jpeg,.svg,.webp"
+        onChange={handleLogoFileChange}
+        className="hidden"
+      />
+      <input
+        ref={bannerFileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+        onChange={handleBannerFileChange}
+        className="hidden"
+      />
+      <input
+        ref={excelUploadInputRef}
+        type="file"
+        accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+        onChange={handleSelectExcelFile}
+        className="hidden"
+      />
+
+      {/* Visual Dashboard Banner with active branding */}
+      <div className="relative rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm min-h-[160px] sm:min-h-[190px] flex items-end">
+        <img
+          src={bannerUrl}
+          alt={appName}
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover"
+          onError={(e) => {
+            (e.currentTarget as HTMLImageElement).src = DEFAULT_BANNER_URL;
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/40 to-slate-900/10" />
+        <div className="relative z-10 p-5 sm:p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-4 w-full text-white">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/95 dark:bg-slate-900/95 p-2 shadow-lg flex items-center justify-center shrink-0 border border-white/20">
+              <AppLogo size={46} className="shrink-0" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#F4B400] text-[#0A2463]">
+                  Panel Pengurus
+                </span>
+                <span className="text-xs text-sky-200 font-medium">
+                  {session.user.role} · {isSuperAdmin ? 'Seluruh Unit Sekolah' : `Angkatan ${session.user.angkatan_pic}`}
+                </span>
+              </div>
+              <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white mt-1">
+                {appName}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-200/90 max-w-xl line-clamp-1 mt-0.5">
+                {appTagline}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('pengaturan')}
+            className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/30 text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors shrink-0 self-start sm:self-end"
+            title="Ubah logo, nama aplikasi, atau gambar banner dashboard"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#F4B400]" />
+            <span>Pengaturan Tampilan</span>
+          </button>
+        </div>
+      </div>
+
       {/* Contextual Top Header */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -1163,9 +1490,9 @@ export function AdminDashboardView({
               ? 'Akses Penuh Angkatan 1 s.d. 22'
               : `Hak Akses Terbatas: Khusus Angkatan ${session.user.angkatan_pic}`}
           </p>
-          <h1 className="font-display text-2xl font-bold text-[#0A2463] dark:text-sky-100 mt-0.5">
-            Dashboard Pengurus JEJAK TARKI
-          </h1>
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0A2463] dark:text-sky-100 mt-0.5">
+            Dashboard Pengurus {appName}
+          </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Masuk sebagai {session.user.nama_lengkap} ({session.user.email})
           </p>
@@ -1391,6 +1718,18 @@ export function AdminDashboardView({
           }`}
         >
           Google Sheets &amp; Code.gs
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('pengaturan')}
+          className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer transition-colors ${
+            activeTab === 'pengaturan'
+              ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
+              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-white'
+          }`}
+        >
+          <SlidersHorizontal className="w-4 h-4 text-[#F4B400] dark:text-[#0A2463]" />
+          <span>Pengaturan Tampilan</span>
         </button>
       </div>
 
@@ -1766,12 +2105,54 @@ export function AdminDashboardView({
                   </button>
                   <button
                     type="button"
-                    onClick={() => exportAlumniToPdf(sortedAlumni, activeFilterLabel)}
+                    onClick={handleExportFilteredPdf}
                     className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#F4B400] hover:bg-[#DDA300] text-[#0A2463] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
-                    title="Cetak ringkasan laporan PDF"
+                    title="Cetak ringkasan laporan PDF A4 dengan pilihan kolom"
                   >
                     <FileText className="w-4 h-4" />
                     <span>Cetak PDF</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Fitur Upload Data Alumni Menggunakan Excel & Unduh Template */}
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-emerald-50 to-teal-50/50 dark:from-emerald-950/40 dark:to-teal-950/30 p-4 rounded-xl border border-emerald-200 dark:border-emerald-800/70">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-emerald-900 dark:text-emerald-100 uppercase tracking-wider flex items-center gap-1.5">
+                      <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <span>Upload Data Alumni Massal via Excel (.xlsx)</span>
+                    </span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200">
+                      Terintegrasi Database &amp; List Resmi
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
+                    Unggah data alumni secara massal menggunakan file Excel (.xlsx). Unduh template resmi terlebih dahulu agar format kolom, nama unit sekolah, dan pilihan kategori sudah terdaftar sebagai list di dalam file Excel.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleDownloadExcelTemplate}
+                    className="min-h-[42px] px-4 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 hover:bg-emerald-50 text-emerald-900 dark:text-emerald-100 text-xs font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"
+                    title="Unduh template Excel dengan sheet referensi unit sekolah Tarakanita"
+                  >
+                    <Download className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span>Unduh Template Excel</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={uploadingExcel}
+                    onClick={handleTriggerExcelUpload}
+                    className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-2 shadow-xs cursor-pointer transition-colors disabled:opacity-50"
+                    title="Upload file Excel data alumni (.xlsx)"
+                  >
+                    <Upload className="w-4 h-4 text-[#F4B400]" />
+                    <span>{uploadingExcel ? 'Memproses Excel...' : 'Upload File Excel'}</span>
                   </button>
                 </div>
               </div>
@@ -2934,6 +3315,488 @@ export function AdminDashboardView({
         </div>
       )}
 
+      {/* TAB 5: PENGATURAN TAMPILAN (LOGO, NAMA, DAN GAMBAR BANNER) */}
+      {activeTab === 'pengaturan' && (
+        <div className="space-y-6">
+          {brandingNotice && (
+            <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm font-medium px-4 py-3 rounded-xl flex items-center justify-between gap-3">
+              <span>{brandingNotice}</span>
+              <button
+                type="button"
+                onClick={() => setBrandingNotice('')}
+                className="text-xs underline cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          )}
+
+          {/* Intro Card */}
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <SlidersHorizontal className="w-5 h-5 text-[#3E92CC] shrink-0 mt-0.5" />
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
+                      Pengaturan Logo, Nama Aplikasi &amp; Gambar Banner Dashboard
+                    </h2>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                      Kustomisasi Identitas Visual
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                    Atur logo resmi, nama aplikasi, serta gambar banner dashboard sesuai kebutuhan sekolah atau unit Anda. Perubahan akan langsung tercermin di Navbar, Beranda, Dashboard, Dokumen Ekspor Laporan, dan tersinkronisasi ke tab <strong>Pengaturan</strong> pada Google Spreadsheet.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleResetBranding}
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-red-600 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  title="Kembalikan semua ke default awal Tarakanita"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset ke Default</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={brandingSaving}
+                  onClick={handleSaveBranding}
+                  className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors disabled:opacity-50"
+                >
+                  <Check className="w-4 h-4 text-[#F4B400] dark:text-[#0A2463]" />
+                  <span>{brandingSaving ? 'Menyimpan...' : 'Simpan Pengaturan Tampilan'}</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* Live Preview Card */}
+          <section className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#0A2463] dark:text-sky-200 uppercase tracking-wider">
+                <Palette className="w-4 h-4 text-[#F4B400]" />
+                <span>Pratinjau Langsung Tampilan Aplikasi (Live Preview)</span>
+              </div>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                Otomatis memperbarui sesuai isian di bawah
+              </span>
+            </div>
+
+            {/* Mock Navbar Preview */}
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4 shadow-sm flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-slate-50 dark:bg-slate-800 flex items-center justify-center overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0">
+                  {inputLogoUrl ? (
+                    <img
+                      src={inputLogoUrl}
+                      alt={inputAppName}
+                      className="w-full h-full object-contain p-0.5"
+                      onError={() => {
+                        // fallback
+                      }}
+                    />
+                  ) : (
+                    <TarkiLogo size={28} />
+                  )}
+                </div>
+                <div>
+                  <div className="font-display text-sm sm:text-base font-bold text-[#0A2463] dark:text-white">
+                    {inputAppName.trim() || DEFAULT_APP_NAME}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                    {inputAppTagline.trim() || DEFAULT_APP_TAGLINE}
+                  </div>
+                </div>
+              </div>
+              <div className="hidden sm:flex items-center gap-2">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  Pratinjau Navbar
+                </span>
+              </div>
+            </div>
+
+            {/* Mock Dashboard Banner Preview */}
+            <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm min-h-[140px] sm:min-h-[170px] flex items-end">
+              <img
+                src={inputBannerUrl || DEFAULT_BANNER_URL}
+                alt="Pratinjau Banner"
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-cover"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src = DEFAULT_BANNER_URL;
+                }}
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/40 to-transparent" />
+              <div className="relative z-10 p-4 sm:p-5 flex items-center gap-3 text-white w-full">
+                <div className="w-12 h-12 rounded-xl bg-white/95 dark:bg-slate-900/95 p-1.5 shadow flex items-center justify-center shrink-0 border border-white/20">
+                  {inputLogoUrl ? (
+                    <img
+                      src={inputLogoUrl}
+                      alt="Logo"
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <TarkiLogo size={36} />
+                  )}
+                </div>
+                <div>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-[#F4B400] text-[#0A2463]">
+                    Pratinjau Banner Dashboard
+                  </span>
+                  <div className="font-display text-lg sm:text-xl font-bold text-white mt-0.5">
+                    {inputAppName.trim() || DEFAULT_APP_NAME}
+                  </div>
+                  <div className="text-xs text-slate-200/90 line-clamp-1">
+                    {inputAppTagline.trim() || DEFAULT_APP_TAGLINE}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Form Grid: 1. Logo & 2. Nama */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Bagian 1: Pengaturan Logo */}
+            <section className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-sky-50 dark:bg-sky-950/50 flex items-center justify-center text-[#3E92CC] font-bold text-xs">
+                    1
+                  </div>
+                  <div>
+                    <h3 className="font-display text-base font-bold text-[#0A2463] dark:text-sky-100">
+                      Logo Aplikasi
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Tampil pada Navbar, Header Login, Halaman Tentang, dan PDF Laporan
+                    </p>
+                  </div>
+                </div>
+
+                {inputLogoUrl && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                    Kustom
+                  </span>
+                )}
+              </div>
+
+              {/* Logo Previews in Light & Dark Boxes */}
+              <div className="flex flex-wrap items-center gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                <div className="text-center">
+                  <div className="w-16 h-16 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-2 shadow-xs">
+                    {inputLogoUrl ? (
+                      <img
+                        src={inputLogoUrl}
+                        alt="Logo Terang"
+                        className="max-h-full max-w-full object-contain"
+                      />
+                    ) : (
+                      <TarkiLogo size={42} />
+                    )}
+                  </div>
+                  <span className="text-[10px] text-slate-500 mt-1 block">Mode Terang</span>
+                </div>
+
+                <div className="text-center">
+                  <div className="w-16 h-16 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center p-2 shadow-xs">
+                    {inputLogoUrl ? (
+                      <img
+                        src={inputLogoUrl}
+                        alt="Logo Gelap"
+                        className="max-h-full max-w-full object-contain"
+                      />
+                    ) : (
+                      <TarkiLogo size={42} />
+                    )}
+                  </div>
+                  <span className="text-[10px] text-slate-400 mt-1 block">Mode Gelap</span>
+                </div>
+
+                <div className="flex-1 min-w-[160px] text-xs text-slate-600 dark:text-slate-300 space-y-1">
+                  <p className="font-semibold text-slate-900 dark:text-slate-100">
+                    {inputLogoUrl ? 'Logo Kustom Aktif' : 'Logo Tarakanita Resmi (Default)'}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {inputLogoUrl
+                      ? 'Logo kustom ini menggantikan lambang resmi pada seluruh komponen aplikasi.'
+                      : 'Menggunakan simbol resmi perahu, bintang, salib & buku Yayasan Tarakanita.'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Logo URL Input */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  URL Gambar Logo (Link Eksternal atau Data URL)
+                </label>
+                <input
+                  type="text"
+                  value={inputLogoUrl}
+                  onChange={(e) => setInputLogoUrl(e.target.value)}
+                  placeholder="https://... atau biarkan kosong untuk logo bawaan"
+                  className="w-full min-h-[42px] px-3.5 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3E92CC]"
+                />
+              </div>
+
+              {/* Upload & Reset Buttons */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => logoFileInputRef.current?.click()}
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Upload className="w-3.5 h-3.5 text-[#3E92CC]" />
+                  <span>Unggah File Logo</span>
+                </button>
+
+                {inputLogoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setInputLogoUrl('');
+                      setBrandingNotice('Logo dikembalikan ke Logo Tarakanita Resmi bawaan. Klik Simpan untuk menerapkan.');
+                    }}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Pakai Logo Tarakanita Resmi</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800/80">
+                <strong>Tips Logo:</strong> Format PNG transparan atau SVG berasio 1:1 (persegi) memberikan hasil paling jernih pada mode terang dan gelap.
+              </div>
+            </section>
+
+            {/* Bagian 2: Pengaturan Nama & Tagline */}
+            <section className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-sky-50 dark:bg-sky-950/50 flex items-center justify-center text-[#3E92CC] font-bold text-xs">
+                  2
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-bold text-[#0A2463] dark:text-sky-100">
+                    Nama &amp; Tagline Aplikasi
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Teks judul resmi yang muncul pada tab peramban, navbar, dan header
+                  </p>
+                </div>
+              </div>
+
+              {/* App Name Input */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Nama Aplikasi (Judul Utama)
+                  </label>
+                  <span className="text-[10px] text-slate-400">
+                    Default: {DEFAULT_APP_NAME}
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  value={inputAppName}
+                  onChange={(e) => setInputAppName(e.target.value)}
+                  placeholder="mis. JEJAK TARKI"
+                  className="w-full min-h-[42px] px-3.5 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-[#0A2463] dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3E92CC]"
+                />
+              </div>
+
+              {/* Tagline Input */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Tagline / Subjudul Aplikasi
+                  </label>
+                  <span className="text-[10px] text-slate-400">
+                    Tampil di bawah nama pada Dashboard &amp; Beranda
+                  </span>
+                </div>
+                <textarea
+                  rows={3}
+                  value={inputAppTagline}
+                  onChange={(e) => setInputAppTagline(e.target.value)}
+                  placeholder="mis. Sistem Pendataan, Tracer Study & Jejaring Alumni Sekolah Yayasan Tarakanita"
+                  className="w-full p-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3E92CC] leading-relaxed resize-none"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInputAppName(DEFAULT_APP_NAME);
+                    setInputAppTagline(DEFAULT_APP_TAGLINE);
+                    setBrandingNotice('Nama dan tagline dikembalikan ke bawaan JEJAK TARKI. Klik Simpan untuk menerapkan.');
+                  }}
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Kembalikan Nama &amp; Tagline Default</span>
+                </button>
+              </div>
+
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800/80">
+                <strong>Catatan Integrasi:</strong> Nilai ini juga otomatis mengisi kop judul resmi saat pengurus mengunduh laporan PDF data alumni atau buku panduan pengguna.
+              </div>
+            </section>
+          </div>
+
+          {/* Bagian 3: Pengaturan Gambar Banner Dashboard & Beranda */}
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-sky-50 dark:bg-sky-950/50 flex items-center justify-center text-[#3E92CC] font-bold text-xs">
+                  3
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-bold text-[#0A2463] dark:text-sky-100">
+                    Gambar Banner Dashboard &amp; Hero Beranda
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Pilih preset foto kampus/kegiatan Tarakanita berkualitas tinggi, masukkan URL eksternal, atau unggah foto dari komputer
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => bannerFileInputRef.current?.click()}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors self-start shrink-0"
+              >
+                <Upload className="w-3.5 h-3.5 text-[#F4B400] dark:text-[#0A2463]" />
+                <span>Unggah Banner Sendiri</span>
+              </button>
+            </div>
+
+            {/* Presets Grid */}
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Pilihan Preset Gambar Kegiatan Tarakanita Resmi:
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                {BANNER_PRESETS.map((preset) => {
+                  const isSelected = inputBannerUrl === preset.url;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => {
+                        setInputBannerUrl(preset.url);
+                        setBrandingNotice(`Banner diubah ke "${preset.title}". Klik Simpan Pengaturan Tampilan untuk menerapkan.`);
+                      }}
+                      className={`relative text-left rounded-xl overflow-hidden border p-2 transition-all cursor-pointer group flex flex-col justify-between ${
+                        isSelected
+                          ? 'border-[#0A2463] dark:border-[#3E92CC] ring-2 ring-[#0A2463]/30 dark:ring-[#3E92CC]/50 bg-sky-50/50 dark:bg-sky-950/40 shadow-sm'
+                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/60 hover:border-[#3E92CC]'
+                      }`}
+                    >
+                      <div className="relative h-28 w-full rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-700 mb-2">
+                        <img
+                          src={preset.url}
+                          alt={preset.title}
+                          className="w-full h-full object-cover transition-transform group-hover:scale-105 duration-300"
+                        />
+                        {isSelected && (
+                          <div className="absolute top-2 right-2 bg-[#0A2463] text-white p-1 rounded-full shadow-md">
+                            <Check className="w-3 h-3 text-[#F4B400]" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="space-y-0.5">
+                        <p className="text-xs font-bold text-slate-900 dark:text-slate-100 leading-tight">
+                          {preset.title}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                          {preset.desc}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Custom Banner URL input */}
+            <div className="space-y-1.5 pt-2">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Atau Masukkan URL Gambar Banner Kustom
+              </label>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <input
+                  type="text"
+                  value={inputBannerUrl}
+                  onChange={(e) => setInputBannerUrl(e.target.value)}
+                  placeholder="https://... atau /src/assets/images/..."
+                  className="flex-1 min-h-[42px] px-3.5 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3E92CC]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInputBannerUrl(DEFAULT_BANNER_URL);
+                    setBrandingNotice('Banner direset ke Kampus Tarakanita Citra Raya (Default). Klik Simpan untuk menerapkan.');
+                  }}
+                  className="min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset ke Kampus Default</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* Sticky Bottom Actions Bar */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+            <div className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="font-semibold text-slate-800 dark:text-slate-200">
+                Siap Menerapkan Pengaturan Tampilan?
+              </p>
+              <p className="text-[11px] mt-0.5">
+                Klik <strong>Simpan Pengaturan Tampilan</strong> untuk menyimpan ke browser Anda &amp; Google Spreadsheet. Anda juga bisa mengklik <strong>Kirim Data Ke Database</strong> untuk sinkronisasi penuh.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleResetBranding}
+                className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-red-400 hover:text-red-600 text-xs font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Reset Semua ke Bawaan</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={syncingPush || !gasConnected}
+                onClick={() => handleSyncPush(false)}
+                className="min-h-[40px] px-4 py-2 rounded-xl border border-[#3E92CC] text-[#0A2463] dark:text-sky-200 hover:bg-sky-50 dark:hover:bg-sky-950/40 text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
+                title="Kirim pengaturan dan data ke Database Google Sheets"
+              >
+                <CloudUpload className="w-4 h-4 text-[#3E92CC]" />
+                <span>{syncingPush ? 'Mengirim...' : 'Kirim Pengaturan Ke Database'}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={brandingSaving}
+                onClick={handleSaveBranding}
+                className="min-h-[40px] px-5 py-2 rounded-xl bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer transition-colors shadow-sm disabled:opacity-50"
+              >
+                <Check className="w-4 h-4 text-[#F4B400] dark:text-[#0A2463]" />
+                <span>{brandingSaving ? 'Menyimpan Pengaturan...' : 'Simpan Pengaturan Tampilan'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MODAL: EDIT ALUMNI */}
       {editingAlumni && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
@@ -3927,6 +4790,105 @@ export function AdminDashboardView({
                 <Upload className="w-3.5 h-3.5" />
                 <span>{restoring ? 'Memulihkan...' : 'Pulihkan Sekarang'}</span>
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PDF Column Selector Modal */}
+      {pdfColumnModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full p-6 space-y-6 shadow-xl max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 flex items-center justify-center text-[#F4B400]">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
+                    Pilih Kolom Laporan PDF A4
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Pilih kolom yang ingin disertakan pada cetak / unduh PDF A4 ({pdfTargetRecords.length} alumni terpilih).
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPdfColumnModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 overflow-y-auto pr-1">
+              {AVAILABLE_PDF_COLUMNS.map((col) => {
+                const checked = selectedPdfColumns.includes(col.id);
+                return (
+                  <label
+                    key={col.id}
+                    className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-xs font-medium cursor-pointer transition-colors ${
+                      checked
+                        ? 'border-[#3E92CC] bg-sky-50/50 dark:bg-sky-950/30 text-[#0A2463] dark:text-sky-200'
+                        : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedPdfColumns([...selectedPdfColumns, col.id]);
+                        } else {
+                          setSelectedPdfColumns(selectedPdfColumns.filter((id) => id !== col.id));
+                        }
+                      }}
+                      className="w-4 h-4 rounded border-slate-300 text-[#0A2463]"
+                    />
+                    <span className="truncate">{col.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setSelectedPdfColumns(AVAILABLE_PDF_COLUMNS.map((c) => c.id))}
+                  className="text-[#3E92CC] hover:underline font-semibold cursor-pointer"
+                >
+                  Pilih Semua
+                </button>
+                <span className="text-slate-300 dark:text-slate-700">|</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPdfColumns(['no', 'unit_sekolah', 'nama_lengkap', 'angkatan', 'no_whatsapp', 'email', 'status_verifikasi'])}
+                  className="text-slate-500 hover:underline cursor-pointer"
+                >
+                  Standar
+                </button>
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPdfColumnModalOpen(false)}
+                  className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedPdfColumns.length === 0}
+                  onClick={handleConfirmPdfExport}
+                  className="min-h-[40px] px-5 rounded-xl bg-[#F4B400] hover:bg-[#DDA300] text-[#0A2463] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Unduh PDF A4 Sekarang</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

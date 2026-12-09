@@ -241,70 +241,87 @@ export function exportAlumniToCsv(records: AlumniRecord[], filterLabel: string):
   URL.revokeObjectURL(url);
 }
 
-export async function exportAlumniToPdf(records: AlumniRecord[], filterLabel: string): Promise<void> {
-  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+export const AVAILABLE_PDF_COLUMNS = [
+  { id: 'no', label: 'No' },
+  { id: 'unit_sekolah', label: 'Unit Sekolah' },
+  { id: 'nama_lengkap', label: 'Nama Lengkap' },
+  { id: 'angkatan', label: 'Angkatan & Lulus' },
+  { id: 'no_whatsapp', label: 'No. WhatsApp' },
+  { id: 'email', label: 'Email' },
+  { id: 'kota_domisili', label: 'Domisili' },
+  { id: 'status_studi', label: 'Studi Lanjut' },
+  { id: 'status_aktivitas', label: 'Karier & Instansi' },
+  { id: 'status_verifikasi', label: 'Verifikasi' },
+  { id: 'jurusan_sma', label: 'Jurusan SMA' },
+  { id: 'jenis_kelamin', label: 'Gender' },
+  { id: 'tempat_lahir', label: 'Tempat Lahir' },
+  { id: 'tanggal_lahir', label: 'Tgl Lahir' },
+  { id: 'alamat_lengkap', label: 'Alamat' },
+  { id: 'kesan_pesan', label: 'Kesan & Pesan' },
+];
+
+export async function exportAlumniToPdf(
+  records: AlumniRecord[],
+  filterLabel: string,
+  selectedColumns?: string[]
+): Promise<void> {
+  const defaultCols = ['no', 'unit_sekolah', 'nama_lengkap', 'angkatan', 'no_whatsapp', 'email', 'kota_domisili', 'status_studi', 'status_aktivitas', 'status_verifikasi'];
+  const colsToUse = selectedColumns && selectedColumns.length > 0 ? selectedColumns : defaultCols;
+  const orientation = colsToUse.length > 5 ? 'landscape' : 'portrait';
+
+  const doc = new jsPDF({ orientation, unit: 'mm', format: 'a4' });
+  const pageWidth = orientation === 'landscape' ? 297 : 210;
   const logoData = await getTarkiLogoPngDataUrl(120);
 
   doc.setFillColor(10, 36, 99); // #0A2463
-  doc.rect(0, 0, 297, 26, 'F');
+  doc.rect(0, 0, pageWidth, 26, 'F');
   if (logoData) {
     doc.addImage(logoData, 'PNG', 10, 4, 18, 18);
   }
   doc.setTextColor(255, 255, 255);
-  doc.setFontSize(14);
-  doc.text('JEJAK TARKI — Laporan Resmi Pendataan & Tracer Study Alumni', logoData ? 32 : 14, 11);
-  doc.setFontSize(9);
+  doc.setFontSize(13);
+  doc.text('JEJAK TARKI — Laporan Resmi Pendataan & Tracer Study Alumni (A4)', logoData ? 32 : 14, 11);
+  doc.setFontSize(8.5);
   doc.text(
     `Jaringan Sekolah Yayasan Tarakanita  |  Cakupan: ${filterLabel}  |  Total: ${records.length} Alumni Terdata`,
     logoData ? 32 : 14,
     18
   );
 
-  const verifiedCount = records.filter((r) => r.status_verifikasi === 'Terverifikasi').length;
-  const workingCount = records.filter(
-    (r) => r.status_aktivitas === 'Bekerja' || r.status_aktivitas === 'Wirausaha'
-  ).length;
-  const studyingCount = records.filter((r) => r.status_studi !== 'Tidak Kuliah').length;
+  const columnMap: Record<string, { header: string; getValue: (a: AlumniRecord, idx: number) => string | number }> = {
+    no: { header: 'No', getValue: (_, idx) => idx + 1 },
+    unit_sekolah: { header: 'Unit Sekolah', getValue: (a) => a.unit_sekolah || 'SMA Tarakanita Citra Raya' },
+    nama_lengkap: { header: 'Nama Lengkap', getValue: (a) => a.nama_lengkap },
+    angkatan: { header: 'Akt / Lulus', getValue: (a) => `Akt ${a.angkatan} (${a.tahun_lulus})` },
+    no_whatsapp: { header: 'No. Telp / WA', getValue: (a) => a.no_whatsapp },
+    email: { header: 'Email', getValue: (a) => a.email },
+    kota_domisili: { header: 'Domisili', getValue: (a) => a.kota_domisili },
+    status_studi: { header: 'Studi Lanjut', getValue: (a) => a.status_studi === 'Tidak Kuliah' ? 'Tidak Kuliah' : `${a.status_studi} · ${a.nama_kampus || '-'}` },
+    status_aktivitas: { header: 'Karier & Instansi', getValue: (a) => `${a.status_aktivitas}${a.nama_perusahaan ? ` (${a.nama_perusahaan})` : ''}` },
+    status_verifikasi: { header: 'Verifikasi', getValue: (a) => a.status_verifikasi },
+    jurusan_sma: { header: 'Jurusan SMA', getValue: (a) => a.jurusan_sma },
+    jenis_kelamin: { header: 'Gender', getValue: (a) => a.jenis_kelamin },
+    tempat_lahir: { header: 'Tempat Lahir', getValue: (a) => a.tempat_lahir || '-' },
+    tanggal_lahir: { header: 'Tgl Lahir', getValue: (a) => a.tanggal_lahir || '-' },
+    alamat_lengkap: { header: 'Alamat', getValue: (a) => a.alamat_lengkap || '-' },
+    kesan_pesan: { header: 'Kesan & Pesan', getValue: (a) => a.kesan_pesan || '-' },
+  };
 
-  doc.setTextColor(15, 23, 42);
-  doc.setFontSize(8.5);
-  doc.text(
-    `Ringkasan Akreditasi: Terverifikasi ${verifiedCount} (${records.length ? Math.round((verifiedCount / records.length) * 100) : 0}%)   ·   Studi Lanjut ${studyingCount} (${records.length ? Math.round((studyingCount / records.length) * 100) : 0}%)   ·   Bekerja / Wirausaha ${workingCount}   ·   Dicetak ${new Date().toLocaleDateString('id-ID')}`,
-    14,
-    33
+  const headRow = colsToUse.map((id) => columnMap[id]?.header || id);
+  const bodyRows = records.map((a, idx) =>
+    colsToUse.map((id) => {
+      const colDef = columnMap[id];
+      return colDef ? colDef.getValue(a, idx) : '';
+    })
   );
 
   autoTable(doc, {
-    startY: 37,
-    head: [
-      [
-        'No',
-        'Unit Sekolah',
-        'Nama Lengkap',
-        'Akt / Lulus',
-        'No. Telp / WA',
-        'Email',
-        'Domisili',
-        'Studi Lanjut',
-        'Karier & Instansi',
-        'Verifikasi',
-      ],
-    ],
-    body: records.map((a, idx) => [
-      idx + 1,
-      a.unit_sekolah || 'SMA Tarakanita Citra Raya',
-      a.nama_lengkap,
-      `Akt ${a.angkatan} (${a.tahun_lulus})`,
-      a.no_whatsapp,
-      a.email,
-      a.kota_domisili,
-      a.status_studi === 'Tidak Kuliah' ? 'Tidak Kuliah' : `${a.status_studi} · ${a.nama_kampus || '-'}`,
-      `${a.status_aktivitas}${a.nama_perusahaan ? ` (${a.nama_perusahaan})` : ''}`,
-      a.status_verifikasi,
-    ]),
+    startY: 32,
+    head: [headRow],
+    body: bodyRows,
     styles: {
-      fontSize: 7.2,
-      cellPadding: 2,
+      fontSize: 7,
+      cellPadding: 1.8,
       textColor: [15, 23, 42],
     },
     headStyles: {
@@ -318,7 +335,7 @@ export async function exportAlumniToPdf(records: AlumniRecord[], filterLabel: st
   });
 
   const safeName = filterLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  doc.save(`laporan-akreditasi-tarki-${safeName}.pdf`);
+  doc.save(`laporan-alumni-tarki-a4-${safeName}.pdf`);
 }
 
 export async function exportSingleAlumniToPdf(
@@ -505,6 +522,10 @@ export function exportDatabaseBackupJson(payload: {
     auto_sync_10m: boolean;
     theme_mode?: 'light' | 'dark';
     default_direktori_view?: 'grouped' | 'list';
+    app_name?: string;
+    app_tagline?: string;
+    logo_url?: string;
+    banner_url?: string;
   };
   source: 'google_sheets' | 'local_demo';
   exportedBy: string;
