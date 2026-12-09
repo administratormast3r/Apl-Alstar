@@ -1,4 +1,5 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
+import { adminSaveSettingsPatch } from '../services/alumniService';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -46,8 +47,27 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [theme]);
 
-  const setTheme = (mode: ThemeMode) => setThemeState(mode);
-  const toggleTheme = () => setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  useEffect(() => {
+    const handleSync = (ev: Event) => {
+      const detail = (ev as CustomEvent<unknown>).detail;
+      if (detail === 'light' || detail === 'dark') {
+        setThemeState(detail);
+      }
+    };
+    window.addEventListener('jejak-tarki-theme-sync', handleSync);
+    return () => window.removeEventListener('jejak-tarki-theme-sync', handleSync);
+  }, []);
+
+  const setTheme = (mode: ThemeMode) => {
+    setThemeState(mode);
+    void adminSaveSettingsPatch({ theme_mode: mode });
+  };
+
+  const toggleTheme = () => {
+    const next: ThemeMode = theme === 'dark' ? 'light' : 'dark';
+    setThemeState(next);
+    void adminSaveSettingsPatch({ theme_mode: next });
+  };
 
   return (
     <ThemeContext.Provider value={{ theme, isDark: theme === 'dark', setTheme, toggleTheme }}>

@@ -43,7 +43,7 @@ export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
           'Pada halaman Beranda, Anda dapat langsung mengklik salah satu dari 13 kartu "Jaringan Unit Sekolah Yayasan Tarakanita" (termasuk SMA Sint Carolus Bengkulu, SMA Santo Yosef Lahat, hingga SMK Pius X Magelang) untuk membuka direktori unit tersebut.',
           'Gunakan dropdown "Pilih Unit Sekolah" pada menu Direktori atau aktifkan mode "Kelompok Unit Sekolah" agar daftar alumni otomatis tersusun rapi per sekolah asal, atau pilih "Grid Gabungan".',
           'Menu "Agenda" menampilkan pengumuman reuni dan kegiatan berdasarkan kategori standar maupun kategori tambahan yang dipublikasikan pengurus.',
-          'Demi privasi, nomor WhatsApp/telepon, email, alamat rumah, dan tanggal lahir disembunyikan dari publik. Klik "Profil Lengkap" untuk melihat riwayat studi dan karier alumni.',
+          'Demi privasi, nomor WhatsApp/telepon, email, alamat rumah, dan tanggal lahir disembunyikan dari publik. Klik "Profil Lengkap" untuk melihat riwayat studi dan karier alumni, atau klik "Unduh Profil PDF" untuk menyimpan ringkasan profil.',
         ],
       },
       {
@@ -62,13 +62,13 @@ export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
   {
     roleId: 'koordinator',
     title: 'Buku Panduan Koordinator Angkatan (PIC)',
-    subtitle: 'Panduan verifikasi alumni, tabel 10 baris berurut, Bulk Edit/Print/Hapus, dan kategori agenda kustom',
+    subtitle: 'Panduan verifikasi alumni, tabel 10 baris berurut, Bulk Edit/Ekspor PDF/Hapus, dan kategori agenda kustom',
     targetAudience: 'Koordinator / Penanggung Jawab (PIC) per Angkatan & Unit Tarakanita',
     accessSummary: [
       'Login melalui tombol "Masuk Pengurus" menggunakan email & kata sandi PIC yang diberikan Super Admin.',
       'Mengonfirmasi pendaftaran alumni baru serta mengirim pesan konfirmasi WhatsApp.',
       'Menyortir kolom & menavigasi halaman pada seluruh tabel dashboard (maksimal 10 data per halaman).',
-      'Menandai banyak alumni dengan checkbox untuk "Bulk Edit" massal, "Print Terpilih" (A4), "Ekspor ke PDF", atau "Hapus Terpilih", plus ekspor "Unduh Excel (.xlsx)" & "Cetak PDF" (dan Backup/Restore JSON di header atas Dashboard).',
+      'Menandai banyak alumni dengan checkbox untuk "Bulk Edit" massal, "Ekspor ke PDF", atau "Hapus Terpilih", plus ekspor "Unduh Excel (.xlsx)", "Cetak PDF" & "PDF Data Diri" (serta Backup/Restore JSON di header atas Dashboard).',
       'Menambahkan kategori agenda kustom di tab "Kelola Agenda" serta memakai tombol "Kirim Data Ke Database" & "Tarik Data Dari Database".',
     ],
     chapters: [
@@ -79,19 +79,19 @@ export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
         steps: [
           'Klik "Masuk Pengurus" di pojok kanan atas, masukkan kredensial PIC Anda, lalu buka tab "Antrean Konfirmasi".',
           'Periksa data pendaftar baru yang berstatus Menunggu Verifikasi (termasuk Unit Sekolah, Jurusan, Studi/Karier, dan Nomor WhatsApp). Klik "Konfirmasi & Setujui" atau "Konfirmasi Semua".',
-          'Pada tab "Kelola Agenda", Anda kini dapat menambahkan kategori agenda baru melalui panel "Kelola Kategori Agenda" atau langsung di formulir Buat/Edit Agenda sehingga tab filter publik otomatis bertambah.',
-          'Gunakan tombol "Kirim Data Ke Database" atau "Tarik Data Dari Database" pada bilah atas bila ingin menyelaraskan perubahan dengan Google Spreadsheet secara langsung.',
+          'Pada tab "Kelola Agenda", Anda dapat menambahkan atau menghapus kategori agenda kustom melalui panel "Kelola Kategori Agenda" atau formulir Buat/Edit Agenda; kategori otomatis disimpan ke tab Kategori_Agenda di Google Sheets dan muncul di papan publik.',
+          'Gunakan tombol "Kirim Data Ke Database" atau "Tarik Data Dari Database" pada bilah atas bila ingin menyelaraskan data alumni, agenda, kategori & pengaturan dengan Google Spreadsheet secara langsung.',
         ],
       },
       {
-        title: '2. Tabel 10 Baris Dapat Diurutkan, Bulk Edit, Print Terpilih & Ekspor Excel/PDF',
-        caption: 'Tangkapan Layar: Tab Data Alumni — Tabel Maks 10 Baris, Sortir Kolom, Bulk Edit, Print Terpilih & Ekspor Excel/PDF',
+        title: '2. Tabel 10 Baris Dapat Diurutkan, Bulk Edit & Ekspor Excel/PDF',
+        caption: 'Tangkapan Layar: Tab Data Alumni — Tabel Maks 10 Baris, Sortir Kolom, Bulk Edit & Ekspor Excel/PDF',
         screenshotId: 'admin',
         steps: [
           'Buka tab "Data Alumni". Seluruh tabel menampilkan maksimal 10 baris per halaman dilengkapi tombol halaman di bagian bawah dan header kolom yang dapat diklik untuk mengurutkan (sorting) data.',
-          'Centang checkbox pada baris alumni untuk memunculkan bilah aksi massal berisi tombol "Bulk Edit" (ubah Unit Sekolah, Status Verifikasi, Angkatan, atau Aktivitas sekaligus), "Print Terpilih" (cetak massal Pemberkasan A4), "Ekspor ke PDF", dan "Hapus Terpilih".',
+          'Centang checkbox pada baris alumni untuk memunculkan bilah aksi massal berisi tombol "Bulk Edit" (ubah Unit Sekolah, Status Verifikasi, Angkatan, atau Aktivitas sekaligus), "Ekspor ke PDF" (laporan rekap data terpilih), dan "Hapus Terpilih".',
           'Pada toolbar tab "Data Alumni", tersedia tombol "Unduh Excel (.xlsx)" (3-sheet) dan "Cetak PDF" untuk laporan akreditasi. Untuk cadangan arsip penuh, gunakan tombol "Backup (.json)" dan "Restore JSON" pada header atas Dashboard.',
-          'Pada setiap baris tabel maupun jendela Detail Alumni, klik "Print" (Lembar Pemberkasan A4) atau "PDF" (unduh berkas PDF individu).',
+          'Pada setiap baris tabel maupun jendela Detail Alumni, klik tombol "PDF Data Diri" (atau "PDF" pada kartu Antrean) untuk mengunduh berkas PDF biodata alumni individu.',
         ],
       },
     ],
@@ -99,24 +99,24 @@ export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
   {
     roleId: 'super_admin',
     title: 'Buku Panduan Super Admin Sekolah & Yayasan',
-    subtitle: 'Panduan tata kelola 13 unit sekolah, tabel 10 baris berurut, Bulk Edit/Print, kategori kustom & Code.gs v2.9.0',
+    subtitle: 'Panduan tata kelola 13 unit sekolah, tabel 10 baris berurut, Bulk Edit/Ekspor PDF, kategori kustom & Code.gs v2.13.0 (5 Tab)',
     targetAudience: 'Tim Humas, IT Sekolah, & Pengurus Pusat Yayasan Tarakanita',
     accessSummary: [
       'Akses penuh lintas 13 Unit Sekolah Yayasan Tarakanita beserta filter "Pilih Unit Sekolah" dan manajemen akun PIC.',
-      'Seluruh tabel (Data Alumni, Manajemen Akun PIC, dan Skema Google Sheets) dibatasi maksimal 10 baris per halaman dengan pengurutan header kolom (sorting).',
-      'Aksi massal berbasis checkbox pada Data Alumni: "Bulk Edit", "Print Terpilih", "Ekspor ke PDF", dan "Hapus Terpilih", disertai ekspor Excel (.xlsx) & PDF (serta Backup/Restore JSON di header Dashboard).',
-      'Pengelolaan kategori agenda kustom pada tab Kelola Agenda & sinkronisasi dua arah Google Apps Script v2.9.0 ("Kirim Data Ke Database", "Tarik Data Dari Database", Link Spreadsheet otomatis, Buka Database, dan pengaturan GS tersembunyi di Login).',
+      'Seluruh tabel (Data Alumni, Manajemen Akun PIC, dan Skema 5 Tab Google Sheets) dibatasi maksimal 10 baris per halaman dengan pengurutan header kolom (sorting).',
+      'Aksi massal berbasis checkbox pada Data Alumni: "Bulk Edit", "Ekspor ke PDF", dan "Hapus Terpilih", disertai "Unduh Excel (.xlsx)", "Cetak PDF" & "PDF Data Diri" (serta Backup/Restore JSON lengkap di header Dashboard).',
+      'Sinkronisasi penuh dua arah 5 tab Google Apps Script v2.13.0 (Data_Alumni, Users + unit sekolah, Info_Reuni + poster/unit, Kategori_Agenda, Pengaturan hingga tema & tampilan direktori) melalui "Kirim Data Ke Database", "Tarik Data Dari Database", Buka Database, keluar-login DB otomatis & setup Admin pertama.',
     ],
     chapters: [
       {
-        title: '1. Data Lintas 13 Sekolah, Tabel 10 Baris, Bulk Edit, Print & Ekspor Excel/PDF',
+        title: '1. Data Lintas 13 Sekolah, Tabel 10 Baris, Bulk Edit & Ekspor Excel/PDF',
         caption: 'Tangkapan Layar: Konsol Super Admin — Header Backup/Restore JSON, Ekspor Excel/PDF, Bulk Edit & Tabel Maks 10 Baris',
         screenshotId: 'admin',
         steps: [
           'Masuk sebagai Super Admin melalui "Masuk Pengurus". Gunakan filter "Pilih Unit Sekolah" (13 unit resmi Tarakanita), Angkatan, Kampus, atau Status pada tab "Data Alumni".',
           'Klik judul kolom pada tabel (Nama, Unit & Jurusan, Angkatan, Studi/Karier, Status) untuk mengurutkan data secara naik/turun. Tabel otomatis menampilkan 10 data per halaman dengan kontrol navigasi halaman.',
-          'Centang checkbox untuk memilih alumni yang diinginkan, lalu gunakan "Bulk Edit" untuk memperbarui data secara massal, "Print Terpilih" untuk mencetak berkas A4 sekaligus, "Ekspor ke PDF", atau "Hapus Terpilih".',
-          'Gunakan "Unduh Excel (.xlsx)" atau "Cetak PDF" di tab Data Alumni untuk laporan sekolah. Apabila membutuhkan cadangan penuh atau pemulihan arsip JSON, gunakan tombol "Backup (.json)" dan "Restore JSON" pada bilah kontrol atas Dashboard.',
+          'Centang checkbox untuk memilih alumni yang diinginkan, lalu gunakan "Bulk Edit" untuk memperbarui data secara massal, "Ekspor ke PDF" untuk mengunduh rekap PDF data terpilih, atau "Hapus Terpilih".',
+          'Gunakan "Unduh Excel (.xlsx)" atau "Cetak PDF" di tab Data Alumni untuk laporan sekolah, serta "PDF Data Diri" pada baris tabel atau Detail Alumni. Untuk cadangan penuh atau pemulihan arsip JSON (termasuk kategori & pengaturan), gunakan "Backup (.json)" dan "Restore JSON" di header Dashboard.',
         ],
       },
       {
@@ -126,19 +126,19 @@ export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
         steps: [
           'Gunakan tab "Antrean Konfirmasi" untuk memverifikasi pendaftar baru lintas sekolah atau menyetujui seluruh antrean sekaligus.',
           'Buka tab "Akun PIC / Users" (maksimal 10 baris per halaman & dapat diurutkan) untuk mendaftarkan Koordinator Angkatan, mengatur cakupan angkatan, menonaktifkan akun, atau klik "Atur Sandi" jika sandi belum tercatat.',
-          'Buka tab "Kelola Agenda" untuk menambah kategori agenda kustom baru maupun menghapus kategori tambahan sebelum menerbitkan agenda reuni.',
+          'Buka tab "Kelola Agenda" untuk menambah kategori agenda kustom baru maupun menghapus kategori tambahan — seluruh kategori langsung tersimpan ke tab Kategori_Agenda di Google Sheets.',
           'Tip Keamanan Login: Halaman Login tidak menampilkan kredensial admin kepada pengguna umum. Khusus pengurus/IT yang ingin mengatur Link Google Script sebelum login, klik logo JEJAK TARKI sebanyak 3 kali atau tekan Alt+G pada jendela Login.',
         ],
       },
       {
-        title: '3. Link Google Spreadsheet Otomatis ke Code.gs (v2.9.0), Buka Database & Sync Dua Arah',
-        caption: 'Tangkapan Layar: Tab Google Sheets & Code.gs v2.9.0 — Link Spreadsheet, Buka Database & Push/Pull',
+        title: '3. Link Google Spreadsheet ke Code.gs (v2.13.0 · 5 Tab), Login DB & Setup Admin',
+        caption: 'Tangkapan Layar: Tab Google Sheets & Code.gs v2.13.0 — Link Spreadsheet, Buka Database & Push/Pull 5 Tab',
         screenshotId: 'sync',
         steps: [
-          'Pada bilah sinkronisasi di atas Dashboard maupun tab "Google Sheets & Code.gs", tersedia tombol "Kirim Data Ke Database", "Tarik Data Dari Database", "Auto-Kirim 10 Menit", dan sakelar "Notifikasi Email Alumni Baru".',
-          'Isi kolom "Link / ID Google Spreadsheet" dengan URL atau ID Google Sheets Anda. Tautan otomatis disisipkan ke variabel SPREADSHEET_LINK di dalam kode Code.gs (v2.9.0) yang juga mendukung Bulk Edit massal & kategori agenda kustom.',
-          'Klik tombol "Buka Database" pada header modal maupun tab "Google Sheets & Code.gs" untuk langsung membuka file Google Spreadsheet database alumni di tab browser baru.',
-          'Tempelkan kode Code.gs v2.9.0 ke Extensions -> Apps Script pada Spreadsheet Anda, jalankan setupInitialDatabase(), deploy sebagai Web App (Anyone), lalu masukkan URL /exec ke kolom "Link Web App Google Apps Script" dan klik "Uji Koneksi" serta "Simpan".',
+          'Pada bilah sinkronisasi di atas Dashboard maupun tab "Google Sheets & Code.gs", tersedia tombol "Kirim Data Ke Database", "Tarik Data Dari Database", "Auto-Kirim 10 Menit", dan sakelar "Notifikasi Email Alumni Baru" (status tersimpan di tab Pengaturan bersama tema & mode direktori).',
+          'Isi kolom "Link / ID Google Spreadsheet" dengan URL atau ID Google Sheets Anda. Tautan otomatis disisipkan ke variabel SPREADSHEET_LINK di dalam kode Code.gs (v2.13.0).',
+          'Tempelkan kode Code.gs v2.13.0 ke Extensions -> Apps Script, jalankan setupInitialDatabase() untuk menyiapkan 5 tab (Data_Alumni, Users, Info_Reuni, Kategori_Agenda, Pengaturan), deploy Web App (Anyone), lalu masukkan URL /exec dan klik "Simpan".',
+          'Setelah tersambung ke database, sesi akun demo awal otomatis keluar dan aplikasi mengarahkan untuk login ulang memakai akun yang terdaftar di tab Users. Bila tab Users masih kosong, aplikasi otomatis menampilkan formulir "Buat Akun Admin Pertama".',
         ],
       },
     ],
@@ -518,10 +518,10 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
       ctx.fillText('Cetak PDF', px + 345, 481);
     });
   } else if (screenId === 'admin') {
-    // Super Admin Console: Excel/PDF Toolbar, Bulk Edit/Print/PDF/Hapus Bar, Sortable Headers & 10-row Pagination
+    // Super Admin Console: Excel/PDF Toolbar, Bulk Edit/PDF/Hapus Bar, Sortable Headers & 10-row Pagination
     ctx.fillStyle = '#0A2463';
     ctx.font = 'bold 19px sans-serif';
-    ctx.fillText('Dashboard Admin · Tabel 10 Baris Berurut, Bulk Edit/Print/Hapus & Ekspor Excel/PDF', 28, 86);
+    ctx.fillText('Dashboard Admin · Tabel 10 Baris Berurut, Bulk Edit/Ekspor PDF/Hapus & Excel', 28, 86);
 
     // Top Sync, Backup & Restore Header Bar
     drawRoundedRect(ctx, 28, 98, 904, 42, 10, '#FFFFFF', '#E2E8F0');
@@ -568,32 +568,28 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     ctx.fillStyle = '#0A2463';
     ctx.fillText('Cetak PDF', 820, 182);
 
-    // Bulk Selection Action Bar: Bulk Edit, Print Terpilih, Ekspor ke PDF, Hapus Terpilih
+    // Bulk Selection Action Bar: Bulk Edit, Ekspor ke PDF, Hapus Terpilih
     drawRoundedRect(ctx, 28, 218, 904, 42, 10, '#0A2463');
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 12px sans-serif';
     ctx.fillText('2 data alumni terpilih', 46, 243);
 
-    drawRoundedRect(ctx, 326, 225, 114, 28, 7, '#F4B400');
+    drawRoundedRect(ctx, 454, 225, 120, 28, 7, '#FFFFFF');
     ctx.fillStyle = '#0A2463';
     ctx.font = 'bold 10.5px sans-serif';
-    ctx.fillText('Bulk Edit (2)', 346, 243);
+    ctx.fillText('Bulk Edit (2)', 480, 243);
 
-    drawRoundedRect(ctx, 448, 225, 124, 28, 7, '#FFFFFF');
+    drawRoundedRect(ctx, 582, 225, 132, 28, 7, '#F4B400');
     ctx.fillStyle = '#0A2463';
-    ctx.fillText('Print Terpilih (2)', 462, 243);
+    ctx.fillText('Ekspor ke PDF (2)', 600, 243);
 
-    drawRoundedRect(ctx, 580, 225, 126, 28, 7, '#E0F2FE');
-    ctx.fillStyle = '#0A2463';
-    ctx.fillText('Ekspor ke PDF (2)', 596, 243);
-
-    drawRoundedRect(ctx, 714, 225, 126, 28, 7, '#DC2626');
+    drawRoundedRect(ctx, 722, 225, 128, 28, 7, '#DC2626');
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('Hapus Terpilih (2)', 729, 243);
+    ctx.fillText('Hapus Terpilih (2)', 738, 243);
 
-    drawRoundedRect(ctx, 848, 225, 72, 28, 7, '#1E3A8A', '#60A5FA');
+    drawRoundedRect(ctx, 858, 225, 64, 28, 7, '#1E3A8A', '#60A5FA');
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('Batal', 871, 243);
+    ctx.fillText('Batal', 876, 243);
 
     // Sortable Admin Table + 10-Row Pagination Footer
     drawRoundedRect(ctx, 28, 270, 904, 244, 12, '#FFFFFF', '#E2E8F0');
@@ -606,7 +602,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     ctx.fillText('Unit Sekolah ↕', 340, 292);
     ctx.fillText('Studi / Karier ↕', 555, 292);
     ctx.fillStyle = '#475569';
-    ctx.fillText('Aksi & Pemberkasan', 738, 292);
+    ctx.fillText('Aksi & PDF', 758, 292);
 
     const rows = [
       { chk: true, n: 'Ignatius Pratama Wijaya', c: '081290011223 · tama@alumni-tarki.id', u: 'SMA Tarakanita Citra Raya (Akt 1)', k: 'S2 UI · VP Engineering' },
@@ -632,18 +628,14 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
       ctx.fillText(r.u, 340, ry + 5);
       ctx.fillText(r.k, 555, ry + 5);
 
-      drawRoundedRect(ctx, 738, ry - 8, 48, 24, 6, '#F8FAFC', '#3E92CC');
-      ctx.fillStyle = '#0A2463';
-      ctx.font = 'bold 10px sans-serif';
-      ctx.fillText('Print', 750, ry + 8);
-
-      drawRoundedRect(ctx, 792, ry - 8, 72, 24, 6, '#0A2463');
+      drawRoundedRect(ctx, 758, ry - 8, 96, 24, 6, '#0A2463');
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillText('PDF Data', 804, ry + 8);
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillText('PDF Data Diri', 772, ry + 8);
 
-      drawRoundedRect(ctx, 870, ry - 8, 46, 24, 6, '#FFFFFF', '#CBD5E1');
+      drawRoundedRect(ctx, 862, ry - 8, 54, 24, 6, '#FFFFFF', '#CBD5E1');
       ctx.fillStyle = '#334155';
-      ctx.fillText('Edit', 883, ry + 8);
+      ctx.fillText('Edit', 879, ry + 8);
     });
 
     // Pagination footer bar (Max 10 rows per page)
@@ -702,7 +694,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
 
     ctx.fillStyle = '#64748B';
     ctx.font = '10.5px sans-serif';
-    ctx.fillText('Sinkron terakhir: 08 Des 2026, 14:30 WIB · Menyinkronkan tab Data_Alumni & Info_Reuni secara aman.', 46, 192);
+    ctx.fillText('Sinkron terakhir: 08 Des 2026, 14:30 WIB · Menyinkronkan 5 tab (Alumni, Info_Reuni, Kategori_Agenda, Pengaturan, Users).', 46, 192);
 
     // Link Spreadsheet & Link Web App GS Configuration Card
     drawRoundedRect(ctx, 28, 220, 904, 294, 12, '#FFFFFF', '#E2E8F0');
@@ -742,15 +734,15 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText('Simpan Pengaturan', 792, 359);
 
-    // Blueprint Code.gs v2.9.0 preview footer
+    // Blueprint Code.gs v2.13.0 preview footer
     drawRoundedRect(ctx, 46, 386, 868, 114, 10, '#0F172A');
     ctx.fillStyle = '#38BDF8';
     ctx.font = 'bold 11px monospace';
-    ctx.fillText("google-apps-script/Code.gs (v2.9.0) · var SPREADSHEET_LINK = 'https://docs.google.com/...';", 62, 412);
+    ctx.fillText("google-apps-script/Code.gs (v2.13.0) · var SPREADSHEET_LINK = 'https://docs.google.com/...';", 62, 412);
     ctx.fillStyle = '#CBD5E1';
     ctx.font = '10.5px monospace';
-    ctx.fillText('Sinkronisasi penuh: Data_Alumni (termasuk Bulk Edit) + Info_Reuni (kategori kustom) + Users.', 62, 438);
-    ctx.fillText('Salin kode Code.gs yang sudah terisi link Spreadsheet ke Extensions -> Apps Script di Google Sheets.', 62, 458);
+    ctx.fillText('Sinkron 5 Tab: Data_Alumni + Info_Reuni + Kategori_Agenda + Pengaturan + Users (Admin DB).', 62, 438);
+    ctx.fillText('Setelah GS tersambung, login ulang memakai akun DB (atau buat Admin pertama bila Users kosong).', 62, 458);
     ctx.fillStyle = '#FBBF24';
     ctx.fillText('Tip: Pengaturan GS sebelum login tersedia tersembunyi di Login (klik logo 3x atau Alt+G).', 62, 482);
   }

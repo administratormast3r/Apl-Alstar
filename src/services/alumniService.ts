@@ -21,9 +21,20 @@ const STORAGE_KEYS = {
   SPREADSHEET_URL: 'jejak_tarki_spreadsheet_url_v1',
   EMAIL_NOTIF_ENABLED: 'jejak_tarki_email_notif_v1',
   AUTO_SYNC_10M: 'jejak_tarki_auto_sync_10m_v1',
+  THEME_MODE: 'jejak_tarki_theme_v1',
+  DIREKTORI_VIEW: 'jejak_tarki_direktori_view_v1',
   LAST_SYNC_AT: 'jejak_tarki_last_sync_at_v1',
   SESSION: 'jejak_tarki_session_v1',
 };
+
+function emitWindowEvent(name: string, detail?: unknown): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(detail !== undefined ? new CustomEvent(name, { detail }) : new Event(name));
+  } catch {
+    // ignore
+  }
+}
 
 export function getCustomAgendaCategories(): string[] {
   try {
@@ -59,6 +70,31 @@ export function addCustomAgendaCategory(category: string): string[] {
     localStorage.setItem(STORAGE_KEYS.AGENDA_CATEGORIES, JSON.stringify([...existing, cleaned]));
   }
   return getAgendaCategories();
+}
+
+function saveCustomAgendaCategoriesLocal(categories: string[]): void {
+  const defaultSet = new Set(DEFAULT_AGENDA_CATEGORIES.map((c) => c.toLowerCase()));
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const raw of categories) {
+    const val = String(raw || '').trim();
+    const key = val.toLowerCase();
+    if (!val || defaultSet.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push(val);
+  }
+  localStorage.setItem(STORAGE_KEYS.AGENDA_CATEGORIES, JSON.stringify(cleaned));
+}
+
+function syncCustomCategoriesFromGas(
+  agendaCategories?: string[],
+  customAgendaCategories?: string[]
+): void {
+  if (Array.isArray(customAgendaCategories)) {
+    saveCustomAgendaCategoriesLocal(customAgendaCategories);
+  } else if (Array.isArray(agendaCategories)) {
+    saveCustomAgendaCategoriesLocal(agendaCategories);
+  }
 }
 
 export function removeCustomAgendaCategory(category: string): string[] {
@@ -116,6 +152,7 @@ export function setGasUrl(url: string): void {
   } else {
     localStorage.setItem(STORAGE_KEYS.GAS_URL, normalized);
   }
+  emitWindowEvent('jejak-tarki-connection-changed');
 }
 
 export function getSpreadsheetUrl(): string {
@@ -126,6 +163,7 @@ export function setSpreadsheetUrl(url: string): void {
   const trimmed = String(url || '').trim();
   if (!trimmed) {
     localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_URL);
+    emitWindowEvent('jejak-tarki-connection-changed');
     return;
   }
   const normalized =
@@ -133,6 +171,7 @@ export function setSpreadsheetUrl(url: string): void {
       ? trimmed
       : normalizeConnectionUrl(trimmed);
   localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, normalized);
+  emitWindowEvent('jejak-tarki-connection-changed');
 }
 
 export function extractSpreadsheetId(rawInput: string): string {
@@ -175,6 +214,50 @@ export function getAutoSyncEnabled(): boolean {
 
 export function setAutoSyncEnabled(enabled: boolean): void {
   localStorage.setItem(STORAGE_KEYS.AUTO_SYNC_10M, enabled ? 'true' : 'false');
+}
+
+export function getThemeModeLocal(): 'light' | 'dark' {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.THEME_MODE);
+    if (raw === 'dark' || raw === 'light') return raw;
+  } catch {
+    // ignore
+  }
+  return typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+    ? 'dark'
+    : 'light';
+}
+
+export function setThemeModeLocal(mode: 'light' | 'dark', emit = true): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.THEME_MODE, mode);
+    if (typeof document !== 'undefined') {
+      if (mode === 'dark') document.documentElement.classList.add('dark');
+      else document.documentElement.classList.remove('dark');
+    }
+    if (emit) emitWindowEvent('jejak-tarki-theme-sync', mode);
+  } catch {
+    // ignore
+  }
+}
+
+export function getDirektoriGroupByUnit(): boolean {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.DIREKTORI_VIEW);
+    if (raw === 'list') return false;
+  } catch {
+    // ignore
+  }
+  return true;
+}
+
+export function setDirektoriGroupByUnit(grouped: boolean, emit = true): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.DIREKTORI_VIEW, grouped ? 'grouped' : 'list');
+    if (emit) emitWindowEvent('jejak-tarki-settings-sync', { grouped });
+  } catch {
+    // ignore
+  }
 }
 
 export function getLastSyncAt(): string {
@@ -263,6 +346,31 @@ function saveLocal<T>(key: string, value: T): void {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
+function loadStoredUsersRaw(): AdminUser[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.USERS);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seenEmails = new Set<string>();
+    const uniqueUsers: AdminUser[] = [];
+    for (const u of parsed as AdminUser[]) {
+      const emailKey = String(u.email || '').toLowerCase().trim();
+      if (emailKey && !seenEmails.has(emailKey)) {
+        seenEmails.add(emailKey);
+        uniqueUsers.push({
+          ...u,
+          unit_sekolah: u.unit_sekolah || 'ALL',
+          angkatan_pic: String(u.angkatan_pic || 'ALL'),
+        });
+      }
+    }
+    return uniqueUsers;
+  } catch {
+    return [];
+  }
+}
+
 function loadUsersLocal(): AdminUser[] {
   const users = loadLocal<AdminUser[]>(STORAGE_KEYS.USERS, INITIAL_USERS);
   const seenEmails = new Set<string>();
@@ -271,7 +379,11 @@ function loadUsersLocal(): AdminUser[] {
     const emailKey = String(u.email || '').toLowerCase().trim();
     if (emailKey && !seenEmails.has(emailKey)) {
       seenEmails.add(emailKey);
-      uniqueUsers.push(u);
+      uniqueUsers.push({
+        ...u,
+        unit_sekolah: u.unit_sekolah || 'ALL',
+        angkatan_pic: String(u.angkatan_pic || 'ALL'),
+      });
     }
   }
   const adminIdx = uniqueUsers.findIndex(
@@ -461,13 +573,22 @@ function normalizeRecord(r: AlumniRecord): AlumniRecord {
 }
 
 function mergeUsersWithLocalPasswords(remoteUsers: AdminUser[]): AdminUser[] {
-  const localUsers = loadUsersLocal();
+  let localUsers: AdminUser[] = [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.USERS);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) localUsers = parsed as AdminUser[];
+    }
+  } catch {
+    localUsers = [];
+  }
   return remoteUsers.map((u) => {
     const emailKey = String(u.email || '').toLowerCase().trim();
     const matchedLocal = localUsers.find(
       (lu) =>
         (lu.user_id && lu.user_id === u.user_id) ||
-        lu.email.toLowerCase().trim() === emailKey
+        String(lu.email || '').toLowerCase().trim() === emailKey
     );
     const plain =
       u.password && String(u.password).trim() !== ''
@@ -476,9 +597,41 @@ function mergeUsersWithLocalPasswords(remoteUsers: AdminUser[]): AdminUser[] {
     return {
       ...u,
       password: plain,
+      unit_sekolah: u.unit_sekolah || 'ALL',
       angkatan_pic: String(u.angkatan_pic || 'ALL'),
     };
   });
+}
+
+function applyPulledSettingsFromGas(data: {
+  agendaCategories?: string[];
+  customAgendaCategories?: string[];
+  emailNotifEnabled?: boolean;
+  autoSyncEnabled?: boolean;
+  themeMode?: string;
+  defaultDirektoriView?: string;
+  lastSyncAt?: string;
+  spreadsheetUrl?: string;
+}): void {
+  syncCustomCategoriesFromGas(data.agendaCategories, data.customAgendaCategories);
+  if (typeof data.emailNotifEnabled === 'boolean') {
+    setEmailNotifEnabledLocal(data.emailNotifEnabled);
+  }
+  if (typeof data.autoSyncEnabled === 'boolean') {
+    setAutoSyncEnabled(data.autoSyncEnabled);
+  }
+  if (data.themeMode === 'dark' || data.themeMode === 'light') {
+    setThemeModeLocal(data.themeMode);
+  }
+  if (data.defaultDirektoriView === 'list' || data.defaultDirektoriView === 'grouped') {
+    setDirektoriGroupByUnit(data.defaultDirektoriView === 'grouped');
+  }
+  if (data.lastSyncAt) {
+    setLastSyncAt(data.lastSyncAt);
+  }
+  if (data.spreadsheetUrl && !getSpreadsheetUrl()) {
+    setSpreadsheetUrl(data.spreadsheetUrl);
+  }
 }
 
 /* =========================================================================
@@ -488,23 +641,43 @@ function mergeUsersWithLocalPasswords(remoteUsers: AdminUser[]): AdminUser[] {
 export async function fetchPublicData(): Promise<{
   alumni: AlumniRecord[];
   infoReuni: InfoReuni[];
+  agendaCategories?: string[];
   source: 'google_sheets' | 'local_demo';
 }> {
   const gasUrl = getGasUrl();
   if (gasUrl) {
-    const data = await callGasGet<{ alumni: AlumniRecord[]; infoReuni: InfoReuni[] }>(gasUrl, {
+    const data = await callGasGet<{
+      alumni: AlumniRecord[];
+      infoReuni: InfoReuni[];
+      agendaCategories?: string[];
+      customAgendaCategories?: string[];
+      emailNotifEnabled?: boolean;
+      autoSyncEnabled?: boolean;
+      themeMode?: string;
+      defaultDirektoriView?: string;
+      lastSyncAt?: string;
+      spreadsheetUrl?: string;
+    }>(gasUrl, {
       action: 'getPublicData',
     });
+    applyPulledSettingsFromGas(data);
+    const infoReuni = data.infoReuni || [];
     return {
       alumni: (data.alumni || []).map(normalizeRecord),
-      infoReuni: data.infoReuni || [],
+      infoReuni,
+      agendaCategories: getAgendaCategories(infoReuni),
       source: 'google_sheets',
     };
   }
 
   const alumni = loadLocal<AlumniRecord[]>(STORAGE_KEYS.ALUMNI, INITIAL_ALUMNI).map(normalizeRecord);
   const infoReuni = loadLocal<InfoReuni[]>(STORAGE_KEYS.INFO, INITIAL_INFO_REUNI);
-  return { alumni, infoReuni, source: 'local_demo' };
+  return {
+    alumni,
+    infoReuni,
+    agendaCategories: getAgendaCategories(infoReuni),
+    source: 'local_demo',
+  };
 }
 
 export async function lookupAlumniByContact(identifier: string): Promise<AlumniRecord> {
@@ -672,19 +845,55 @@ export function loginLocalAdministrator(clearBrokenGasUrl = false): AuthSession 
   return session;
 }
 
-export async function upgradeLocalSessionToGas(session: AuthSession): Promise<AuthSession> {
+export async function checkGasAuthSetup(): Promise<{
+  hasUsers: boolean;
+  userCount: number;
+}> {
   const gasUrl = getGasUrl();
-  if (!gasUrl || !session.token.startsWith('local-demo-')) {
-    return session;
+  if (!gasUrl) {
+    const localCount = loadUsersLocal().length;
+    return { hasUsers: localCount > 0, userCount: localCount };
   }
-  const email = session.user.email.toLowerCase().trim();
-  if (email === 'admin@tarakanita.sch.id') {
-    return await loginAdmin('admin@tarakanita.sch.id', '@Admin123456');
+  try {
+    const res = await callGasGet<{ hasUsers?: boolean; userCount?: number }>(gasUrl, {
+      action: 'checkAuthSetup',
+    });
+    if (typeof res.hasUsers === 'boolean') {
+      return {
+        hasUsers: res.hasUsers,
+        userCount: typeof res.userCount === 'number' ? res.userCount : res.hasUsers ? 1 : 0,
+      };
+    }
+  } catch {
+    // Fallback ke getPublicData bila memakai Code.gs versi sebelumnya
   }
-  const localUser = loadUsersLocal().find((u) => u.email.toLowerCase().trim() === email);
-  if (localUser?.password) {
-    return await loginAdmin(localUser.email, localUser.password);
+  const pub = await callGasGet<{ hasUsers?: boolean; userCount?: number }>(gasUrl, {
+    action: 'getPublicData',
+  });
+  const hasUsers = typeof pub.hasUsers === 'boolean' ? pub.hasUsers : true;
+  const userCount = typeof pub.userCount === 'number' ? pub.userCount : hasUsers ? 1 : 0;
+  return { hasUsers, userCount };
+}
+
+export async function setupFirstAdmin(payload: {
+  nama_lengkap: string;
+  email: string;
+  password: string;
+}): Promise<AuthSession> {
+  const gasUrl = getGasUrl();
+  if (!gasUrl) {
+    throw new Error('Link Google Apps Script belum terhubung.');
   }
+  const res = await callGasPost<{ token: string; user: Omit<AdminUser, 'password'> }>(gasUrl, {
+    action: 'setupFirstAdmin',
+    payload: {
+      nama_lengkap: payload.nama_lengkap.trim(),
+      email: payload.email.trim().toLowerCase(),
+      password: payload.password,
+    },
+  });
+  const session: AuthSession = { token: res.token, user: res.user };
+  setStoredSession(session);
   return session;
 }
 
@@ -693,15 +902,15 @@ async function callGasPostWithSession<T>(
   session: AuthSession,
   body: Record<string, unknown>
 ): Promise<T> {
-  let activeSession = session;
-  if (activeSession.token.startsWith('local-demo-')) {
-    activeSession = await upgradeLocalSessionToGas(activeSession);
+  if (session.token.startsWith('local-demo-')) {
+    setStoredSession(null);
+    throw new Error('Sesi lokal tidak berlaku untuk database Google Sheets. Silakan login menggunakan akun yang terdaftar di database.');
   }
 
   try {
     return await callGasPost<T>(gasUrl, {
       ...body,
-      token: activeSession.token,
+      token: session.token,
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
@@ -710,19 +919,8 @@ async function callGasPostWithSession<T>(
       msg.includes('Tanda tangan sesi tidak valid') ||
       msg.includes('Sesi berakhir');
 
-    if (
-      isTokenErr &&
-      activeSession.user.email.toLowerCase().trim() === 'admin@tarakanita.sch.id'
-    ) {
-      try {
-        const refreshed = await loginAdmin('admin@tarakanita.sch.id', '@Admin123456');
-        return await callGasPost<T>(gasUrl, {
-          ...body,
-          token: refreshed.token,
-        });
-      } catch {
-        throw err;
-      }
+    if (isTokenErr) {
+      setStoredSession(null);
     }
     throw err;
   }
@@ -732,7 +930,12 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
   alumni: AlumniRecord[];
   infoReuni: InfoReuni[];
   users: AdminUser[];
+  agendaCategories?: string[];
   emailNotifEnabled?: boolean;
+  autoSyncEnabled?: boolean;
+  themeMode?: 'light' | 'dark';
+  defaultDirektoriView?: 'grouped' | 'list';
+  lastSyncAt?: string;
   spreadsheetUrl?: string;
   spreadsheetName?: string;
 }> {
@@ -742,7 +945,13 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
       alumni: AlumniRecord[];
       infoReuni: InfoReuni[];
       users: AdminUser[];
+      agendaCategories?: string[];
+      customAgendaCategories?: string[];
       emailNotifEnabled?: boolean;
+      autoSyncEnabled?: boolean;
+      themeMode?: string;
+      defaultDirektoriView?: string;
+      lastSyncAt?: string;
       spreadsheetUrl?: string;
       spreadsheetName?: string;
     }>(gasUrl, session, {
@@ -751,27 +960,29 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
     const normalizedAlumni = (res.alumni || []).map(normalizeRecord);
     const mergedUsers = mergeUsersWithLocalPasswords(res.users || []);
     if (session.user.role === 'Super Admin') {
-      if (normalizedAlumni.length > 0) {
-        saveLocal(STORAGE_KEYS.ALUMNI, normalizedAlumni);
-      }
-      if ((res.infoReuni || []).length > 0) {
-        saveLocal(STORAGE_KEYS.INFO, res.infoReuni);
-      }
+      saveLocal(STORAGE_KEYS.ALUMNI, normalizedAlumni);
+      saveLocal(STORAGE_KEYS.INFO, res.infoReuni || []);
       if (mergedUsers.length > 0) {
         saveLocal(STORAGE_KEYS.USERS, mergedUsers);
       }
     }
-    if (typeof res.emailNotifEnabled === 'boolean') {
-      setEmailNotifEnabledLocal(res.emailNotifEnabled);
-    }
-    if (res.spreadsheetUrl && !getSpreadsheetUrl()) {
-      setSpreadsheetUrl(res.spreadsheetUrl);
-    }
+    applyPulledSettingsFromGas(res);
+    const infoReuni = res.infoReuni || [];
     return {
       alumni: normalizedAlumni,
-      infoReuni: res.infoReuni || [],
+      infoReuni,
       users: mergedUsers,
+      agendaCategories: getAgendaCategories(infoReuni),
       emailNotifEnabled: res.emailNotifEnabled,
+      autoSyncEnabled: res.autoSyncEnabled,
+      themeMode: res.themeMode === 'dark' ? 'dark' : res.themeMode === 'light' ? 'light' : undefined,
+      defaultDirektoriView:
+        res.defaultDirektoriView === 'list'
+          ? 'list'
+          : res.defaultDirektoriView === 'grouped'
+            ? 'grouped'
+            : undefined,
+      lastSyncAt: res.lastSyncAt,
       spreadsheetUrl: res.spreadsheetUrl,
       spreadsheetName: res.spreadsheetName,
     };
@@ -800,7 +1011,12 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
     alumni: filteredAlumni,
     infoReuni: filteredInfo,
     users: usersList,
+    agendaCategories: getAgendaCategories(allInfo),
     emailNotifEnabled: getEmailNotifEnabled(),
+    autoSyncEnabled: getAutoSyncEnabled(),
+    themeMode: getThemeModeLocal(),
+    defaultDirektoriView: getDirektoriGroupByUnit() ? 'grouped' : 'list',
+    lastSyncAt: getLastSyncAt(),
     spreadsheetUrl: getSpreadsheetUrl(),
   };
 }
@@ -950,6 +1166,10 @@ export async function superAdminSaveUser(
       nama_lengkap: payload.nama_lengkap,
       email: payload.email.toLowerCase().trim(),
       role: payload.role || users[idx].role,
+      unit_sekolah:
+        (payload.role || users[idx].role) === 'Super Admin'
+          ? 'ALL'
+          : payload.unit_sekolah || users[idx].unit_sekolah || 'ALL',
       angkatan_pic:
         (payload.role || users[idx].role) === 'Super Admin'
           ? 'ALL'
@@ -967,6 +1187,7 @@ export async function superAdminSaveUser(
       email: payload.email.toLowerCase().trim(),
       password: payload.password || 'tarki2026',
       role: payload.role || 'Koordinator Angkatan',
+      unit_sekolah: payload.role === 'Super Admin' ? 'ALL' : payload.unit_sekolah || 'ALL',
       angkatan_pic: payload.role === 'Super Admin' ? 'ALL' : String(payload.angkatan_pic || '1'),
       status_akun: payload.status_akun || 'Aktif',
       last_login: '',
@@ -1044,8 +1265,16 @@ export async function superAdminDeleteUser(session: AuthSession, userId: string)
   const users = loadUsersLocal();
   const idx = users.findIndex((u) => u.user_id === userId);
   if (idx === -1) throw new Error('Akun tidak ditemukan.');
-  if (users[idx].email.toLowerCase().trim() === 'admin@tarakanita.sch.id') {
-    throw new Error('Akun Administrator utama tidak dapat dihapus.');
+  if (users[idx].user_id === session.user.user_id) {
+    throw new Error('Akun yang sedang aktif login tidak dapat dihapus.');
+  }
+  if (users[idx].role === 'Super Admin') {
+    const activeSuperAdmins = users.filter(
+      (u) => u.role === 'Super Admin' && u.status_akun === 'Aktif'
+    );
+    if (activeSuperAdmins.length <= 1) {
+      throw new Error('Minimal harus tersisa satu akun Super Admin aktif.');
+    }
   }
   users.splice(idx, 1);
   saveLocal(STORAGE_KEYS.USERS, users);
@@ -1059,6 +1288,8 @@ export async function testGasConnection(url: string): Promise<{
   resolvedUrl?: string;
   spreadsheetName?: string;
   spreadsheetUrl?: string;
+  hasUsers?: boolean;
+  userCount?: number;
 }> {
   const normalized = normalizeConnectionUrl(url);
   if (!normalized) {
@@ -1072,11 +1303,28 @@ export async function testGasConnection(url: string): Promise<{
       infoReuni?: InfoReuni[];
       spreadsheetName?: string;
       spreadsheetUrl?: string;
+      hasUsers?: boolean;
+      userCount?: number;
     }>(normalized, { action: 'getPublicData' });
     const latencyMs = Date.now() - start;
     const count = json.alumni?.length ?? 0;
     const ssName = json.spreadsheetName ? String(json.spreadsheetName) : '';
     const ssUrl = json.spreadsheetUrl ? String(json.spreadsheetUrl) : '';
+
+    let hasUsers = typeof json.hasUsers === 'boolean' ? json.hasUsers : undefined;
+    let userCount = typeof json.userCount === 'number' ? json.userCount : undefined;
+
+    if (hasUsers === undefined) {
+      try {
+        const authInfo = await callGasGet<{ hasUsers?: boolean; userCount?: number }>(normalized, {
+          action: 'checkAuthSetup',
+        });
+        if (typeof authInfo.hasUsers === 'boolean') hasUsers = authInfo.hasUsers;
+        if (typeof authInfo.userCount === 'number') userCount = authInfo.userCount;
+      } catch {
+        // Kompatibel dengan Code.gs versi sebelumnya
+      }
+    }
 
     return {
       ok: true,
@@ -1088,6 +1336,8 @@ export async function testGasConnection(url: string): Promise<{
       resolvedUrl: endpoint !== normalized ? endpoint : undefined,
       spreadsheetName: ssName || undefined,
       spreadsheetUrl: ssUrl || undefined,
+      hasUsers,
+      userCount,
     };
   } catch (err) {
     return {
@@ -1261,15 +1511,157 @@ export async function adminSetEmailNotif(
   };
 }
 
+export async function adminAddAgendaCategory(
+  session: AuthSession,
+  categoryName: string
+): Promise<{ categories: string[]; message: string }> {
+  const cleaned = String(categoryName || '').trim();
+  const categories = addCustomAgendaCategory(cleaned);
+  if (!cleaned) {
+    return { categories, message: 'Nama kategori agenda tidak boleh kosong.' };
+  }
+
+  const gasUrl = getGasUrl();
+  if (gasUrl) {
+    try {
+      const res = await callGasPostWithSession<{
+        agendaCategories?: string[];
+        customAgendaCategories?: string[];
+        message?: string;
+      }>(gasUrl, session, {
+        action: 'adminSaveAgendaCategory',
+        nama_kategori: cleaned,
+      });
+      syncCustomCategoriesFromGas(res.agendaCategories, res.customAgendaCategories);
+      return {
+        categories: getAgendaCategories(),
+        message:
+          res.message || `Kategori agenda "${cleaned}" berhasil disimpan ke database Google Sheets.`,
+      };
+    } catch (err) {
+      const fallbackMsg = err instanceof Error ? err.message : 'Gagal sinkron ke GS.';
+      return {
+        categories,
+        message: `Kategori "${cleaned}" tersimpan lokal, namun database mengembalikan catatan: ${fallbackMsg}`,
+      };
+    }
+  }
+
+  return {
+    categories,
+    message: `Kategori agenda "${cleaned}" berhasil ditambahkan.`,
+  };
+}
+
+export async function adminDeleteAgendaCategory(
+  session: AuthSession,
+  categoryName: string
+): Promise<{ categories: string[]; message: string }> {
+  const cleaned = String(categoryName || '').trim();
+  const categories = removeCustomAgendaCategory(cleaned);
+
+  const gasUrl = getGasUrl();
+  if (gasUrl && cleaned) {
+    try {
+      const res = await callGasPostWithSession<{
+        agendaCategories?: string[];
+        customAgendaCategories?: string[];
+        message?: string;
+      }>(gasUrl, session, {
+        action: 'adminDeleteAgendaCategory',
+        nama_kategori: cleaned,
+      });
+      syncCustomCategoriesFromGas(res.agendaCategories, res.customAgendaCategories);
+      return {
+        categories: getAgendaCategories(),
+        message:
+          res.message || `Kategori kustom "${cleaned}" berhasil dihapus dari database Google Sheets.`,
+      };
+    } catch (err) {
+      const fallbackMsg = err instanceof Error ? err.message : 'Gagal sinkron ke GS.';
+      return {
+        categories,
+        message: `Kategori kustom "${cleaned}" dihapus secara lokal, catatan database: ${fallbackMsg}`,
+      };
+    }
+  }
+
+  return {
+    categories,
+    message: `Kategori kustom "${cleaned}" dihapus dari daftar pilihan.`,
+  };
+}
+
+export async function adminSetAutoSync(
+  session: AuthSession,
+  enabled: boolean
+): Promise<{ enabled: boolean; message: string }> {
+  setAutoSyncEnabled(enabled);
+  const gasUrl = getGasUrl();
+  if (gasUrl) {
+    try {
+      const res = await callGasPostWithSession<{ enabled: boolean; message?: string }>(
+        gasUrl,
+        session,
+        {
+          action: 'adminSetAutoSync',
+          enabled,
+        }
+      );
+      return {
+        enabled: typeof res.enabled === 'boolean' ? res.enabled : enabled,
+        message:
+          res.message ||
+          (enabled
+            ? 'Sinkronisasi otomatis 10 menit DIAKTIFKAN & tersimpan di database.'
+            : 'Sinkronisasi otomatis 10 menit DINONAKTIFKAN & tersimpan di database.'),
+      };
+    } catch (err) {
+      const fallbackMsg = err instanceof Error ? err.message : 'Gagal sinkron ke GS.';
+      return {
+        enabled,
+        message: `Auto-Sync 10 menit disimpan lokal (${enabled ? 'Aktif' : 'Nonaktif'}), catatan database: ${fallbackMsg}`,
+      };
+    }
+  }
+  return {
+    enabled,
+    message: enabled
+      ? 'Sinkronisasi otomatis kirim data ke Database setiap 10 menit DIAKTIFKAN.'
+      : 'Sinkronisasi otomatis 10 menit DINONAKTIFKAN.',
+  };
+}
+
+export async function adminSaveSettingsPatch(
+  patch: Record<string, string | boolean>
+): Promise<void> {
+  const gasUrl = getGasUrl();
+  const session = getStoredSession();
+  if (!gasUrl || !session || session.token.startsWith('local-demo-')) return;
+  try {
+    await callGasPostWithSession(gasUrl, session, {
+      action: 'adminSetSettings',
+      settings: patch,
+    });
+  } catch {
+    // Abaikan error silent agar UI tema/tampilan tetap responsif
+  }
+}
+
 export async function syncPushToGas(
   session: AuthSession,
   recordsOverride?: AlumniRecord[],
-  infoOverride?: InfoReuni[]
+  infoOverride?: InfoReuni[],
+  categoriesOverride?: string[],
+  usersOverride?: AdminUser[]
 ): Promise<{
   syncedCount: number;
   addedCount?: number;
   updatedCount?: number;
   infoSyncedCount?: number;
+  categoryCount?: number;
+  userAddedCount?: number;
+  userUpdatedCount?: number;
   message: string;
   syncedAt: string;
 }> {
@@ -1281,7 +1673,7 @@ export async function syncPushToGas(
   }
   const isSuperAdmin = session.user.role === 'Super Admin';
   const rawAlumni =
-    recordsOverride && recordsOverride.length > 0
+    recordsOverride !== undefined
       ? recordsOverride.map(normalizeRecord)
       : loadLocal<AlumniRecord[]>(STORAGE_KEYS.ALUMNI, INITIAL_ALUMNI).map(normalizeRecord);
 
@@ -1290,7 +1682,7 @@ export async function syncPushToGas(
     : rawAlumni.filter((a) => String(a.angkatan) === String(session.user.angkatan_pic));
 
   const rawInfo =
-    infoOverride && infoOverride.length > 0
+    infoOverride !== undefined
       ? infoOverride
       : loadLocal<InfoReuni[]>(STORAGE_KEYS.INFO, INITIAL_INFO_REUNI);
 
@@ -1298,39 +1690,90 @@ export async function syncPushToGas(
     ? rawInfo
     : rawInfo.filter((i) => i.target_angkatan === `Angkatan ${session.user.angkatan_pic}`);
 
-  const res = await callGasPostWithSession<{
+  const categoriesToPush =
+    categoriesOverride !== undefined ? categoriesOverride : getAgendaCategories(rawInfo);
+
+  const defaultCatSet = new Set(DEFAULT_AGENDA_CATEGORIES.map((c) => c.toLowerCase()));
+  const customCategoriesToPush = Array.from(
+    new Set(
+      [...getCustomAgendaCategories(), ...categoriesToPush]
+        .map((c) => String(c || '').trim())
+        .filter((c) => c && !defaultCatSet.has(c.toLowerCase()))
+    )
+  );
+
+  const settingsToPush = {
+    emailNotifEnabled: getEmailNotifEnabled(),
+    autoSyncEnabled: getAutoSyncEnabled(),
+    themeMode: getThemeModeLocal(),
+    defaultDirektoriView: getDirektoriGroupByUnit() ? 'grouped' : 'list',
+    spreadsheetUrl: getSpreadsheetUrl(),
+    gasUrl,
+  };
+
+  const usersToPush = isSuperAdmin
+    ? (usersOverride !== undefined ? usersOverride : loadStoredUsersRaw()).filter((u) => u.email)
+    : [];
+
+  let res: {
     syncedCount: number;
     addedCount?: number;
     updatedCount?: number;
     infoSyncedCount?: number;
+    categoryCount?: number;
+    userAddedCount?: number;
+    userUpdatedCount?: number;
+    agendaCategories?: string[];
+    customAgendaCategories?: string[];
+    lastSyncAt?: string;
     message?: string;
-  }>(gasUrl, session, {
-    action: 'adminSyncPush',
-    alumni: sourceRecords,
-    infoReuni: sourceInfo,
-  });
+  };
+  try {
+    res = await callGasPostWithSession(gasUrl, session, {
+      action: 'adminSyncPush',
+      alumni: sourceRecords,
+      infoReuni: sourceInfo,
+      agendaCategories: categoriesToPush,
+      customAgendaCategories: customCategoriesToPush,
+      syncCategoriesExact: isSuperAdmin,
+      settings: settingsToPush,
+      ...(isSuperAdmin ? { users: usersToPush } : {}),
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg.includes('Action POST tidak dikenali')) {
+      throw new Error(
+        'Script Code.gs di Google Apps Script Anda masih versi lama dan belum mendukung Kirim Data v2.13.0. Salin Code.gs v2.13.0 dari tab Google Sheets & Code.gs, jalankan setupInitialDatabase(), lalu Deploy > Manage deployments > New version.'
+      );
+    }
+    throw err;
+  }
 
-  if (isSuperAdmin && sourceRecords.length > 0) {
+  if (isSuperAdmin) {
     saveLocal(STORAGE_KEYS.ALUMNI, sourceRecords);
-  }
-  if (isSuperAdmin && sourceInfo.length > 0) {
     saveLocal(STORAGE_KEYS.INFO, sourceInfo);
+    if (usersToPush.length > 0) {
+      saveLocal(STORAGE_KEYS.USERS, usersToPush);
+    }
   }
+  syncCustomCategoriesFromGas(res.agendaCategories, res.customAgendaCategories);
 
-  const syncedAt = new Date().toISOString();
+  const syncedAt = res.lastSyncAt || new Date().toISOString();
   setLastSyncAt(syncedAt);
   const syncedTotal = res.syncedCount ?? sourceRecords.length;
   const infoTotal = res.infoSyncedCount ?? 0;
+  const catTotal = res.categoryCount ?? categoriesToPush.length;
   return {
     syncedCount: syncedTotal,
     addedCount: res.addedCount,
     updatedCount: res.updatedCount,
     infoSyncedCount: infoTotal,
+    categoryCount: catTotal,
+    userAddedCount: res.userAddedCount,
+    userUpdatedCount: res.userUpdatedCount,
     message:
       res.message ||
-      `Kirim data ke database berhasil! ${syncedTotal} data alumni${
-        infoTotal > 0 ? ` & ${infoTotal} agenda reuni` : ''
-      } disinkronkan ke Google Sheets.`,
+      `Kirim data ke database berhasil! ${syncedTotal} data alumni, ${infoTotal} agenda reuni, ${catTotal} kategori & seluruh pengaturan aplikasi disinkronkan ke Google Sheets.`,
     syncedAt,
   };
 }
@@ -1339,7 +1782,11 @@ export async function syncPullFromGas(session: AuthSession): Promise<{
   alumni: AlumniRecord[];
   infoReuni: InfoReuni[];
   users: AdminUser[];
+  agendaCategories?: string[];
   emailNotifEnabled?: boolean;
+  autoSyncEnabled?: boolean;
+  themeMode?: 'light' | 'dark';
+  defaultDirektoriView?: 'grouped' | 'list';
   spreadsheetUrl?: string;
   spreadsheetName?: string;
   syncedAt: string;
@@ -1352,16 +1799,36 @@ export async function syncPullFromGas(session: AuthSession): Promise<{
     );
   }
 
-  const res = await callGasPostWithSession<{
+  type PullPayload = {
     alumni: AlumniRecord[];
     infoReuni: InfoReuni[];
     users: AdminUser[];
+    agendaCategories?: string[];
+    customAgendaCategories?: string[];
     emailNotifEnabled?: boolean;
+    autoSyncEnabled?: boolean;
+    themeMode?: string;
+    defaultDirektoriView?: string;
+    lastSyncAt?: string;
     spreadsheetUrl?: string;
     spreadsheetName?: string;
-  }>(gasUrl, session, {
-    action: 'adminSyncPull',
-  });
+  };
+
+  let res: PullPayload;
+  try {
+    res = await callGasPostWithSession<PullPayload>(gasUrl, session, {
+      action: 'adminSyncPull',
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg.includes('Action POST tidak dikenali')) {
+      res = await callGasPostWithSession<PullPayload>(gasUrl, session, {
+        action: 'getAdminDashboard',
+      });
+    } else {
+      throw err;
+    }
+  }
 
   const normalizedAlumni = (res.alumni || []).map(normalizeRecord);
   const infoReuni = res.infoReuni || [];
@@ -1381,25 +1848,30 @@ export async function syncPullFromGas(session: AuthSession): Promise<{
     );
     saveLocal(STORAGE_KEYS.ALUMNI, [...normalizedAlumni, ...otherAngkatan]);
   }
-  if (typeof res.emailNotifEnabled === 'boolean') {
-    setEmailNotifEnabledLocal(res.emailNotifEnabled);
-  }
-  if (res.spreadsheetUrl && !getSpreadsheetUrl()) {
-    setSpreadsheetUrl(res.spreadsheetUrl);
-  }
+  applyPulledSettingsFromGas(res);
 
-  const syncedAt = new Date().toISOString();
+  const syncedAt = res.lastSyncAt || new Date().toISOString();
   setLastSyncAt(syncedAt);
+  const syncedCategories = getAgendaCategories(infoReuni);
 
   return {
     alumni: normalizedAlumni,
     infoReuni,
     users: mergedUsers,
+    agendaCategories: syncedCategories,
     emailNotifEnabled: res.emailNotifEnabled,
+    autoSyncEnabled: res.autoSyncEnabled,
+    themeMode: res.themeMode === 'dark' ? 'dark' : res.themeMode === 'light' ? 'light' : undefined,
+    defaultDirektoriView:
+      res.defaultDirektoriView === 'list'
+        ? 'list'
+        : res.defaultDirektoriView === 'grouped'
+          ? 'grouped'
+          : undefined,
     spreadsheetUrl: res.spreadsheetUrl,
     spreadsheetName: res.spreadsheetName,
     syncedAt,
-    message: `Tarik data dari database berhasil! Memuat ${normalizedAlumni.length} data alumni dan ${infoReuni.length} agenda reuni.`,
+    message: `Tarik data dari database berhasil! Memuat ${normalizedAlumni.length} alumni, ${infoReuni.length} agenda, ${syncedCategories.length} kategori${mergedUsers.length > 0 ? `, ${mergedUsers.length} akun pengurus` : ''} & seluruh pengaturan aplikasi.`,
   };
 }
 
@@ -1454,6 +1926,13 @@ export async function linkSpreadsheetToGas(
 export interface ParsedBackupPayload {
   alumni: AlumniRecord[];
   infoReuni: InfoReuni[];
+  agendaCategories?: string[];
+  settings?: {
+    email_notif_enabled?: boolean;
+    auto_sync_10m?: boolean;
+    theme_mode?: 'light' | 'dark';
+    default_direktori_view?: 'grouped' | 'list';
+  };
   metadata?: {
     exported_at?: string;
     exported_by?: string;
@@ -1471,6 +1950,8 @@ export function parseDatabaseBackupJson(rawText: string): ParsedBackupPayload {
 
   let alumniRaw: unknown[] = [];
   let infoRaw: unknown[] = [];
+  let categoriesRaw: unknown[] = [];
+  let settingsRaw: Record<string, unknown> | undefined;
   let metadata: ParsedBackupPayload['metadata'];
 
   if (Array.isArray(parsed)) {
@@ -1485,10 +1966,20 @@ export function parseDatabaseBackupJson(rawText: string): ParsedBackupPayload {
       if (Array.isArray(dataObj.alumni)) alumniRaw = dataObj.alumni;
       if (Array.isArray(dataObj.info_reuni)) infoRaw = dataObj.info_reuni;
       else if (Array.isArray(dataObj.infoReuni)) infoRaw = dataObj.infoReuni;
+      if (Array.isArray(dataObj.agenda_categories)) categoriesRaw = dataObj.agenda_categories;
+      else if (Array.isArray(dataObj.agendaCategories)) categoriesRaw = dataObj.agendaCategories;
+      if (dataObj.settings && typeof dataObj.settings === 'object') {
+        settingsRaw = dataObj.settings as Record<string, unknown>;
+      }
     } else {
       if (Array.isArray(obj.alumni)) alumniRaw = obj.alumni;
       if (Array.isArray(obj.info_reuni)) infoRaw = obj.info_reuni;
       else if (Array.isArray(obj.infoReuni)) infoRaw = obj.infoReuni;
+      if (Array.isArray(obj.agenda_categories)) categoriesRaw = obj.agenda_categories;
+      else if (Array.isArray(obj.agendaCategories)) categoriesRaw = obj.agendaCategories;
+      if (obj.settings && typeof obj.settings === 'object') {
+        settingsRaw = obj.settings as Record<string, unknown>;
+      }
     }
   }
 
@@ -1514,7 +2005,34 @@ export function parseDatabaseBackupJson(rawText: string): ParsedBackupPayload {
     return Boolean(inf.judul);
   });
 
-  if (validAlumni.length === 0 && validInfo.length === 0) {
+  const validCategories = Array.from(
+    new Set(categoriesRaw.map((c) => String(c || '').trim()).filter(Boolean))
+  );
+
+  const parsedSettings = settingsRaw
+    ? {
+        ...(typeof settingsRaw.email_notif_enabled === 'boolean'
+          ? { email_notif_enabled: settingsRaw.email_notif_enabled }
+          : {}),
+        ...(typeof settingsRaw.auto_sync_10m === 'boolean'
+          ? { auto_sync_10m: settingsRaw.auto_sync_10m }
+          : {}),
+        ...(settingsRaw.theme_mode === 'dark' || settingsRaw.theme_mode === 'light'
+          ? { theme_mode: settingsRaw.theme_mode as 'light' | 'dark' }
+          : {}),
+        ...(settingsRaw.default_direktori_view === 'grouped' ||
+        settingsRaw.default_direktori_view === 'list'
+          ? { default_direktori_view: settingsRaw.default_direktori_view as 'grouped' | 'list' }
+          : {}),
+      }
+    : undefined;
+
+  if (
+    validAlumni.length === 0 &&
+    validInfo.length === 0 &&
+    validCategories.length === 0 &&
+    !parsedSettings
+  ) {
     throw new Error(
       'File JSON tidak berisi data alumni atau agenda reuni JEJAK TARKI yang dapat dipulihkan.'
     );
@@ -1523,6 +2041,8 @@ export function parseDatabaseBackupJson(rawText: string): ParsedBackupPayload {
   return {
     alumni: validAlumni,
     infoReuni: validInfo,
+    agendaCategories: validCategories.length > 0 ? validCategories : undefined,
+    settings: parsedSettings,
     metadata,
   };
 }
@@ -1549,7 +2069,14 @@ export async function restoreDatabaseBackupJson(
     ? backup.infoReuni
     : backup.infoReuni.filter((i) => i.target_angkatan === `Angkatan ${session.user.angkatan_pic}`);
 
-  if (incomingAlumni.length === 0 && incomingInfo.length === 0) {
+  const incomingCategories = backup.agendaCategories || [];
+
+  if (
+    incomingAlumni.length === 0 &&
+    incomingInfo.length === 0 &&
+    incomingCategories.length === 0 &&
+    !backup.settings
+  ) {
     throw new Error(
       isSuperAdmin
         ? 'Tidak ada data valid di dalam file backup untuk dipulihkan.'
@@ -1617,13 +2144,43 @@ export async function restoreDatabaseBackupJson(
   saveLocal(STORAGE_KEYS.ALUMNI, nextAlumni);
   saveLocal(STORAGE_KEYS.INFO, nextInfo);
 
+  if (incomingCategories.length > 0) {
+    if (options.mode === 'replace' && isSuperAdmin) {
+      saveCustomAgendaCategoriesLocal(incomingCategories);
+    } else {
+      saveCustomAgendaCategoriesLocal([...getCustomAgendaCategories(), ...incomingCategories]);
+    }
+  }
+  if (isSuperAdmin && backup.settings) {
+    if (typeof backup.settings.email_notif_enabled === 'boolean') {
+      setEmailNotifEnabledLocal(backup.settings.email_notif_enabled);
+    }
+    if (typeof backup.settings.auto_sync_10m === 'boolean') {
+      setAutoSyncEnabled(backup.settings.auto_sync_10m);
+    }
+    if (backup.settings.theme_mode === 'dark' || backup.settings.theme_mode === 'light') {
+      setThemeModeLocal(backup.settings.theme_mode);
+    }
+    if (
+      backup.settings.default_direktori_view === 'grouped' ||
+      backup.settings.default_direktori_view === 'list'
+    ) {
+      setDirektoriGroupByUnit(backup.settings.default_direktori_view === 'grouped');
+    }
+  }
+
   let syncedToDatabase = false;
   let syncNote = '';
   if (options.syncToDatabase && getGasUrl()) {
     try {
-      const syncRes = await syncPushToGas(session, incomingAlumni, incomingInfo);
+      const syncRes = await syncPushToGas(
+        session,
+        incomingAlumni,
+        incomingInfo,
+        incomingCategories.length > 0 ? incomingCategories : getAgendaCategories(nextInfo)
+      );
       syncedToDatabase = true;
-      syncNote = ` (${syncRes.syncedCount} alumni ikut dikirim ke Google Sheets)`;
+      syncNote = ` (${syncRes.syncedCount} alumni, agenda, kategori & pengaturan ikut dikirim ke Google Sheets)`;
     } catch (err) {
       syncNote = ` (Tersimpan lokal, namun gagal kirim ke Database: ${
         err instanceof Error ? err.message : 'kesalahan koneksi'

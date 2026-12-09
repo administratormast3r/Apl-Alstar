@@ -60,18 +60,18 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
     },
     {
       icon: FileSpreadsheet,
-      title: 'Tabel 10 Baris, Bulk Edit & Print Pemberkasan',
-      desc: 'Tabel dashboard dibatasi 10 baris per halaman dengan pengurutan kolom (sorting), dilengkapi aksi massal Bulk Edit, Hapus, Print Pemberkasan A4, serta ekspor Excel (.xlsx) & PDF Rekap.',
+      title: 'Tabel 10 Baris, Bulk Edit & Ekspor PDF',
+      desc: 'Tabel dashboard dibatasi 10 baris per halaman dengan pengurutan kolom (sorting), dilengkapi aksi massal Bulk Edit, Ekspor ke PDF, Hapus Terpilih, PDF Data Diri per alumni, serta ekspor Excel (.xlsx) & Cetak PDF.',
     },
     {
       icon: Database,
-      title: 'Sinkronisasi Database, Kategori & JSON',
-      desc: 'Integrasi fleksibel Mode Lokal maupun Google Sheets & Apps Script v2.9.0 (Kirim/Tarik Data Database, Auto-Kirim 10 Menit), pengelolaan kategori agenda kustom, serta Backup & Restore JSON di header Dashboard.',
+      title: 'Sinkronisasi Penuh 5 Tab Database & JSON',
+      desc: 'Integrasi fleksibel Mode Lokal maupun Google Sheets & Apps Script v2.13.0 (5 tab: Data_Alumni, Users + unit sekolah, Info_Reuni + gambar/unit, Kategori_Agenda, Pengaturan hingga tema & tampilan direktori) melalui Kirim/Tarik Data Database & Auto-Kirim 10 Menit, serta Backup & Restore JSON lengkap di header Dashboard.',
     },
     {
       icon: ShieldCheck,
-      title: 'Kontrol Akses Pengurus (RBAC)',
-      desc: 'Pemisahan kewenangan antara Super Admin Sekolah/Yayasan (lintas angkatan) dan Koordinator Angkatan / PIC (khusus angkatan binaannya).',
+      title: 'Kontrol Akses Pengurus & Setup Admin Database',
+      desc: 'Pemisahan kewenangan Super Admin dan Koordinator Angkatan (PIC). Setelah terhubung ke Google Sheets, sesi otomatis keluar untuk login memakai akun database (atau diarahkan membuat Super Admin pertama bila tab Users masih kosong).',
     },
     {
       icon: Lock,

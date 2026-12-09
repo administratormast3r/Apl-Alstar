@@ -19,7 +19,9 @@ import {
   AuthSession,
   adminConfirmAlumni,
   fetchPublicData,
+  getGasUrl,
   getStoredSession,
+  setStoredSession,
 } from './services/alumniService';
 import { AlumniRecord, AppView, InfoReuni } from './types/alumni';
 
@@ -31,6 +33,10 @@ export default function App() {
 
   const [session, setSession] = useState<AuthSession | null>(() => getStoredSession());
   const [loginOpen, setLoginOpen] = useState(false);
+  const [loginPromptInfo, setLoginPromptInfo] = useState<{
+    message: string;
+    initialAdminSetup?: boolean;
+  } | null>(null);
   const [gasModalOpen, setGasModalOpen] = useState(false);
   const [selectedAlumni, setSelectedAlumni] = useState<AlumniRecord | null>(null);
   const [direktoriUnitFilter, setDirektoriUnitFilter] = useState<string>('ALL');
@@ -51,6 +57,29 @@ export default function App() {
   useEffect(() => {
     loadPublic();
   }, [loadPublic]);
+
+  useEffect(() => {
+    if (getGasUrl() && session?.token.startsWith('local-demo-')) {
+      setStoredSession(null);
+      setSession(null);
+    }
+  }, [session]);
+
+  const handleRequireDatabaseAuth = useCallback(
+    async (opts: { message: string; needsAdminSetup?: boolean }) => {
+      setStoredSession(null);
+      setSession(null);
+      setGasModalOpen(false);
+      setActiveView('beranda');
+      setLoginPromptInfo({
+        message: opts.message,
+        initialAdminSetup: opts.needsAdminSetup,
+      });
+      setLoginOpen(true);
+      await loadPublic();
+    },
+    [loadPublic]
+  );
 
   const handleNavigate = (view: AppView) => {
     if (view === 'dashboard' && !session) {
@@ -136,6 +165,7 @@ export default function App() {
                 onSelectAlumni={(a) => setSelectedAlumni(a)}
                 onOpenGoogleSheets={() => setGasModalOpen(true)}
                 onSessionUpdated={(nextSession) => setSession(nextSession)}
+                onRequireDatabaseAuth={handleRequireDatabaseAuth}
               />
             )}
           </>
@@ -175,12 +205,18 @@ export default function App() {
 
       <LoginModal
         isOpen={loginOpen}
-        onClose={() => setLoginOpen(false)}
+        onClose={() => {
+          setLoginOpen(false);
+          setLoginPromptInfo(null);
+        }}
         onSuccess={(newSession) => {
           setSession(newSession);
+          setLoginPromptInfo(null);
           setActiveView('dashboard');
         }}
         onConnectionChanged={loadPublic}
+        initialMessage={loginPromptInfo?.message}
+        initialAdminSetup={loginPromptInfo?.initialAdminSetup}
       />
 
       {session && (
@@ -190,6 +226,7 @@ export default function App() {
           onClose={() => setGasModalOpen(false)}
           onConnectionChanged={loadPublic}
           onSessionUpdated={(nextSession) => setSession(nextSession)}
+          onRequireDatabaseAuth={handleRequireDatabaseAuth}
         />
       )}
 

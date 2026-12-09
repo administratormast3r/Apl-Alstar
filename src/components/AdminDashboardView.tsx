@@ -27,7 +27,6 @@ import {
   LogOut,
   MessageCircle,
   Plus,
-  Printer,
   RefreshCw,
   Tag,
   Timer,
@@ -43,33 +42,36 @@ import { ANGKATAN_LIST, TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
 import {
   AuthSession,
   ParsedBackupPayload,
-  addCustomAgendaCategory,
+  adminAddAgendaCategory,
   adminBatchConfirmAlumni,
   adminBatchDeleteAlumni,
   adminBatchUpdateAlumni,
   adminConfirmAlumni,
+  adminDeleteAgendaCategory,
   adminDeleteAlumni,
   adminDeleteInfoReuni,
   adminSaveInfoReuni,
+  adminSetAutoSync,
   adminSetEmailNotif,
   adminUpdateAlumni,
+  checkGasAuthSetup,
   fetchAdminDashboard,
   formatSpreadsheetOpenUrl,
   getAgendaCategories,
   getAutoSyncEnabled,
   getCustomAgendaCategories,
+  getDirektoriGroupByUnit,
   getEmailNotifEnabled,
   getGasUrl,
   getLastSyncAt,
   getSpreadsheetUrl,
   getStoredSession,
+  getThemeModeLocal,
   linkSpreadsheetToGas,
   normalizePhone,
   parseDatabaseBackupJson,
-  removeCustomAgendaCategory,
   resetDemoDatabase,
   restoreDatabaseBackupJson,
-  setAutoSyncEnabled,
   setGasUrl,
   setSpreadsheetUrl,
   setStoredSession,
@@ -79,7 +81,6 @@ import {
   syncPullFromGas,
   syncPushToGas,
   testGasConnection,
-  upgradeLocalSessionToGas,
 } from '../services/alumniService';
 import {
   AdminUser,
@@ -94,8 +95,6 @@ import {
   exportAlumniToPdf,
   exportDatabaseBackupJson,
   exportSingleAlumniToPdf,
-  printMultipleAlumniDossiers,
-  printSingleAlumniDossier,
 } from '../utils/exportReports';
 
 const TABLE_PAGE_SIZE = 10;
@@ -116,6 +115,7 @@ interface AdminDashboardViewProps {
   onSelectAlumni: (record: AlumniRecord) => void;
   onOpenGoogleSheets: () => void;
   onSessionUpdated?: (session: AuthSession) => void;
+  onRequireDatabaseAuth?: (opts: { message: string; needsAdminSetup?: boolean }) => void;
 }
 
 type DashboardTab = 'konfirmasi' | 'alumni' | 'agenda' | 'users' | 'blueprint';
@@ -127,6 +127,7 @@ export function AdminDashboardView({
   onSelectAlumni,
   onOpenGoogleSheets,
   onSessionUpdated,
+  onRequireDatabaseAuth,
 }: AdminDashboardViewProps) {
   const isSuperAdmin = session.user.role === 'Super Admin';
 
@@ -158,19 +159,23 @@ export function AdminDashboardView({
     info_id?: string;
     judul: string;
     kategori: KategoriInfoReuni;
+    unit_sekolah: string;
     target_angkatan: string;
     tanggal_acara: string;
     waktu_lokasi: string;
     ringkasan: string;
     kontak_panitia: string;
+    gambar: string;
   }>({
     judul: '',
     kategori: 'Reuni Angkatan',
+    unit_sekolah: '',
     target_angkatan: isSuperAdmin ? 'Semua Angkatan' : `Angkatan ${session.user.angkatan_pic}`,
     tanggal_acara: '',
     waktu_lokasi: '',
     ringkasan: '',
     kontak_panitia: '',
+    gambar: '',
   });
 
   // User Management modal (Super Admin only)
@@ -181,6 +186,7 @@ export function AdminDashboardView({
     email: string;
     password: string;
     role: UserRole;
+    unit_sekolah: string;
     angkatan_pic: string;
     status_akun: 'Aktif' | 'Nonaktif';
   }>({
@@ -188,6 +194,7 @@ export function AdminDashboardView({
     email: '',
     password: '',
     role: 'Koordinator Angkatan',
+    unit_sekolah: 'ALL',
     angkatan_pic: '1',
     status_akun: 'Aktif',
   });
@@ -300,8 +307,12 @@ export function AdminDashboardView({
       setAlumniList(data.alumni);
       setInfoList(data.infoReuni);
       setUsersList(data.users);
+      setCategoryRefreshTick((t) => t + 1);
       if (typeof data.emailNotifEnabled === 'boolean') {
         setEmailNotifEnabled(data.emailNotifEnabled);
+      }
+      if (typeof data.autoSyncEnabled === 'boolean') {
+        setAutoSyncState(data.autoSyncEnabled);
       }
       if (data.spreadsheetUrl) {
         setDetectedSpreadsheetUrl(data.spreadsheetUrl);
@@ -312,15 +323,53 @@ export function AdminDashboardView({
         onSessionUpdated?.(latestSession);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat dashboard.');
+      const errMsg = err instanceof Error ? err.message : 'Gagal memuat dashboard.';
+      const isAuthErr =
+        Boolean(getGasUrl()) &&
+        (errMsg.includes('Sesi lokal tidak berlaku') ||
+          errMsg.includes('Sesi tidak valid') ||
+          errMsg.includes('Tanda tangan sesi tidak valid') ||
+          errMsg.includes('Sesi berakhir'));
+
+      if (isAuthErr && onRequireDatabaseAuth) {
+        try {
+          const authStatus = await checkGasAuthSetup();
+          await onRequireDatabaseAuth({
+            needsAdminSetup: authStatus.hasUsers === false,
+            message:
+              authStatus.hasUsers === false
+                ? 'Database Google Sheets terhubung, namun tab Users belum memiliki akun. Buat akun Super Admin pertama terlebih dahulu.'
+                : errMsg,
+          });
+        } catch {
+          await onRequireDatabaseAuth({ message: errMsg });
+        }
+        return;
+      }
+      setError(errMsg);
     } finally {
       setLoading(false);
     }
-  }, [session, onSessionUpdated]);
+  }, [session, onSessionUpdated, onRequireDatabaseAuth]);
 
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
+
+  useEffect(() => {
+    const handleConnectionChanged = () => {
+      const nextGas = getGasUrl();
+      const nextSs = getSpreadsheetUrl();
+      setGasConnected(Boolean(nextGas));
+      setGasUrlInput(nextGas);
+      if (nextSs) {
+        setSpreadsheetUrlInput(nextSs);
+        setDetectedSpreadsheetUrl(nextSs);
+      }
+    };
+    window.addEventListener('jejak-tarki-connection-changed', handleConnectionChanged);
+    return () => window.removeEventListener('jejak-tarki-connection-changed', handleConnectionChanged);
+  }, []);
 
   useEffect(() => {
     const validIds = new Set(alumniList.map((a) => a.id_alumni));
@@ -584,8 +633,15 @@ export function AdminDashboardView({
   };
 
   const handleDeleteUser = (user: AdminUser) => {
-    if (user.email.toLowerCase().trim() === 'admin@tarakanita.sch.id') {
-      setError('Akun Administrator utama tidak dapat dihapus.');
+    if (user.user_id === session.user.user_id) {
+      setError('Akun yang sedang aktif login tidak dapat dihapus.');
+      return;
+    }
+    const activeSuperAdmins = usersList.filter(
+      (u) => u.role === 'Super Admin' && u.status_akun === 'Aktif'
+    );
+    if (user.role === 'Super Admin' && activeSuperAdmins.length <= 1) {
+      setError('Minimal harus tersisa satu akun Super Admin aktif.');
       return;
     }
     setDeletingUser(user);
@@ -608,6 +664,7 @@ export function AdminDashboardView({
     e.preventDefault();
     setError('');
     setNotice('');
+    const prevGasUrl = getGasUrl();
     setGasUrl(gasUrlInput);
     setSpreadsheetUrl(spreadsheetUrlInput);
     setGasConnected(Boolean(gasUrlInput.trim()));
@@ -625,22 +682,25 @@ export function AdminDashboardView({
       setGasCheckInfo(check);
       setTestingGas(false);
 
-      let activeSession = session;
-      if (session.token.startsWith('local-demo-')) {
-        try {
-          activeSession = await upgradeLocalSessionToGas(session);
-          if (activeSession.token !== session.token) {
-            onSessionUpdated?.(activeSession);
-          }
-        } catch {
-          // Tetap lanjutkan agar pesan kesalahan dari dashboard GS tampil jelas bila login berbeda
-        }
+      const nextGasUrl = getGasUrl();
+      const isLocalSession = session.token.startsWith('local-demo-');
+      const gasUrlChanged = prevGasUrl !== nextGasUrl;
+
+      if (check.ok && (isLocalSession || gasUrlChanged) && onRequireDatabaseAuth) {
+        const needsAdminSetup = check.hasUsers === false;
+        await onRequireDatabaseAuth({
+          needsAdminSetup,
+          message: needsAdminSetup
+            ? 'Koneksi database Google Sheets berhasil! Tab Users masih kosong—silakan buat akun Super Admin pertama untuk masuk.'
+            : 'Koneksi database Google Sheets berhasil! Anda telah keluar dari akun aplikasi—silakan masuk kembali menggunakan akun yang terdaftar di database.',
+        });
+        return;
       }
 
       let linkedMsg = '';
-      if (check.ok && isSuperAdmin && spreadsheetUrlInput.trim()) {
+      if (check.ok && !isLocalSession && isSuperAdmin && spreadsheetUrlInput.trim()) {
         try {
-          const linkRes = await linkSpreadsheetToGas(activeSession, spreadsheetUrlInput);
+          const linkRes = await linkSpreadsheetToGas(session, spreadsheetUrlInput);
           linkedMsg = ` ${linkRes.message}`;
           if (linkRes.spreadsheetUrl) {
             setDetectedSpreadsheetUrl(linkRes.spreadsheetUrl);
@@ -711,22 +771,51 @@ export function AdminDashboardView({
       try {
         const res = await syncPushToGas(
           session,
-          alumniList.length > 0 ? alumniList : undefined,
-          infoList.length > 0 ? infoList : undefined
+          alumniList,
+          infoList,
+          getAgendaCategories(infoList),
+          isSuperAdmin ? usersList : undefined
         );
         setLastSyncAtState(res.syncedAt);
         setSecondsToNextSync(600);
         setNotice(isAuto ? `[Auto-Sync 10 Menit] ${res.message}` : res.message);
-      } catch (err) {
         if (!isAuto) {
-          setError(err instanceof Error ? err.message : 'Gagal mengirim data ke Database.');
+          await loadDashboard();
+          onDataMutated();
+        }
+      } catch (err) {
+        const errMsg = err instanceof Error ? err.message : 'Gagal mengirim data ke Database.';
+        const isAuthErr =
+          Boolean(getGasUrl()) &&
+          (errMsg.includes('Sesi lokal tidak berlaku') ||
+            errMsg.includes('Sesi tidak valid') ||
+            errMsg.includes('Tanda tangan sesi tidak valid') ||
+            errMsg.includes('Sesi berakhir'));
+
+        if (isAuthErr && onRequireDatabaseAuth) {
+          try {
+            const authStatus = await checkGasAuthSetup();
+            await onRequireDatabaseAuth({
+              needsAdminSetup: authStatus.hasUsers === false,
+              message:
+                authStatus.hasUsers === false
+                  ? 'Database terhubung, namun tab Users kosong. Buat akun Super Admin pertama terlebih dahulu.'
+                  : errMsg,
+            });
+          } catch {
+            await onRequireDatabaseAuth({ message: errMsg });
+          }
+          return;
+        }
+        if (!isAuto) {
+          setError(errMsg);
         }
       } finally {
         syncingPushRef.current = false;
         setSyncingPush(false);
       }
     },
-    [session, alumniList, infoList]
+    [session, isSuperAdmin, alumniList, infoList, usersList, loadDashboard, onDataMutated, onRequireDatabaseAuth]
   );
 
   const handleSyncPull = async () => {
@@ -743,8 +832,12 @@ export function AdminDashboardView({
       setAlumniList(res.alumni);
       setInfoList(res.infoReuni);
       setUsersList(res.users);
+      setCategoryRefreshTick((t) => t + 1);
       if (typeof res.emailNotifEnabled === 'boolean') {
         setEmailNotifEnabled(res.emailNotifEnabled);
+      }
+      if (typeof res.autoSyncEnabled === 'boolean') {
+        setAutoSyncState(res.autoSyncEnabled);
       }
       if (res.spreadsheetUrl) {
         setDetectedSpreadsheetUrl(res.spreadsheetUrl);
@@ -757,22 +850,44 @@ export function AdminDashboardView({
       setNotice(res.message);
       onDataMutated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menarik data dari Database.');
+      const errMsg = err instanceof Error ? err.message : 'Gagal menarik data dari Database.';
+      const isAuthErr =
+        Boolean(getGasUrl()) &&
+        (errMsg.includes('Sesi lokal tidak berlaku') ||
+          errMsg.includes('Sesi tidak valid') ||
+          errMsg.includes('Tanda tangan sesi tidak valid') ||
+          errMsg.includes('Sesi berakhir'));
+
+      if (isAuthErr && onRequireDatabaseAuth) {
+        try {
+          const authStatus = await checkGasAuthSetup();
+          await onRequireDatabaseAuth({
+            needsAdminSetup: authStatus.hasUsers === false,
+            message:
+              authStatus.hasUsers === false
+                ? 'Database terhubung, namun tab Users kosong. Buat akun Super Admin pertama terlebih dahulu.'
+                : errMsg,
+          });
+        } catch {
+          await onRequireDatabaseAuth({ message: errMsg });
+        }
+        return;
+      }
+      setError(errMsg);
     } finally {
       setSyncingPull(false);
     }
   };
 
-  const handleToggleAutoSync = () => {
+  const handleToggleAutoSync = async () => {
     const next = !autoSyncEnabled;
     setAutoSyncState(next);
-    setAutoSyncEnabled(next);
     if (next) {
       setSecondsToNextSync(600);
-      setNotice('Sinkronisasi otomatis kirim data ke Database setiap 10 menit DIAKTIFKAN.');
-    } else {
-      setNotice('Sinkronisasi otomatis 10 menit DINONAKTIFKAN.');
     }
+    const res = await adminSetAutoSync(session, next);
+    setAutoSyncState(res.enabled);
+    setNotice(res.message);
   };
 
   useEffect(() => {
@@ -804,9 +919,17 @@ export function AdminDashboardView({
   };
 
   const handleManualBackupJson = () => {
+    const categoriesSnapshot = getCustomAgendaCategories();
     const fileName = exportDatabaseBackupJson({
       alumni: alumniList,
       infoReuni: infoList,
+      agendaCategories: categoriesSnapshot,
+      settings: {
+        email_notif_enabled: emailNotifEnabled,
+        auto_sync_10m: autoSyncEnabled,
+        theme_mode: getThemeModeLocal(),
+        default_direktori_view: getDirektoriGroupByUnit() ? 'grouped' : 'list',
+      },
       source: getGasUrl() ? 'google_sheets' : 'local_demo',
       exportedBy: `${session.user.nama_lengkap} (${session.user.role})`,
       scopeLabel: isSuperAdmin
@@ -814,7 +937,7 @@ export function AdminDashboardView({
         : `Angkatan ${session.user.angkatan_pic}`,
     });
     setNotice(
-      `Backup database manual berhasil diunduh ke arsip lokal (${fileName}) berisi ${alumniList.length} data alumni dan ${infoList.length} agenda.`
+      `Backup database manual berhasil diunduh ke arsip lokal (${fileName}) berisi ${alumniList.length} alumni, ${infoList.length} agenda, kategori kustom & pengaturan aplikasi.`
     );
   };
 
@@ -917,39 +1040,33 @@ export function AdminDashboardView({
     });
   };
 
-  const handleAddAgendaCategory = (rawName: string, applyToForm = false) => {
+  const handleAddAgendaCategory = async (rawName: string, applyToForm = false) => {
     const cleaned = rawName.trim();
     if (!cleaned) return;
-    addCustomAgendaCategory(cleaned);
-    setCategoryRefreshTick((t) => t + 1);
     if (applyToForm) {
       setAgendaForm((prev) => ({ ...prev, kategori: cleaned }));
       setModalNewCategoryInput('');
     } else {
       setNewCategoryInput('');
     }
-    setNotice(`Kategori agenda "${cleaned}" berhasil ditambahkan.`);
+    const res = await adminAddAgendaCategory(session, cleaned);
+    setCategoryRefreshTick((t) => t + 1);
+    setNotice(res.message);
   };
 
-  const handleRemoveAgendaCategory = (categoryName: string) => {
-    removeCustomAgendaCategory(categoryName);
-    setCategoryRefreshTick((t) => t + 1);
+  const handleRemoveAgendaCategory = async (categoryName: string) => {
     if (agendaForm.kategori === categoryName) {
       setAgendaForm((prev) => ({ ...prev, kategori: DEFAULT_AGENDA_CATEGORIES[0] }));
     }
-    setNotice(`Kategori kustom "${categoryName}" dihapus dari daftar pilihan.`);
+    const res = await adminDeleteAgendaCategory(session, categoryName);
+    setCategoryRefreshTick((t) => t + 1);
+    setNotice(res.message);
   };
 
   const handleBulkExportPdf = async () => {
     if (selectedRecords.length === 0) return;
     await exportAlumniToPdf(selectedRecords, `${activeFilterLabel}-Terpilih-${selectedRecords.length}`);
     setNotice(`${selectedRecords.length} data alumni terpilih berhasil diunduh sebagai laporan PDF.`);
-  };
-
-  const handleBulkPrint = async () => {
-    if (selectedRecords.length === 0) return;
-    await printMultipleAlumniDossiers(selectedRecords, { includePrivate: true });
-    setNotice(`Menyiapkan cetak massal ${selectedRecords.length} lembar pemberkasan alumni.`);
   };
 
   const handleOpenBatchEditModal = () => {
@@ -1479,15 +1596,6 @@ export function AdminDashboardView({
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => printSingleAlumniDossier(item, { includePrivate: true })}
-                        className="text-xs font-semibold text-[#0A2463] dark:text-sky-200 hover:text-[#3E92CC] inline-flex items-center gap-1 cursor-pointer"
-                        title="Print Lembar Pemberkasan Alumni"
-                      >
-                        <Printer className="w-3.5 h-3.5" />
-                        <span>Print</span>
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => exportSingleAlumniToPdf(item, { includePrivate: true })}
                         className="text-xs font-semibold text-[#0A2463] dark:text-sky-200 hover:text-[#3E92CC] inline-flex items-center gap-1 cursor-pointer"
                         title="Unduh PDF Data Diri untuk Pemberkasan"
@@ -1670,7 +1778,7 @@ export function AdminDashboardView({
             </div>
           </div>
 
-          {/* Bulk Operations Bar: Bulk Edit, Print, PDF, Hapus */}
+          {/* Bulk Operations Bar: Bulk Edit, Ekspor ke PDF, Hapus */}
           {selectedIds.length > 0 && (
             <div className="bg-[#0A2463] dark:bg-sky-950 border border-[#0A2463] dark:border-sky-700 text-white rounded-2xl px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 text-xs sm:text-sm font-semibold tabular-nums">
@@ -1685,14 +1793,6 @@ export function AdminDashboardView({
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                   <span>Bulk Edit ({selectedIds.length})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleBulkPrint}
-                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-sky-100 text-[#0A2463] hover:bg-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Print Terpilih ({selectedRecords.length})</span>
                 </button>
                 <button
                   type="button"
@@ -1892,15 +1992,6 @@ export function AdminDashboardView({
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() => printSingleAlumniDossier(item, { includePrivate: true })}
-                                  className="min-h-[34px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#3E92CC] bg-[#F8FAFC] dark:bg-slate-800 text-xs font-semibold text-[#0A2463] dark:text-sky-200 inline-flex items-center gap-1 cursor-pointer transition-colors"
-                                  title="Print langsung lembar pemberkasan data alumni"
-                                >
-                                  <Printer className="w-3 h-3 text-[#3E92CC]" />
-                                  <span>Print</span>
-                                </button>
-                                <button
-                                  type="button"
                                   onClick={() => exportSingleAlumniToPdf(item, { includePrivate: true })}
                                   className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
                                   title="Unduh PDF Data Diri Alumni untuk Pemberkasan"
@@ -2031,6 +2122,7 @@ export function AdminDashboardView({
                 setAgendaForm({
                   judul: '',
                   kategori: isSuperAdmin ? 'Reuni Akbar' : 'Reuni Angkatan',
+                  unit_sekolah: '',
                   target_angkatan: isSuperAdmin
                     ? 'Semua Angkatan'
                     : `Angkatan ${session.user.angkatan_pic}`,
@@ -2038,6 +2130,7 @@ export function AdminDashboardView({
                   waktu_lokasi: '',
                   ringkasan: '',
                   kontak_panitia: '',
+                  gambar: '',
                 });
                 setModalNewCategoryInput('');
                 setAgendaModalOpen(true);
@@ -2140,11 +2233,13 @@ export function AdminDashboardView({
                               info_id: info.info_id,
                               judul: info.judul,
                               kategori: info.kategori,
+                              unit_sekolah: info.unit_sekolah || '',
                               target_angkatan: info.target_angkatan,
                               tanggal_acara: info.tanggal_acara,
                               waktu_lokasi: info.waktu_lokasi,
                               ringkasan: info.ringkasan,
                               kontak_panitia: info.kontak_panitia,
+                              gambar: info.gambar || '',
                             });
                             setAgendaModalOpen(true);
                           }}
@@ -2217,6 +2312,7 @@ export function AdminDashboardView({
                     email: '',
                     password: '',
                     role: 'Koordinator Angkatan',
+                    unit_sekolah: 'ALL',
                     angkatan_pic: '1',
                     status_akun: 'Aktif',
                   });
@@ -2343,9 +2439,16 @@ export function AdminDashboardView({
                           {u.role}
                         </td>
                         <td className="py-3 px-4 text-xs text-slate-700 dark:text-slate-300 tabular-nums">
-                          {u.angkatan_pic === 'ALL'
-                            ? 'Semua Angkatan'
-                            : `Angkatan ${u.angkatan_pic}`}
+                          <p>
+                            {u.angkatan_pic === 'ALL'
+                              ? 'Semua Angkatan'
+                              : `Angkatan ${u.angkatan_pic}`}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {!u.unit_sekolah || u.unit_sekolah === 'ALL'
+                              ? 'Semua Unit Sekolah'
+                              : u.unit_sekolah}
+                          </p>
                         </td>
                         <td className="py-3 px-4 text-xs font-semibold">
                           <span
@@ -2369,6 +2472,7 @@ export function AdminDashboardView({
                                   email: u.email,
                                   password: u.password || '',
                                   role: u.role,
+                                  unit_sekolah: u.unit_sekolah || 'ALL',
                                   angkatan_pic: u.angkatan_pic,
                                   status_akun: u.status_akun,
                                 });
@@ -2391,20 +2495,26 @@ export function AdminDashboardView({
                               <KeyRound className="w-3.5 h-3.5" />
                               <span>Reset Sandi</span>
                             </button>
-                            {u.email.toLowerCase().trim() !== 'admin@tarakanita.sch.id' && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleDeleteUser(u);
-                                }}
-                                className="min-h-[36px] px-3 py-1 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/30 hover:bg-red-100 text-xs font-semibold text-red-700 dark:text-red-300 inline-flex items-center gap-1 cursor-pointer"
-                                title="Hapus akun pengurus"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                <span>Hapus</span>
-                              </button>
-                            )}
+                            {u.user_id !== session.user.user_id &&
+                              !(
+                                u.role === 'Super Admin' &&
+                                usersList.filter(
+                                  (x) => x.role === 'Super Admin' && x.status_akun === 'Aktif'
+                                ).length <= 1
+                              ) && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeleteUser(u);
+                                  }}
+                                  className="min-h-[36px] px-3 py-1 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/30 hover:bg-red-100 text-xs font-semibold text-red-700 dark:text-red-300 inline-flex items-center gap-1 cursor-pointer"
+                                  title="Hapus akun pengurus"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Hapus</span>
+                                </button>
+                              )}
                           </div>
                         </td>
                       </tr>
@@ -2614,10 +2724,10 @@ export function AdminDashboardView({
             )}
           </section>
 
-          {/* 3 Google Sheets Tabs Blueprint */}
+          {/* 5 Google Sheets Tabs Blueprint */}
           <section className="space-y-4">
             <h2 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
-              Struktur 3 Tab Google Sheets (Data_Alumni, Users, Info_Reuni)
+              Struktur 5 Tab Google Sheets (Data_Alumni, Users, Info_Reuni, Kategori_Agenda, Pengaturan)
             </h2>
 
             {SHEETS_BLUEPRINT.map((sheet) => {
@@ -2795,7 +2905,7 @@ export function AdminDashboardView({
                   Google Apps Script (<span className="font-mono">Code.gs</span>) Lengkap
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  Skrip di bawah sudah <strong>lengkap &amp; siap pakai</strong> (termasuk <code>getSpreadsheet_()</code>, akun default <code>Administrator</code>, resolver <code>s.id</code>, format no. HP awalan 0, sinkronisasi Push/Pull, dan aksi massal).
+                  Skrip <span className="font-mono font-semibold">v2.13.0</span> di bawah sudah <strong>lengkap &amp; siap pakai</strong> untuk 5 tab Google Sheets (<code>Data_Alumni</code>, <code>Users</code>, <code>Info_Reuni</code>, <code>Kategori_Agenda</code>, <code>Pengaturan</code>), sinkronisasi penuh dua arah Push/Pull hingga seluruh pengaturan terkecil (tema, tampilan direktori, notifikasi, auto-sync, unit sekolah PIC, dan gambar agenda).
                 </p>
               </div>
               <button
@@ -3107,6 +3217,24 @@ export function AdminDashboardView({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Unit Sekolah Penyelenggara (Opsional)
+                </label>
+                <select
+                  value={agendaForm.unit_sekolah}
+                  onChange={(e) => setAgendaForm({ ...agendaForm, unit_sekolah: e.target.value })}
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                >
+                  <option value="">Seluruh Unit Yayasan Tarakanita</option>
+                  {TARAKANITA_SCHOOL_UNITS.map((unit) => (
+                    <option key={unit} value={unit}>
+                      {unit}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Ringkasan Acara *
                 </label>
                 <textarea
@@ -3115,6 +3243,19 @@ export function AdminDashboardView({
                   value={agendaForm.ringkasan}
                   onChange={(e) => setAgendaForm({ ...agendaForm, ringkasan: e.target.value })}
                   className="w-full p-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  URL Poster / Gambar Agenda (Opsional)
+                </label>
+                <input
+                  type="url"
+                  value={agendaForm.gambar}
+                  onChange={(e) => setAgendaForm({ ...agendaForm, gambar: e.target.value })}
+                  placeholder="https://... (tautan poster atau foto acara)"
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 />
               </div>
             </div>
@@ -3245,6 +3386,33 @@ export function AdminDashboardView({
                     </select>
                   )}
                 </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Unit Sekolah Tarakanita
+                </label>
+                {userForm.role === 'Super Admin' ? (
+                  <input
+                    readOnly
+                    value="ALL (Seluruh Unit Sekolah)"
+                    className="w-full min-h-[42px] px-3 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-500 dark:text-slate-400"
+                  />
+                ) : (
+                  <select
+                    value={userForm.unit_sekolah}
+                    onChange={(e) =>
+                      setUserForm({ ...userForm, unit_sekolah: e.target.value })
+                    }
+                    className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="ALL">ALL (Semua Unit Sekolah)</option>
+                    {TARAKANITA_SCHOOL_UNITS.map((unit) => (
+                      <option key={unit} value={unit}>
+                        {unit}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -3663,6 +3831,15 @@ export function AdminDashboardView({
                   {pendingRestore.payload.infoReuni.length} agenda
                 </strong>
               </div>
+              {pendingRestore.payload.agendaCategories &&
+                pendingRestore.payload.agendaCategories.length > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-slate-500 dark:text-slate-400">Kategori Agenda Kustom:</span>
+                    <strong className="text-[#0A2463] dark:text-sky-200 tabular-nums">
+                      {pendingRestore.payload.agendaCategories.length} kategori
+                    </strong>
+                  </div>
+                )}
               {pendingRestore.payload.metadata?.exported_at && (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-slate-500 dark:text-slate-400">Waktu Backup:</span>

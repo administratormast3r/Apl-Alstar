@@ -36,7 +36,7 @@ function isPrivateOrLocalHost(hostname: string): boolean {
   return false;
 }
 
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '15mb' }));
 
 async function resolveShortlinkTarget(rawUrl: string): Promise<string> {
   let current = rawUrl.trim();
@@ -133,22 +133,53 @@ app.post('/api/gas-proxy', async (req, res) => {
     }
 
     const reqMethod = method === 'POST' ? 'POST' : 'GET';
-    const upstreamResp = await fetch(resolved, {
-      method: reqMethod,
-      redirect: 'follow',
-      headers:
-        reqMethod === 'POST'
-          ? { 'Content-Type': 'text/plain;charset=utf-8' }
-          : undefined,
-      body: reqMethod === 'POST' ? JSON.stringify(body || {}) : undefined,
-    });
+    const bodyStr = reqMethod === 'POST' ? JSON.stringify(body || {}) : undefined;
 
-    const finalUrl = upstreamResp.url || resolved;
-    const text = await upstreamResp.text();
+    let currentUrl = resolved;
+    let currentMethod: 'GET' | 'POST' = reqMethod;
+    let currentBody = bodyStr;
+    let upstreamStatus = 200;
+    let finalUrl = resolved;
+    let text = '';
+
+    for (let hop = 0; hop < 8; hop++) {
+      const hopParsed = new URL(currentUrl);
+      if (
+        !['http:', 'https:'].includes(hopParsed.protocol) ||
+        isPrivateOrLocalHost(hopParsed.hostname)
+      ) {
+        throw new Error('URL redirect tidak diizinkan.');
+      }
+
+      const resp = await fetch(currentUrl, {
+        method: currentMethod,
+        redirect: 'manual',
+        headers:
+          currentMethod === 'POST'
+            ? { 'Content-Type': 'text/plain;charset=utf-8' }
+            : undefined,
+        body: currentMethod === 'POST' ? currentBody : undefined,
+      });
+
+      const loc = resp.headers.get('location');
+      if (loc && [301, 302, 303, 307, 308].includes(resp.status)) {
+        currentUrl = new URL(loc, currentUrl).toString();
+        if ([301, 302, 303].includes(resp.status)) {
+          currentMethod = 'GET';
+          currentBody = undefined;
+        }
+        continue;
+      }
+
+      upstreamStatus = resp.status;
+      finalUrl = currentUrl;
+      text = await resp.text();
+      break;
+    }
 
     if (
-      upstreamResp.status === 401 ||
-      upstreamResp.status === 403 ||
+      upstreamStatus === 401 ||
+      upstreamStatus === 403 ||
       finalUrl.includes('accounts.google.com') ||
       text.includes('accounts.google.com/ServiceLogin') ||
       text.includes("window['ppConfig']") ||
@@ -172,9 +203,9 @@ app.post('/api/gas-proxy', async (req, res) => {
       res.json({
         ok: false,
         error:
-          upstreamResp.status === 404
+          upstreamStatus === 404
             ? 'URL Web App Google Apps Script tidak ditemukan (404). Periksa kembali URL /exec Anda.'
-            : `Respon Apps Script bukan JSON (HTTP ${upstreamResp.status}). Pastikan Code.gs sudah ditempel dan di-deploy sebagai Web App.${snippet ? ` (${snippet})` : ''}`,
+            : `Respon Apps Script bukan JSON (HTTP ${upstreamStatus}). Pastikan Code.gs sudah ditempel dan di-deploy sebagai Web App.${snippet ? ` (${snippet})` : ''}`,
       });
     }
   } catch (err) {

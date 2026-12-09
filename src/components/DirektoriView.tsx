@@ -14,6 +14,11 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { ANGKATAN_LIST, TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
+import {
+  adminSaveSettingsPatch,
+  getDirektoriGroupByUnit,
+  setDirektoriGroupByUnit,
+} from '../services/alumniService';
 import { AlumniRecord } from '../types/alumni';
 
 interface DirektoriViewProps {
@@ -34,13 +39,32 @@ export function DirektoriView({
   const [filterKota, setFilterKota] = useState<string>('ALL');
   const [filterIndustri, setFilterIndustri] = useState<string>('ALL');
   const [filterStatus, setFilterStatus] = useState<string>('Terverifikasi');
-  const [groupByUnit, setGroupByUnit] = useState<boolean>(true);
+  const [groupByUnit, setGroupByUnit] = useState<boolean>(() => getDirektoriGroupByUnit());
 
   useEffect(() => {
     if (initialUnitFilter) {
       setFilterSekolah(initialUnitFilter);
     }
   }, [initialUnitFilter]);
+
+  useEffect(() => {
+    const handleSettingsSync = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ grouped?: boolean }>).detail;
+      if (detail && typeof detail.grouped === 'boolean') {
+        setGroupByUnit(detail.grouped);
+      } else {
+        setGroupByUnit(getDirektoriGroupByUnit());
+      }
+    };
+    window.addEventListener('jejak-tarki-settings-sync', handleSettingsSync);
+    return () => window.removeEventListener('jejak-tarki-settings-sync', handleSettingsSync);
+  }, []);
+
+  const handleChangeGroupByUnit = (grouped: boolean) => {
+    setGroupByUnit(grouped);
+    setDirektoriGroupByUnit(grouped, false);
+    void adminSaveSettingsPatch({ default_direktori_view: grouped ? 'grouped' : 'list' });
+  };
 
   const sekolahOptions = useMemo(() => {
     const fromData = alumni.map((a) => a.unit_sekolah).filter(Boolean);
@@ -275,7 +299,7 @@ export function DirektoriView({
           <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1">
             <button
               type="button"
-              onClick={() => setGroupByUnit(true)}
+              onClick={() => handleChangeGroupByUnit(true)}
               className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                 groupByUnit
                   ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
@@ -287,7 +311,7 @@ export function DirektoriView({
             </button>
             <button
               type="button"
-              onClick={() => setGroupByUnit(false)}
+              onClick={() => handleChangeGroupByUnit(false)}
               className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                 !groupByUnit
                   ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'

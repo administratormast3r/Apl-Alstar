@@ -17,15 +17,19 @@ import { SHEETS_BLUEPRINT, buildCodeGsSource } from '../data/appsScriptBlueprint
 import {
   AuthSession,
   formatSpreadsheetOpenUrl,
+  getAutoSyncEnabled,
+  getDirektoriGroupByUnit,
+  getEmailNotifEnabled,
   getGasUrl,
   getSpreadsheetUrl,
+  getThemeModeLocal,
   linkSpreadsheetToGas,
   resetDemoDatabase,
   setGasUrl,
   setSpreadsheetUrl,
   testGasConnection,
-  upgradeLocalSessionToGas,
 } from '../services/alumniService';
+import { DEFAULT_AGENDA_CATEGORIES } from '../types/alumni';
 
 interface GoogleSheetsModalProps {
   isOpen: boolean;
@@ -33,6 +37,7 @@ interface GoogleSheetsModalProps {
   onClose: () => void;
   onConnectionChanged: () => void;
   onSessionUpdated?: (session: AuthSession) => void;
+  onRequireDatabaseAuth?: (opts: { message: string; needsAdminSetup?: boolean }) => void;
 }
 
 export function GoogleSheetsModal({
@@ -40,7 +45,7 @@ export function GoogleSheetsModal({
   session,
   onClose,
   onConnectionChanged,
-  onSessionUpdated,
+  onRequireDatabaseAuth,
 }: GoogleSheetsModalProps) {
   const [urlInput, setUrlInput] = useState(() => getGasUrl());
   const [spreadsheetUrlInput, setSpreadsheetUrlInput] = useState(() => getSpreadsheetUrl());
@@ -99,6 +104,7 @@ export function GoogleSheetsModal({
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    const prevGasUrl = getGasUrl();
     setGasUrl(urlInput);
     setSpreadsheetUrl(spreadsheetUrlInput);
 
@@ -109,28 +115,32 @@ export function GoogleSheetsModal({
         setSpreadsheetUrl(check.spreadsheetUrl);
       }
 
-      let activeSession = session || null;
-      if (activeSession) {
-        try {
-          const upgraded = await upgradeLocalSessionToGas(activeSession);
-          if (upgraded.token !== activeSession.token) {
-            activeSession = upgraded;
-            onSessionUpdated?.(upgraded);
-          }
-        } catch {
-          // Biarkan pengguna login ulang apabila kata sandi di Spreadsheet sudah diubah
-        }
+      const nextGasUrl = getGasUrl();
+      const isLocalSession = Boolean(session?.token.startsWith('local-demo-'));
+      const gasUrlChanged = prevGasUrl !== nextGasUrl;
+
+      if (check.ok && session && (isLocalSession || gasUrlChanged) && onRequireDatabaseAuth) {
+        setSaving(false);
+        const needsAdminSetup = check.hasUsers === false;
+        await onRequireDatabaseAuth({
+          needsAdminSetup,
+          message: needsAdminSetup
+            ? 'Koneksi database Google Sheets berhasil! Tab Users masih kosong—silakan buat akun Super Admin pertama untuk masuk.'
+            : 'Koneksi database Google Sheets berhasil! Anda telah keluar dari akun aplikasi—silakan masuk kembali menggunakan akun yang terdaftar di database.',
+        });
+        return;
       }
 
       let extraLinkMsg = '';
       if (
         check.ok &&
-        activeSession &&
-        activeSession.user.role === 'Super Admin' &&
+        session &&
+        !session.token.startsWith('local-demo-') &&
+        session.user.role === 'Super Admin' &&
         spreadsheetUrlInput.trim()
       ) {
         try {
-          const linkRes = await linkSpreadsheetToGas(activeSession, spreadsheetUrlInput);
+          const linkRes = await linkSpreadsheetToGas(session, spreadsheetUrlInput);
           extraLinkMsg = ` ${linkRes.message}`;
           if (linkRes.spreadsheetUrl) {
             setSpreadsheetUrlInput(linkRes.spreadsheetUrl);
@@ -186,23 +196,56 @@ export function GoogleSheetsModal({
 
   const downloadBlankSpreadsheet = () => {
     const wb = XLSX.utils.book_new();
+    const nowIso = new Date().toISOString();
 
     SHEETS_BLUEPRINT.forEach((sheet) => {
       const headers = sheet.columns.map((c) => c.name);
       const rows: (string | number)[][] = [headers];
 
-      if (sheet.tabName === 'Users') {
-        rows.push([
-          'USR-001',
-          'Administrator',
-          'admin@tarakanita.sch.id',
-          '@Admin123456',
-          '',
-          'Super Admin',
-          'ALL',
-          'Aktif',
-          '',
-        ]);
+      if (sheet.tabName === 'Kategori_Agenda') {
+        DEFAULT_AGENDA_CATEGORIES.forEach((cat, idx) => {
+          rows.push([
+            `CAT-STD-${String(idx + 1).padStart(2, '0')}`,
+            cat,
+            'Standar',
+            'Sistem',
+            nowIso,
+          ]);
+        });
+      } else if (sheet.tabName === 'Pengaturan') {
+        rows.push(
+          [
+            'email_notif_enabled',
+            getEmailNotifEnabled() ? 'true' : 'false',
+            'Notifikasi email otomatis saat alumni baru mendaftar',
+            nowIso,
+          ],
+          [
+            'auto_sync_10m',
+            getAutoSyncEnabled() ? 'true' : 'false',
+            'Auto-Kirim data ke database setiap 10 menit pada Dashboard Admin',
+            nowIso,
+          ],
+          [
+            'theme_mode',
+            getThemeModeLocal(),
+            'Tema tampilan default aplikasi (light / dark)',
+            nowIso,
+          ],
+          [
+            'default_direktori_view',
+            getDirektoriGroupByUnit() ? 'grouped' : 'list',
+            'Mode tampilan Direktori Publik (grouped / list)',
+            nowIso,
+          ],
+          [
+            'spreadsheet_url',
+            spreadsheetUrlInput.trim() || getSpreadsheetUrl(),
+            'Tautan Google Spreadsheet database aktif',
+            nowIso,
+          ],
+          ['code_gs_version', '2.13.0', 'Versi skrip backend Google Apps Script aktif', nowIso]
+        );
       }
 
       const ws = XLSX.utils.aoa_to_sheet(rows);
@@ -492,9 +535,9 @@ export function GoogleSheetsModal({
           </div>
         </div>
 
-        {/* 3 Tab Header Quick Copy */}
+        {/* 5 Tab Header Quick Copy */}
         <div className="border-t border-slate-100 dark:border-slate-800 pt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <span className="text-slate-500 dark:text-slate-400">Salin Header Kolom Google Sheets:</span>
+          <span className="text-slate-500 dark:text-slate-400">Salin Header 5 Tab Google Sheets:</span>
           <div className="flex flex-wrap gap-2">
             {SHEETS_BLUEPRINT.map((s) => {
               const headersText = s.columns.map((c) => c.name).join('\t');

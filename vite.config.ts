@@ -162,22 +162,56 @@ export default defineConfig(() => {
               }
 
               const reqMethod = payload.method === 'POST' ? 'POST' : 'GET';
-              const upstreamResp = await fetch(resolved, {
-                method: reqMethod,
-                redirect: 'follow',
-                headers:
-                  reqMethod === 'POST'
-                    ? {'Content-Type': 'text/plain;charset=utf-8'}
-                    : undefined,
-                body: reqMethod === 'POST' ? JSON.stringify(payload.body || {}) : undefined,
-              });
+              const bodyStr = reqMethod === 'POST' ? JSON.stringify(payload.body || {}) : undefined;
 
-              const finalUrl = upstreamResp.url || resolved;
-              const text = await upstreamResp.text();
+              const fetchWithRedirects = async (initialUrl: string) => {
+                let currentUrl = initialUrl;
+                let currentMethod: 'GET' | 'POST' = reqMethod;
+                let currentBody = bodyStr;
+
+                for (let hop = 0; hop < 8; hop++) {
+                  const hopParsed = new URL(currentUrl);
+                  if (
+                    !['http:', 'https:'].includes(hopParsed.protocol) ||
+                    isDisallowedHost(hopParsed.hostname)
+                  ) {
+                    throw new Error('URL redirect tidak diizinkan.');
+                  }
+
+                  const resp = await fetch(currentUrl, {
+                    method: currentMethod,
+                    redirect: 'manual',
+                    headers:
+                      currentMethod === 'POST'
+                        ? {'Content-Type': 'text/plain;charset=utf-8'}
+                        : undefined,
+                    body: currentMethod === 'POST' ? currentBody : undefined,
+                  });
+
+                  const loc = resp.headers.get('location');
+                  if (
+                    loc &&
+                    [301, 302, 303, 307, 308].includes(resp.status)
+                  ) {
+                    currentUrl = new URL(loc, currentUrl).toString();
+                    if ([301, 302, 303].includes(resp.status)) {
+                      currentMethod = 'GET';
+                      currentBody = undefined;
+                    }
+                    continue;
+                  }
+
+                  const text = await resp.text();
+                  return {status: resp.status, finalUrl: currentUrl, text};
+                }
+                throw new Error('Terlalu banyak pengalihan (redirect) dari Google Apps Script.');
+              };
+
+              const {status: upstreamStatus, finalUrl, text} = await fetchWithRedirects(resolved);
 
               if (
-                upstreamResp.status === 401 ||
-                upstreamResp.status === 403 ||
+                upstreamStatus === 401 ||
+                upstreamStatus === 403 ||
                 finalUrl.includes('accounts.google.com') ||
                 text.includes('accounts.google.com/ServiceLogin') ||
                 text.includes("window['ppConfig']") ||
@@ -207,9 +241,9 @@ export default defineConfig(() => {
                   JSON.stringify({
                     ok: false,
                     error:
-                      upstreamResp.status === 404
+                      upstreamStatus === 404
                         ? 'URL Web App Google Apps Script tidak ditemukan (404). Periksa kembali URL /exec Anda.'
-                        : `Respon Apps Script bukan JSON (HTTP ${upstreamResp.status}). Pastikan Code.gs sudah ditempel dan di-deploy sebagai Web App.${snippet ? ` (${snippet})` : ''}`,
+                        : `Respon Apps Script bukan JSON (HTTP ${upstreamStatus}). Pastikan Code.gs sudah ditempel dan di-deploy sebagai Web App.${snippet ? ` (${snippet})` : ''}`,
                   })
                 );
               }

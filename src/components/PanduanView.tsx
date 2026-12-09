@@ -71,12 +71,12 @@ export function PanduanView({ session }: PanduanViewProps) {
     {
       id: 'koordinator',
       label: 'Koordinator Angkatan (PIC)',
-      shortDesc: 'Tabel 10 Baris & Urut, Bulk Edit/Print/Hapus, Kategori Kustom',
+      shortDesc: 'Tabel 10 Baris & Urut, Bulk Edit/Ekspor PDF/Hapus, Kategori Kustom',
     },
     {
       id: 'super_admin',
       label: 'Super Admin Sekolah / Yayasan',
-      shortDesc: '13 Unit, Bulk Edit, Kategori Agenda & Code.gs v2.9.0',
+      shortDesc: '13 Unit, Bulk Edit & PDF, Setup Admin DB & Code.gs v2.13.0 (5 Tab)',
     },
   ];
 

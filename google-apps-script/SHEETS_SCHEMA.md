@@ -1,6 +1,6 @@
 # Struktur Database Google Sheets — JEJAK TARKI (Sekolah Yayasan Tarakanita)
 
-Buat 1 file Google Sheets baru (misal: `Database_Alumni_Sekolah_Tarakanita`) dengan tepat **3 tab (worksheet)** berikut. Anda juga dapat menjalankan fungsi `setupInitialDatabase()` di `Code.gs` agar ketiga tab beserta akun Administrator default terbentuk otomatis.
+Buat 1 file Google Sheets baru (misal: `Database_Alumni_Sekolah_Tarakanita`) dengan **5 tab (worksheet)** berikut. Anda juga dapat menjalankan fungsi `setupInitialDatabase()` di `Code.gs` (`v2.13.0`) agar seluruh tab terbentuk dan terisi bawaan otomatis. Apabila tab `Users` masih kosong, aplikasi akan mengarahkan pembuatan akun **Super Admin** pertama saat login setelah Google Apps Script terhubung.
 
 ---
 
@@ -45,19 +45,20 @@ Menyimpan seluruh profil alumni lintas unit sekolah Yayasan Tarakanita, tracer s
 ---
 
 ## 2. Tab `Users`
-Menyimpan akun pengurus untuk **Super Admin** (default: `admin@tarakanita.sch.id` / `@Admin123456`) dan **Koordinator Angkatan** (PIC per angkatan).
+Menyimpan akun pengurus untuk **Super Admin** dan **Koordinator Angkatan** (PIC). Apabila kosong saat database baru dihubungkan, aplikasi mengarahkan pembuatan akun Super Admin pertama saat login.
 
 | Kolom | Nama Header | Tipe Data | Contoh Isi | Keterangan |
 |---|---|---|---|---|
 | A | `user_id` | String (PK) | `USR-001` | ID pengguna |
 | B | `nama_lengkap` | String | `Administrator` | Nama pengelola |
 | C | `email` | String | `admin@tarakanita.sch.id` | Username / Email login |
-| D | `password` | String | `@Admin123456` | Sandi yang dapat dilihat Super Admin di dashboard |
+| D | `password` | String | *(opsional / kosong)* | Kosong saat dibuat via setup awal (sandi terenkripsi pada `password_hash`) |
 | E | `password_hash` | String (SHA-256) | `a4f9...` | Hash SHA-256 tersalt otomatis oleh Code.gs |
 | F | `role` | Enum | `Super Admin` | `Super Admin` / `Koordinator Angkatan` |
-| G | `angkatan_pic` | String | `ALL` atau `1` | `ALL` untuk Super Admin, angka angkatan untuk Koordinator |
-| H | `status_akun` | Enum | `Aktif` | `Aktif` / `Nonaktif` |
-| I | `last_login` | ISO Timestamp | `2026-12-08T01:00:00Z` | Waktu login terakhir |
+| G | `unit_sekolah` | String | `ALL` atau `SMA Tarakanita Citra Raya` | `ALL` untuk seluruh unit, atau nama unit sekolah yang dikelola |
+| H | `angkatan_pic` | String | `ALL` atau `1` | `ALL` untuk Super Admin, angka angkatan untuk Koordinator |
+| I | `status_akun` | Enum | `Aktif` | `Aktif` / `Nonaktif` |
+| J | `last_login` | ISO Timestamp | `2026-12-08T01:00:00Z` | Waktu login terakhir |
 
 ---
 
@@ -76,4 +77,30 @@ Menyimpan pengumuman resmi sekolah/yayasan dan agenda reuni/jejaring dari Koordi
 | H | `kontak_panitia` | String | `6281290011223 (Kak Tama)` | Narahubung resmi |
 | I | `dibuat_oleh` | String | `Humas & IT Yayasan Tarakanita Pusat` | Nama pembuat pengumuman |
 | J | `created_at` | ISO Timestamp | `2026-12-08T10:00:00Z` | Tanggal posting |
+| K | `gambar` | URL / Base64 | `https://...` | Opsional gambar/poster agenda |
+| L | `unit_sekolah` | String | `SMA Tarakanita Citra Raya` | Opsional unit penyelenggara |
 
+---
+
+## 4. Tab `Kategori_Agenda`
+Menyimpan daftar kategori agenda standar maupun kategori tambahan (**Kustom**) yang dibuat Admin/PIC sehingga tampil konsisten di seluruh perangkat.
+
+| Kolom | Nama Header | Tipe Data | Contoh Isi | Keterangan |
+|---|---|---|---|---|
+| A | `category_id` | String (PK) | `KAT-001` | ID kategori otomatis |
+| B | `nama_kategori` | String | `Turnamen Alumni` | Nama kategori agenda |
+| C | `jenis` | Enum | `Kustom` | `Standar` / `Kustom` |
+| D | `dibuat_oleh` | String | `Administrator` | Nama pembuat kategori |
+| E | `created_at` | ISO Timestamp | `2026-12-08T10:00:00Z` | Waktu dibuat |
+
+---
+
+## 5. Tab `Pengaturan`
+Menyimpan seluruh pengaturan aplikasi hingga detail terkecil agar tersinkronisasi dua arah di database Google Sheets (selain `PropertiesService`).
+
+| Kolom | Nama Header | Tipe Data | Contoh Isi | Keterangan |
+|---|---|---|---|---|
+| A | `setting_key` | String (PK) | `theme_mode` | Kunci pengaturan (`email_notif_enabled`, `auto_sync_10m`, `theme_mode`, `default_direktori_view`, `spreadsheet_url`, `gas_web_app_url`, `code_gs_version`, `last_sync_at`, `last_sync_by`) |
+| B | `setting_value` | String | `light` | Nilai pengaturan |
+| C | `keterangan` | String | `Tema tampilan default aplikasi (light / dark)` | Penjelasan singkat |
+| D | `updated_at` | ISO Timestamp | `2026-12-08T10:00:00Z` | Waktu pembaruan terakhir |
