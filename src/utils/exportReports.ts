@@ -2,7 +2,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { getTarkiLogoPngDataUrl } from '../components/TarkiLogo';
-import { AdminUser, AlumniRecord, InfoReuni } from '../types/alumni';
+import { AdminUser, AgendaCategoryRecord, AlumniRecord, InfoReuni } from '../types/alumni';
 
 export function exportAlumniToExcel(records: AlumniRecord[], filterLabel: string): void {
   // 1. Sheet Utama: Rekap Data Alumni Lengkap (Semua Data untuk Pelaporan & Arsip Sekolah)
@@ -518,14 +518,20 @@ export function exportDatabaseBackupJson(payload: {
   infoReuni: InfoReuni[];
   users?: AdminUser[];
   agendaCategories?: string[];
+  agendaCategoryItems?: AgendaCategoryRecord[];
   settings?: {
     email_notif_enabled: boolean;
     auto_sync_10m: boolean;
     theme_mode?: 'light' | 'dark';
     default_direktori_view?: 'grouped' | 'list';
     pdf_export_columns?: string[];
+    sheets_blueprint_minimized?: boolean;
+    minimized_sheet_tabs?: string[];
+    alumni_sort_key?: string;
+    alumni_sort_dir?: 'asc' | 'desc';
     app_name?: string;
     app_tagline?: string;
+    app_creator?: string;
     logo_url?: string;
     banner_url?: string;
     spreadsheet_url?: string;
@@ -538,7 +544,7 @@ export function exportDatabaseBackupJson(payload: {
   const now = new Date();
   const backupPayload = {
     app: 'JEJAK TARKI — Jejaring & Tracer Study Alumni Yayasan Tarakanita',
-    backup_version: '1.3',
+    backup_version: '1.5',
     exported_at: now.toISOString(),
     exported_by: payload.exportedBy,
     data_source: payload.source,
@@ -551,12 +557,18 @@ export function exportDatabaseBackupJson(payload: {
       total_agenda_reuni: payload.infoReuni.length,
       ...(payload.users ? { total_pengguna_admin: payload.users.length } : {}),
       ...(payload.agendaCategories ? { total_kategori_agenda: payload.agendaCategories.length } : {}),
+      ...(payload.agendaCategoryItems
+        ? { total_detail_kategori: payload.agendaCategoryItems.length }
+        : {}),
     },
     data: {
       alumni: payload.alumni,
       info_reuni: payload.infoReuni,
       ...(payload.users ? { users: payload.users } : {}),
       ...(payload.agendaCategories ? { agenda_categories: payload.agendaCategories } : {}),
+      ...(payload.agendaCategoryItems
+        ? { agenda_category_items: payload.agendaCategoryItems }
+        : {}),
       ...(payload.settings ? { settings: payload.settings } : {}),
     },
   };

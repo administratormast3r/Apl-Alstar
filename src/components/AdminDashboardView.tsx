@@ -7,8 +7,10 @@ import {
   Check,
   CheckCheck,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Clock,
   CloudDownload,
   CloudUpload,
@@ -27,12 +29,18 @@ import {
   KeyRound,
   Link2,
   Loader2,
+  LogIn,
   LogOut,
+  Maximize2,
   MessageCircle,
+  Minimize2,
   Palette,
   Plus,
   RefreshCw,
   RotateCcw,
+  Search,
+  Filter,
+  ShieldCheck,
   SlidersHorizontal,
   Tag,
   Timer,
@@ -49,6 +57,7 @@ import { ANGKATAN_LIST, TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
 import {
   AppLogo,
   BANNER_PRESETS,
+  DEFAULT_APP_CREATOR,
   DEFAULT_APP_NAME,
   DEFAULT_APP_TAGLINE,
   DEFAULT_BANNER_URL,
@@ -61,6 +70,8 @@ import {
   AuthSession,
   ParsedBackupPayload,
   adminAddAgendaCategory,
+  adminApproveAgendaCategory,
+  adminApproveInfoReuni,
   adminBatchConfirmAlumni,
   adminBatchDeleteAlumni,
   adminBatchUpdateAlumni,
@@ -68,17 +79,20 @@ import {
   adminDeleteAgendaCategory,
   adminDeleteAlumni,
   adminDeleteInfoReuni,
+  adminGenerateAccountsFromAlumni,
   adminSaveInfoReuni,
   adminSaveSettingsPatch,
   adminSeedSampleAlumniPerSchool,
   adminSetAutoSync,
   adminSetEmailNotif,
   adminUpdateAlumni,
+  buildLocalAccountDirectory,
   checkGasAuthSetup,
   fetchAdminDashboard,
   fetchPublicData,
   formatSpreadsheetOpenUrl,
   getAgendaCategories,
+  getAlumniSortLocal,
   getAutoSyncEnabled,
   getCustomAgendaCategories,
   getDirektoriGroupByUnit,
@@ -86,7 +100,9 @@ import {
   getGasUrl,
   getLastSyncAt,
   getLastSyncBy,
+  getMinimizedSheetTabsLocal,
   getPdfExportColumns,
+  getSheetsBlueprintMinimizedLocal,
   getSpreadsheetUrl,
   getStoredSession,
   getThemeModeLocal,
@@ -95,25 +111,33 @@ import {
   parseDatabaseBackupJson,
   resetDemoDatabase,
   restoreDatabaseBackupJson,
+  setAlumniSortLocal,
   setGasUrl,
   setLastSyncBy,
+  setMinimizedSheetTabsLocal,
   setPdfExportColumnsLocal,
+  setSheetsBlueprintMinimizedLocal,
   setSpreadsheetUrl,
   setStoredSession,
   superAdminDeleteUser,
+  superAdminBatchUpdateUsers,
+  superAdminBatchDeleteUsers,
   superAdminResetPassword,
   superAdminSaveUser,
+  superAdminSwitchUser,
   syncPullFromGas,
   syncPushToGas,
   testGasConnection,
-  ensureUserAccountsForAlumni,
 } from '../services/alumniService';
 import {
+  AccountDirectoryEntry,
   AdminUser,
+  AgendaCategoryRecord,
   AlumniRecord,
   DEFAULT_AGENDA_CATEGORIES,
   InfoReuni,
   KategoriInfoReuni,
+  StatusPersetujuan,
   UserRole,
 } from '../types/alumni';
 import {
@@ -136,7 +160,7 @@ type AlumniSortKey =
   | 'nama_kampus'
   | 'status_aktivitas'
   | 'status_verifikasi';
-type UserSortKey = 'nama_lengkap' | 'password' | 'role' | 'angkatan_pic' | 'status_akun';
+type UserSortKey = 'nama_lengkap' | 'password' | 'role' | 'unit_sekolah' | 'angkatan_pic' | 'status_akun';
 type BlueprintSortKey = 'col' | 'name' | 'type' | 'example' | 'note';
 
 interface AdminDashboardViewProps {
@@ -165,6 +189,7 @@ export function AdminDashboardView({
   const {
     appName,
     appTagline,
+    appCreator,
     logoUrl,
     bannerUrl,
     updateBranding,
@@ -179,6 +204,7 @@ export function AdminDashboardView({
   // Local state for branding tab editing
   const [inputAppName, setInputAppName] = useState(appName);
   const [inputAppTagline, setInputAppTagline] = useState(appTagline);
+  const [inputAppCreator, setInputAppCreator] = useState(appCreator);
   const [inputLogoUrl, setInputLogoUrl] = useState(logoUrl);
   const [inputBannerUrl, setInputBannerUrl] = useState(bannerUrl);
   const [brandingSaving, setBrandingSaving] = useState(false);
@@ -190,16 +216,28 @@ export function AdminDashboardView({
   useEffect(() => {
     setInputAppName(appName);
     setInputAppTagline(appTagline);
+    setInputAppCreator(appCreator);
     setInputLogoUrl(logoUrl);
     setInputBannerUrl(bannerUrl);
-  }, [appName, appTagline, logoUrl, bannerUrl]);
+  }, [appName, appTagline, appCreator, logoUrl, bannerUrl]);
 
   const [alumniList, setAlumniList] = useState<AlumniRecord[]>([]);
   const [infoList, setInfoList] = useState<InfoReuni[]>([]);
   const [usersList, setUsersList] = useState<AdminUser[]>([]);
+  const [accountDirectory, setAccountDirectory] = useState<AccountDirectoryEntry[]>([]);
+  const [agendaCategoryItems, setAgendaCategoryItems] = useState<AgendaCategoryRecord[]>([]);
   const [revealedPasswords, setRevealedPasswords] = useState<Record<string, boolean>>({});
   const [showUserFormPass, setShowUserFormPass] = useState(false);
   const [showResetPass, setShowResetPass] = useState(false);
+  const [approvingInfoId, setApprovingInfoId] = useState<string | null>(null);
+  const [approvingCatName, setApprovingCatName] = useState<string | null>(null);
+  const [switchingUserId, setSwitchingUserId] = useState<string | null>(null);
+  const [koordinatorPickerOpen, setKoordinatorPickerOpen] = useState(false);
+  const [pickerSearch, setPickerSearch] = useState('');
+  const [pickerUnit, setPickerUnit] = useState('ALL');
+  const [pickerAngkatan, setPickerAngkatan] = useState('ALL');
+  const [pickerFilterMode, setPickerFilterMode] = useState<'all' | 'unregistered' | 'registered'>('all');
+  const [pickerSelectedIds, setPickerSelectedIds] = useState<string[]>([]);
 
   // Filter states
   const [search, setSearch] = useState('');
@@ -302,18 +340,130 @@ export function AdminDashboardView({
     kota_domisili: '',
   });
 
-  // Table Sorting & Pagination States (max 10 rows per page)
-  const [alumniSort, setAlumniSort] = useState<{ key: AlumniSortKey; dir: 'asc' | 'desc' }>({
-    key: 'angkatan',
-    dir: 'asc',
-  });
+  // Table Sorting, Minimize & Pagination States (max 10 rows per page)
+  const [alumniSort, setAlumniSort] = useState<{ key: AlumniSortKey; dir: 'asc' | 'desc' }>(() =>
+    getAlumniSortLocal()
+  );
   const [alumniPage, setAlumniPage] = useState(1);
+
+  const [sheetsBlueprintMinimized, setSheetsBlueprintMinimized] = useState<boolean>(() =>
+    getSheetsBlueprintMinimizedLocal()
+  );
+  const [minimizedSheetTabs, setMinimizedSheetTabs] = useState<Record<string, boolean>>(() =>
+    getMinimizedSheetTabsLocal()
+  );
 
   const [usersSort, setUsersSort] = useState<{ key: UserSortKey; dir: 'asc' | 'desc' }>({
     key: 'nama_lengkap',
     dir: 'asc',
   });
   const [usersPage, setUsersPage] = useState(1);
+
+  // Users Table Filter & Bulk States
+  const [userSearch, setUserSearch] = useState('');
+  const [userRoleFilter, setUserRoleFilter] = useState('ALL');
+  const [userSchoolFilter, setUserSchoolFilter] = useState('ALL');
+  const [userStatusFilter, setUserStatusFilter] = useState('ALL');
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [userBatchEditOpen, setUserBatchEditOpen] = useState(false);
+  const [userBatchDeleteConfirm, setUserBatchDeleteConfirm] = useState(false);
+  const [userBatchSaving, setUserBatchSaving] = useState(false);
+  const [userBatchDeleting, setUserBatchDeleting] = useState(false);
+  const [userBatchEditForm, setUserBatchEditForm] = useState<{
+    role: UserRole;
+    unit_sekolah: string;
+    angkatan_pic: string;
+    status_akun: 'Aktif' | 'Nonaktif';
+  }>({
+    role: 'Koordinator Angkatan',
+    unit_sekolah: 'ALL',
+    angkatan_pic: '1',
+    status_akun: 'Aktif',
+  });
+
+  const sortedUsers = useMemo(() => {
+    const list = [...usersList];
+    const dir = usersSort.dir === 'asc' ? 1 : -1;
+    list.sort((a, b) => {
+      if (usersSort.key === 'angkatan_pic') {
+        if (a.angkatan_pic === 'ALL' && b.angkatan_pic !== 'ALL') return -1 * dir;
+        if (b.angkatan_pic === 'ALL' && a.angkatan_pic !== 'ALL') return 1 * dir;
+        const aNum = Number(a.angkatan_pic);
+        const bNum = Number(b.angkatan_pic);
+        if (!Number.isNaN(aNum) && !Number.isNaN(bNum)) return (aNum - bNum) * dir;
+      }
+      if (usersSort.key === 'unit_sekolah') {
+        const aUnit = String(a.unit_sekolah || 'ALL');
+        const bUnit = String(b.unit_sekolah || 'ALL');
+        return aUnit.localeCompare(bUnit, 'id') * dir;
+      }
+      const aStr = String(a[usersSort.key] || '');
+      const bStr = String(b[usersSort.key] || '');
+      return aStr.localeCompare(bStr, 'id') * dir;
+    });
+    return list;
+  }, [usersList, usersSort]);
+
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    return sortedUsers.filter((u) => {
+      if (userRoleFilter !== 'ALL' && u.role !== userRoleFilter) return false;
+      if (userSchoolFilter !== 'ALL' && u.unit_sekolah !== userSchoolFilter && u.unit_sekolah !== 'ALL') return false;
+      if (userStatusFilter !== 'ALL' && u.status_akun !== userStatusFilter) return false;
+      if (!q) return true;
+      return `${u.nama_lengkap} ${u.email} ${u.unit_sekolah} ${u.angkatan_pic}`.toLowerCase().includes(q);
+    });
+  }, [sortedUsers, userSearch, userRoleFilter, userSchoolFilter, userStatusFilter]);
+
+  const totalUsersPages = Math.max(1, Math.ceil(filteredUsers.length / TABLE_PAGE_SIZE));
+  const safeUsersPage = Math.min(usersPage, totalUsersPages);
+  const paginatedUsers = useMemo(
+    () => filteredUsers.slice((safeUsersPage - 1) * TABLE_PAGE_SIZE, safeUsersPage * TABLE_PAGE_SIZE),
+    [filteredUsers, safeUsersPage]
+  );
+
+  useEffect(() => {
+    setUsersPage(1);
+  }, [userSearch, userRoleFilter, userSchoolFilter, userStatusFilter, usersSort]);
+
+  useEffect(() => {
+    const validUserIds = new Set(filteredUsers.map((u) => u.user_id));
+    setSelectedUserIds((prev) => prev.filter((id) => validUserIds.has(id)));
+  }, [filteredUsers]);
+
+  const handleBatchSaveUsers = async (e: FormEvent) => {
+    e.preventDefault();
+    if (selectedUserIds.length === 0) return;
+    setUserBatchSaving(true);
+    try {
+      const count = await superAdminBatchUpdateUsers(session, selectedUserIds, userBatchEditForm);
+      setUserBatchEditOpen(false);
+      setSelectedUserIds([]);
+      setNotice(`Berhasil memperbarui ${count} akun PIC secara massal!`);
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal update massal akun.');
+    } finally {
+      setUserBatchSaving(false);
+    }
+  };
+
+  const handleBatchDeleteUsers = async () => {
+    if (selectedUserIds.length === 0) return;
+    setUserBatchDeleting(true);
+    try {
+      const count = await superAdminBatchDeleteUsers(session, selectedUserIds);
+      setUserBatchDeleteConfirm(false);
+      setSelectedUserIds([]);
+      setNotice(`Berhasil menghapus ${count} akun PIC secara massal!`);
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal hapus massal akun.');
+      setUserBatchDeleteConfirm(false);
+    } finally {
+      setUserBatchDeleting(false);
+    }
+  };
 
   const [blueprintSort, setBlueprintSort] = useState<
     Record<string, { key: BlueprintSortKey; dir: 'asc' | 'desc' }>
@@ -347,6 +497,7 @@ export function AdminDashboardView({
   const [syncingPush, setSyncingPush] = useState(false);
   const [syncingPull, setSyncingPull] = useState(false);
   const [seedingSample, setSeedingSample] = useState(false);
+  const [generatingAccounts, setGeneratingAccounts] = useState(false);
   const [lastSyncAt, setLastSyncAtState] = useState<string>(() => getLastSyncAt());
   const [lastSyncBy, setLastSyncByState] = useState<string>(() => getLastSyncBy());
   const syncingPushRef = useRef(false);
@@ -370,6 +521,12 @@ export function AdminDashboardView({
       setAlumniList(data.alumni);
       setInfoList(data.infoReuni);
       setUsersList(data.users);
+      setAccountDirectory(
+        data.accountDirectory && data.accountDirectory.length > 0
+          ? data.accountDirectory
+          : buildLocalAccountDirectory(data.users)
+      );
+      setAgendaCategoryItems(data.agendaCategoryItems || []);
       setCategoryRefreshTick((t) => t + 1);
       if (typeof data.emailNotifEnabled === 'boolean') {
         setEmailNotifEnabled(data.emailNotifEnabled);
@@ -386,6 +543,18 @@ export function AdminDashboardView({
       }
       if (data.pdfExportColumns && data.pdfExportColumns.length > 0) {
         setSelectedPdfColumns(data.pdfExportColumns);
+      }
+      if (typeof data.sheetsBlueprintMinimized === 'boolean') {
+        setSheetsBlueprintMinimized(data.sheetsBlueprintMinimized);
+      }
+      if (data.minimizedSheetTabs) {
+        setMinimizedSheetTabs(data.minimizedSheetTabs);
+      }
+      if (data.alumniSortKey || data.alumniSortDir) {
+        setAlumniSort((prev) => ({
+          key: data.alumniSortKey || prev.key,
+          dir: data.alumniSortDir || prev.dir,
+        }));
       }
       if (data.spreadsheetUrl) {
         setDetectedSpreadsheetUrl(data.spreadsheetUrl);
@@ -430,6 +599,15 @@ export function AdminDashboardView({
   }, [loadDashboard]);
 
   useEffect(() => {
+    if (
+      !isSuperAdmin &&
+      (activeTab === 'users' || activeTab === 'blueprint' || activeTab === 'pengaturan')
+    ) {
+      setActiveTab('konfirmasi');
+    }
+  }, [isSuperAdmin, activeTab]);
+
+  useEffect(() => {
     const handleConnectionChanged = () => {
       const nextGas = getGasUrl();
       const nextSs = getSpreadsheetUrl();
@@ -444,29 +622,67 @@ export function AdminDashboardView({
     return () => window.removeEventListener('jejak-tarki-connection-changed', handleConnectionChanged);
   }, []);
 
-  useEffect(() => {
-    const validIds = new Set(alumniList.map((a) => a.id_alumni));
-    setSelectedIds((prev) => prev.filter((id) => validIds.has(id)));
-  }, [alumniList]);
+  const scopedAlumniList = useMemo(() => {
+    if (isSuperAdmin) return alumniList;
+    const picUnit = String(session.user.unit_sekolah || '').trim();
+    const picAngkatan = String(session.user.angkatan_pic || '').trim();
+    return alumniList.filter((a) => {
+      const matchUnit = !picUnit || picUnit === 'ALL' || a.unit_sekolah === picUnit;
+      const matchAngkatan = !picAngkatan || picAngkatan === 'ALL' || String(a.angkatan) === picAngkatan;
+      return matchUnit && matchAngkatan;
+    });
+  }, [alumniList, isSuperAdmin, session.user.unit_sekolah, session.user.angkatan_pic]);
 
-  const sekolahOptions = useMemo(
-    () =>
-      Array.from(
-        new Set([...TARAKANITA_SCHOOL_UNITS, ...alumniList.map((a) => a.unit_sekolah).filter(Boolean)])
-      ),
-    [alumniList]
-  );
+  const accountByEmailMap = useMemo(() => {
+    const map = new Map<string, AccountDirectoryEntry>();
+    accountDirectory.forEach((acc) => {
+      const key = String(acc.email || '').toLowerCase().trim();
+      if (key && !map.has(key)) {
+        map.set(key, acc);
+      }
+    });
+    usersList.forEach((u) => {
+      const key = String(u.email || '').toLowerCase().trim();
+      if (key && !map.has(key)) {
+        map.set(key, {
+          email: key,
+          role: u.role,
+          status_akun: u.status_akun,
+          unit_sekolah: u.unit_sekolah || 'ALL',
+          angkatan_pic: String(u.angkatan_pic || 'ALL'),
+        });
+      }
+    });
+    return map;
+  }, [accountDirectory, usersList]);
+
+  useEffect(() => {
+    const validIds = new Set(scopedAlumniList.map((a) => a.id_alumni));
+    setSelectedIds((prev) => prev.filter((id) => validIds.has(id)));
+  }, [scopedAlumniList]);
+
+  const sekolahOptions = useMemo(() => {
+    const scopedUnits = Array.from(
+      new Set(scopedAlumniList.map((a) => a.unit_sekolah).filter(Boolean))
+    );
+    if (!isSuperAdmin) {
+      return scopedUnits;
+    }
+    return Array.from(new Set([...TARAKANITA_SCHOOL_UNITS, ...scopedUnits]));
+  }, [isSuperAdmin, scopedAlumniList]);
 
   const kampusOptions = useMemo(
-    () => Array.from(new Set(alumniList.map((a) => a.nama_kampus).filter(Boolean))).sort(),
-    [alumniList]
+    () => Array.from(new Set(scopedAlumniList.map((a) => a.nama_kampus).filter(Boolean))).sort(),
+    [scopedAlumniList]
   );
 
   const filteredAlumni = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return alumniList.filter((a) => {
+    return scopedAlumniList.filter((a) => {
       if (filterSekolah !== 'ALL' && a.unit_sekolah !== filterSekolah) return false;
-      if (filterAngkatan !== 'ALL' && String(a.angkatan) !== filterAngkatan) return false;
+      if (isSuperAdmin && filterAngkatan !== 'ALL' && String(a.angkatan) !== filterAngkatan) {
+        return false;
+      }
       if (filterKampus !== 'ALL' && a.nama_kampus !== filterKampus) return false;
       if (filterStatus !== 'ALL' && a.status_verifikasi !== filterStatus) return false;
       if (!q) return true;
@@ -482,7 +698,15 @@ export function AdminDashboardView({
         .toLowerCase()
         .includes(q);
     });
-  }, [alumniList, search, filterSekolah, filterAngkatan, filterKampus, filterStatus]);
+  }, [
+    scopedAlumniList,
+    search,
+    filterSekolah,
+    isSuperAdmin,
+    filterAngkatan,
+    filterKampus,
+    filterStatus,
+  ]);
 
   const sortedAlumni = useMemo(() => {
     const list = [...filteredAlumni];
@@ -525,44 +749,52 @@ export function AdminDashboardView({
     setAlumniPage(1);
   }, [search, filterSekolah, filterAngkatan, filterKampus, filterStatus, alumniSort]);
 
-  const sortedUsers = useMemo(() => {
-    const list = [...usersList];
-    const dir = usersSort.dir === 'asc' ? 1 : -1;
-    list.sort((a, b) => {
-      if (usersSort.key === 'angkatan_pic') {
-        if (a.angkatan_pic === 'ALL' && b.angkatan_pic !== 'ALL') return -1 * dir;
-        if (b.angkatan_pic === 'ALL' && a.angkatan_pic !== 'ALL') return 1 * dir;
-        const aNum = Number(a.angkatan_pic);
-        const bNum = Number(b.angkatan_pic);
-        if (!Number.isNaN(aNum) && !Number.isNaN(bNum)) return (aNum - bNum) * dir;
-      }
-      const aStr = String(a[usersSort.key] || '');
-      const bStr = String(b[usersSort.key] || '');
-      return aStr.localeCompare(bStr, 'id') * dir;
-    });
-    return list;
-  }, [usersList, usersSort]);
 
-  const totalUsersPages = Math.max(1, Math.ceil(sortedUsers.length / TABLE_PAGE_SIZE));
-  const safeUsersPage = Math.min(usersPage, totalUsersPages);
-  const paginatedUsers = useMemo(
-    () =>
-      sortedUsers.slice(
-        (safeUsersPage - 1) * TABLE_PAGE_SIZE,
-        safeUsersPage * TABLE_PAGE_SIZE
-      ),
-    [sortedUsers, safeUsersPage]
-  );
+
+
 
   const agendaCategories = useMemo(() => {
     void categoryRefreshTick;
-    return getAgendaCategories(infoList);
-  }, [infoList, categoryRefreshTick]);
+    const base = getAgendaCategories(infoList);
+    if (agendaCategoryItems.length === 0) return base;
+    const visibleFromItems = agendaCategoryItems
+      .filter(
+        (c) =>
+          c.status_persetujuan === 'Disetujui' ||
+          isSuperAdmin ||
+          String(c.dibuat_oleh || '') === String(session.user.nama_lengkap || '')
+      )
+      .map((c) => c.nama_kategori);
+    return Array.from(new Set([...base, ...visibleFromItems]));
+  }, [infoList, agendaCategoryItems, categoryRefreshTick, isSuperAdmin, session.user.nama_lengkap]);
 
-  const customAgendaCategories = useMemo(() => {
-    void categoryRefreshTick;
-    return getCustomAgendaCategories();
-  }, [categoryRefreshTick]);
+  const customAgendaCategoryItems = useMemo(() => {
+    const map = new Map<string, AgendaCategoryRecord>();
+    agendaCategoryItems
+      .filter((c) => c.jenis === 'Kustom')
+      .forEach((c) => {
+        const key = c.nama_kategori.toLowerCase().trim();
+        if (
+          isSuperAdmin ||
+          c.status_persetujuan === 'Disetujui' ||
+          String(c.dibuat_oleh || '') === String(session.user.nama_lengkap || '')
+        ) {
+          map.set(key, c);
+        }
+      });
+    return Array.from(map.values());
+  }, [agendaCategoryItems, isSuperAdmin, session.user.nama_lengkap]);
+
+  const pendingAgendaApprovalsCount = useMemo(() => {
+    if (!isSuperAdmin) return 0;
+    const pendingInfo = infoList.filter(
+      (i) => (i.status_persetujuan || 'Disetujui') === 'Menunggu Persetujuan'
+    ).length;
+    const pendingCats = customAgendaCategoryItems.filter(
+      (c) => c.status_persetujuan === 'Menunggu Persetujuan'
+    ).length;
+    return pendingInfo + pendingCats;
+  }, [isSuperAdmin, infoList, customAgendaCategoryItems]);
 
   const activeFilterLabel = useMemo(() => {
     const parts: string[] = [];
@@ -574,8 +806,8 @@ export function AdminDashboardView({
   }, [isSuperAdmin, session.user.angkatan_pic, filterSekolah, filterAngkatan, filterKampus]);
 
   const pendingAlumni = useMemo(
-    () => alumniList.filter((a) => a.status_verifikasi === 'Menunggu Verifikasi'),
-    [alumniList]
+    () => scopedAlumniList.filter((a) => a.status_verifikasi === 'Menunggu Verifikasi'),
+    [scopedAlumniList]
   );
 
   const handleConfirmSingle = async (record: AlumniRecord) => {
@@ -639,11 +871,31 @@ export function AdminDashboardView({
     try {
       await adminSaveInfoReuni(session, agendaForm);
       setAgendaModalOpen(false);
-      setNotice('Agenda reuni berhasil dipublikasikan.');
+      setNotice(
+        isSuperAdmin
+          ? 'Pengumuman & agenda reuni berhasil dipublikasikan.'
+          : 'Usulan pengumuman & agenda reuni berhasil dikirim dan menunggu persetujuan Super Admin.'
+      );
       await loadDashboard();
       onDataMutated();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan agenda.');
+    }
+  };
+
+  const handleApproveInfoReuni = async (info: InfoReuni, nextStatus: StatusPersetujuan) => {
+    if (!isSuperAdmin) return;
+    setApprovingInfoId(info.info_id);
+    setError('');
+    try {
+      const res = await adminApproveInfoReuni(session, info.info_id, nextStatus);
+      setNotice(res.message);
+      await loadDashboard();
+      onDataMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memproses persetujuan pengumuman.');
+    } finally {
+      setApprovingInfoId(null);
     }
   };
 
@@ -730,6 +982,62 @@ export function AdminDashboardView({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus akun pengurus.');
       setDeletingUser(null);
+    }
+  };
+
+  const handleSwitchToUser = async (targetUser: AdminUser) => {
+    if (!isSuperAdmin) return;
+    if (targetUser.user_id === session.user.user_id) return;
+    if (targetUser.status_akun !== 'Aktif') {
+      setError('Akun tujuan sedang Nonaktif. Aktifkan akun terlebih dahulu sebelum bertukar pengguna.');
+      return;
+    }
+
+    setSwitchingUserId(targetUser.user_id);
+    setError('');
+    setNotice('');
+    try {
+      const nextSession = await superAdminSwitchUser(session, targetUser.user_id);
+      setActiveTab('konfirmasi');
+      setFilterSekolah('ALL');
+      setFilterAngkatan('ALL');
+      setFilterKampus('ALL');
+      setFilterStatus('ALL');
+      setSelectedIds([]);
+      setSearch('');
+      setNotice(
+        `Berhasil bertukar pengguna ke akun "${nextSession.user.nama_lengkap}" (${nextSession.user.role}${
+          nextSession.user.role !== 'Super Admin' ? ` · Angkatan ${nextSession.user.angkatan_pic}` : ''
+        }).`
+      );
+      onSessionUpdated?.(nextSession);
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : 'Gagal bertukar pengguna ke akun tujuan.';
+      const isAuthErr =
+        Boolean(getGasUrl()) &&
+        (errMsg.includes('Sesi lokal tidak berlaku') ||
+          errMsg.includes('Sesi tidak valid') ||
+          errMsg.includes('Tanda tangan sesi tidak valid') ||
+          errMsg.includes('Sesi berakhir'));
+
+      if (isAuthErr && onRequireDatabaseAuth) {
+        try {
+          const authStatus = await checkGasAuthSetup();
+          await onRequireDatabaseAuth({
+            needsAdminSetup: authStatus.hasUsers === false,
+            message:
+              authStatus.hasUsers === false
+                ? 'Database Google Sheets terhubung, namun tab Users belum memiliki akun. Buat akun Super Admin pertama terlebih dahulu.'
+                : errMsg,
+          });
+        } catch {
+          await onRequireDatabaseAuth({ message: errMsg });
+        }
+        return;
+      }
+      setError(errMsg);
+    } finally {
+      setSwitchingUserId(null);
     }
   };
 
@@ -926,6 +1234,18 @@ export function AdminDashboardView({
       if (res.pdfExportColumns && res.pdfExportColumns.length > 0) {
         setSelectedPdfColumns(res.pdfExportColumns);
       }
+      if (typeof res.sheetsBlueprintMinimized === 'boolean') {
+        setSheetsBlueprintMinimized(res.sheetsBlueprintMinimized);
+      }
+      if (res.minimizedSheetTabs) {
+        setMinimizedSheetTabs(res.minimizedSheetTabs);
+      }
+      if (res.alumniSortKey || res.alumniSortDir) {
+        setAlumniSort((prev) => ({
+          key: res.alumniSortKey || prev.key,
+          dir: res.alumniSortDir || prev.dir,
+        }));
+      }
       if (res.spreadsheetUrl) {
         setDetectedSpreadsheetUrl(res.spreadsheetUrl);
         if (!spreadsheetUrlInput.trim()) {
@@ -1010,7 +1330,96 @@ export function AdminDashboardView({
     }
   };
 
+  const handleGenerateAlumniAccounts = async (
+    targetRecords: AlumniRecord[],
+    closePickerOnSuccess = false
+  ) => {
+    if (!isSuperAdmin) {
+      setError('Hanya Super Admin yang berwenang menetapkan Koordinator Angkatan dan membuat akun.');
+      return;
+    }
+    const validEmailRecords = targetRecords.filter(
+      (a) => a.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.email.trim())
+    );
+    const eligibleRecords = validEmailRecords.filter(
+      (a) => !accountByEmailMap.has(a.email.toLowerCase().trim())
+    );
+    const skippedCount = targetRecords.length - eligibleRecords.length;
+
+    if (eligibleRecords.length === 0) {
+      setNotice(
+        targetRecords.length > 0
+          ? `Seluruh ${targetRecords.length} alumni yang dipilih sudah memiliki akun atau tidak memiliki email valid (otomatis dilewati).`
+          : 'Pilih minimal satu alumni yang belum memiliki akun.'
+      );
+      if (closePickerOnSuccess) setKoordinatorPickerOpen(false);
+      return;
+    }
+
+    setGeneratingAccounts(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await adminGenerateAccountsFromAlumni(session, eligibleRecords);
+      if (res.syncedAt) setLastSyncAtState(res.syncedAt);
+      if (res.lastSyncBy) setLastSyncByState(res.lastSyncBy);
+      const skipNote = skippedCount > 0 ? ` (${skippedCount} alumni dilewati karena sudah punya akun/email kosong).` : '';
+      setNotice(`${res.message}${skipNote}`);
+      if (closePickerOnSuccess) {
+        setKoordinatorPickerOpen(false);
+        setPickerSelectedIds([]);
+      }
+      await loadDashboard();
+      onDataMutated();
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : 'Gagal membuat akun Koordinator alumni.';
+      const isAuthErr =
+        Boolean(getGasUrl()) &&
+        (errMsg.includes('Sesi lokal tidak berlaku') ||
+          errMsg.includes('Sesi tidak valid') ||
+          errMsg.includes('Tanda tangan sesi tidak valid') ||
+          errMsg.includes('Sesi berakhir'));
+
+      if (isAuthErr && onRequireDatabaseAuth) {
+        try {
+          const authStatus = await checkGasAuthSetup();
+          await onRequireDatabaseAuth({
+            needsAdminSetup: authStatus.hasUsers === false,
+            message:
+              authStatus.hasUsers === false
+                ? 'Database terhubung, namun tab Users kosong. Buat akun Super Admin pertama terlebih dahulu.'
+                : errMsg,
+          });
+        } catch {
+          await onRequireDatabaseAuth({ message: errMsg });
+        }
+        return;
+      }
+      setError(errMsg);
+    } finally {
+      setGeneratingAccounts(false);
+    }
+  };
+
+  const handleOpenKoordinatorPicker = (preselectRecords?: AlumniRecord[]) => {
+    if (!isSuperAdmin) return;
+    setPickerSearch('');
+    setPickerUnit('ALL');
+    setPickerAngkatan('ALL');
+    setPickerFilterMode('unregistered');
+    if (preselectRecords && preselectRecords.length > 0) {
+      const eligibleIds = preselectRecords
+        .filter((a) => a.email && !accountByEmailMap.has(a.email.toLowerCase().trim()))
+        .map((a) => a.id_alumni);
+      setPickerSelectedIds(eligibleIds);
+    } else {
+      setPickerSelectedIds([]);
+    }
+    setKoordinatorPickerOpen(true);
+  };
+
   const handleToggleAutoSync = async () => {
+    if (!isSuperAdmin) return;
     const next = !autoSyncEnabled;
     setAutoSyncState(next);
     if (next) {
@@ -1022,7 +1431,7 @@ export function AdminDashboardView({
   };
 
   useEffect(() => {
-    if (!autoSyncEnabled || !gasConnected) return;
+    if (!isSuperAdmin || !autoSyncEnabled || !gasConnected) return;
     const interval = window.setInterval(() => {
       setSecondsToNextSync((prev) => {
         if (prev <= 1) {
@@ -1033,7 +1442,7 @@ export function AdminDashboardView({
       });
     }, 1000);
     return () => window.clearInterval(interval);
-  }, [autoSyncEnabled, gasConnected, handleSyncPush]);
+  }, [isSuperAdmin, autoSyncEnabled, gasConnected, handleSyncPush]);
 
   const handleToggleEmailNotif = async () => {
     setTogglingEmailNotif(true);
@@ -1062,8 +1471,15 @@ export function AdminDashboardView({
         theme_mode: getThemeModeLocal(),
         default_direktori_view: getDirektoriGroupByUnit() ? 'grouped' : 'list',
         pdf_export_columns: selectedPdfColumns,
+        sheets_blueprint_minimized: sheetsBlueprintMinimized,
+        minimized_sheet_tabs: Object.entries(minimizedSheetTabs)
+          .filter(([, v]) => Boolean(v))
+          .map(([k]) => k),
+        alumni_sort_key: alumniSort.key,
+        alumni_sort_dir: alumniSort.dir,
         app_name: appName,
         app_tagline: appTagline,
+        app_creator: appCreator,
         logo_url: logoUrl,
         banner_url: bannerUrl,
         spreadsheet_url: getSpreadsheetUrl(),
@@ -1110,6 +1526,9 @@ export function AdminDashboardView({
         syncToDatabase: restoreSyncToDb,
       });
       setPendingRestore(null);
+      setSheetsBlueprintMinimized(getSheetsBlueprintMinimizedLocal());
+      setMinimizedSheetTabs(getMinimizedSheetTabsLocal());
+      setAlumniSort(getAlumniSortLocal());
       setNotice(res.message);
       await loadDashboard();
       onDataMutated();
@@ -1121,8 +1540,44 @@ export function AdminDashboardView({
   };
 
   const selectedRecords = useMemo(
-    () => alumniList.filter((a) => selectedIds.includes(a.id_alumni)),
-    [alumniList, selectedIds]
+    () => scopedAlumniList.filter((a) => selectedIds.includes(a.id_alumni)),
+    [scopedAlumniList, selectedIds]
+  );
+
+  const pickerFilteredAlumni = useMemo(() => {
+    const q = pickerSearch.trim().toLowerCase();
+    return scopedAlumniList.filter((a) => {
+      if (pickerUnit !== 'ALL' && a.unit_sekolah !== pickerUnit) return false;
+      if (pickerAngkatan !== 'ALL' && String(a.angkatan) !== pickerAngkatan) return false;
+      const emailKey = String(a.email || '').toLowerCase().trim();
+      const hasAcc = Boolean(emailKey && accountByEmailMap.has(emailKey));
+      if (pickerFilterMode === 'unregistered' && hasAcc) return false;
+      if (pickerFilterMode === 'registered' && !hasAcc) return false;
+      if (!q) return true;
+      return [a.nama_lengkap, a.unit_sekolah, a.email, String(a.angkatan), a.kota_domisili]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [scopedAlumniList, pickerSearch, pickerUnit, pickerAngkatan, pickerFilterMode, accountByEmailMap]);
+
+  const registeredAlumniCount = useMemo(
+    () =>
+      scopedAlumniList.filter(
+        (a) => a.email && accountByEmailMap.has(a.email.toLowerCase().trim())
+      ).length,
+    [scopedAlumniList, accountByEmailMap]
+  );
+
+  const eligibleAlumniCount = useMemo(
+    () =>
+      scopedAlumniList.filter(
+        (a) =>
+          a.email &&
+          /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.email.trim()) &&
+          !accountByEmailMap.has(a.email.toLowerCase().trim())
+      ).length,
+    [scopedAlumniList, accountByEmailMap]
   );
 
   const allFilteredSelected =
@@ -1146,11 +1601,59 @@ export function AdminDashboardView({
   };
 
   const handleToggleAlumniSort = (key: AlumniSortKey) => {
-    setAlumniSort((prev) =>
-      prev.key === key
-        ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
-        : { key, dir: 'asc' }
-    );
+    const nextDir: 'asc' | 'desc' =
+      alumniSort.key === key ? (alumniSort.dir === 'asc' ? 'desc' : 'asc') : 'asc';
+    setAlumniSort({ key, dir: nextDir });
+    setAlumniSortLocal(key, nextDir);
+    void adminSaveSettingsPatch({
+      alumni_sort_key: key,
+      alumni_sort_dir: nextDir,
+    });
+  };
+
+  const handleToggleBlueprintSectionMinimize = () => {
+    const next = !sheetsBlueprintMinimized;
+    setSheetsBlueprintMinimized(next);
+    setSheetsBlueprintMinimizedLocal(next);
+    void adminSaveSettingsPatch({
+      sheets_blueprint_minimized: next,
+    });
+  };
+
+  const handleToggleSingleSheetMinimize = (tabName: string) => {
+    const nextMap = { ...minimizedSheetTabs };
+    if (nextMap[tabName]) {
+      delete nextMap[tabName];
+    } else {
+      nextMap[tabName] = true;
+    }
+    setMinimizedSheetTabs(nextMap);
+    setMinimizedSheetTabsLocal(nextMap);
+    const serialized = Object.entries(nextMap)
+      .filter(([, v]) => Boolean(v))
+      .map(([k]) => k)
+      .join(',');
+    void adminSaveSettingsPatch({
+      minimized_sheet_tabs: serialized,
+    });
+  };
+
+  const handleSetAllSheetTabsMinimized = (minimizeAll: boolean) => {
+    const nextMap: Record<string, boolean> = {};
+    if (minimizeAll) {
+      SHEETS_BLUEPRINT.forEach((s) => {
+        nextMap[s.tabName] = true;
+      });
+    }
+    setMinimizedSheetTabs(nextMap);
+    setMinimizedSheetTabsLocal(nextMap);
+    const serialized = Object.entries(nextMap)
+      .filter(([, v]) => Boolean(v))
+      .map(([k]) => k)
+      .join(',');
+    void adminSaveSettingsPatch({
+      minimized_sheet_tabs: serialized,
+    });
   };
 
   const handleToggleUsersSort = (key: UserSortKey) => {
@@ -1189,8 +1692,26 @@ export function AdminDashboardView({
       setNewCategoryInput('');
     }
     const res = await adminAddAgendaCategory(session, cleaned);
+    setAgendaCategoryItems(res.categoryItems);
     setCategoryRefreshTick((t) => t + 1);
     setNotice(res.message);
+  };
+
+  const handleApproveAgendaCategory = async (catName: string, nextStatus: StatusPersetujuan) => {
+    if (!isSuperAdmin) return;
+    setApprovingCatName(catName);
+    setError('');
+    try {
+      const res = await adminApproveAgendaCategory(session, catName, nextStatus);
+      setAgendaCategoryItems(res.categoryItems);
+      setCategoryRefreshTick((t) => t + 1);
+      setNotice(res.message);
+      onDataMutated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memproses persetujuan kategori.');
+    } finally {
+      setApprovingCatName(null);
+    }
   };
 
   const handleRemoveAgendaCategory = async (categoryName: string) => {
@@ -1200,6 +1721,7 @@ export function AdminDashboardView({
     const res = await adminDeleteAgendaCategory(session, categoryName);
     setCategoryRefreshTick((t) => t + 1);
     setNotice(res.message);
+    await loadDashboard();
   };
 
   const [pdfColumnModalOpen, setPdfColumnModalOpen] = useState(false);
@@ -1360,12 +1882,14 @@ export function AdminDashboardView({
     setError('');
     const finalName = inputAppName.trim() || DEFAULT_APP_NAME;
     const finalTagline = inputAppTagline.trim() || DEFAULT_APP_TAGLINE;
+    const finalCreator = inputAppCreator.trim() || DEFAULT_APP_CREATOR;
     const finalLogo = inputLogoUrl.trim();
     const finalBanner = inputBannerUrl.trim() || DEFAULT_BANNER_URL;
 
     updateBranding({
       appName: finalName,
       appTagline: finalTagline,
+      appCreator: finalCreator,
       logoUrl: finalLogo,
       bannerUrl: finalBanner,
     });
@@ -1374,13 +1898,14 @@ export function AdminDashboardView({
       await adminSaveSettingsPatch({
         app_name: finalName,
         app_tagline: finalTagline,
+        app_creator: finalCreator,
         app_logo_url: finalLogo,
         app_banner_url: finalBanner,
       });
-      setNotice('Pengaturan logo, nama, dan gambar banner berhasil disimpan & disinkronkan ke Database Google Sheets.');
+      setNotice('Pengaturan logo, nama, pembuat, dan gambar banner berhasil disimpan & disinkronkan ke Database Google Sheets.');
       setBrandingNotice('Pengaturan tampilan berhasil disimpan dan diterapkan ke seluruh antarmuka aplikasi!');
     } catch {
-      setNotice('Pengaturan logo, nama, dan gambar banner berhasil disimpan secara lokal.');
+      setNotice('Pengaturan logo, nama, pembuat, dan gambar banner berhasil disimpan secara lokal.');
       setBrandingNotice('Pengaturan tampilan berhasil disimpan secara lokal.');
     } finally {
       setBrandingSaving(false);
@@ -1388,16 +1913,18 @@ export function AdminDashboardView({
   };
 
   const handleResetBranding = async () => {
-    if (confirm('Kembalikan logo, nama, dan gambar banner dashboard ke pengaturan awal resmi Yayasan Tarakanita?')) {
+    if (confirm('Kembalikan logo, nama, pembuat, dan gambar banner dashboard ke pengaturan awal resmi Yayasan Tarakanita?')) {
       resetBranding();
       setInputAppName(DEFAULT_APP_NAME);
       setInputAppTagline(DEFAULT_APP_TAGLINE);
+      setInputAppCreator(DEFAULT_APP_CREATOR);
       setInputLogoUrl(DEFAULT_LOGO_URL);
       setInputBannerUrl(DEFAULT_BANNER_URL);
       try {
         await adminSaveSettingsPatch({
           app_name: DEFAULT_APP_NAME,
           app_tagline: DEFAULT_APP_TAGLINE,
+          app_creator: DEFAULT_APP_CREATOR,
           app_logo_url: '',
           app_banner_url: '',
         });
@@ -1431,13 +1958,34 @@ export function AdminDashboardView({
     setError('');
     try {
       const res = await parseAlumniExcelFile(file);
-      if (res.importedRecords.length === 0) {
-        throw new Error('Tidak ada data alumni valid yang ditemukan di dalam file Excel.');
-      }
-      const existingMap = new Map<string, AlumniRecord>();
-      alumniList.forEach((a) => existingMap.set(a.id_alumni, a));
+      const picAngkatan = String(session.user.angkatan_pic || '').trim();
+      const scopedImports = isSuperAdmin
+        ? res.importedRecords
+        : res.importedRecords.filter((item) => String(item.angkatan) === picAngkatan);
 
-      res.importedRecords.forEach((item) => {
+      if (scopedImports.length === 0) {
+        throw new Error(
+          isSuperAdmin
+            ? 'Tidak ada data alumni valid yang ditemukan di dalam file Excel.'
+            : `Tidak ada data alumni Angkatan ${picAngkatan} yang valid di dalam file Excel.`
+        );
+      }
+
+      let baseAllAlumni: AlumniRecord[] = alumniList;
+      try {
+        const storedRaw = localStorage.getItem('jejak_tarki_alumni_v1');
+        if (storedRaw) {
+          const parsed = JSON.parse(storedRaw);
+          if (Array.isArray(parsed)) baseAllAlumni = parsed as AlumniRecord[];
+        }
+      } catch {
+        // fallback ke alumniList
+      }
+
+      const existingMap = new Map<string, AlumniRecord>();
+      baseAllAlumni.forEach((a) => existingMap.set(a.id_alumni, a));
+
+      scopedImports.forEach((item) => {
         let foundKey: string | undefined;
         for (const [k, v] of existingMap.entries()) {
           if (
@@ -1457,20 +2005,21 @@ export function AdminDashboardView({
 
       const nextAlumniList = Array.from(existingMap.values());
       localStorage.setItem('jejak_tarki_alumni_v1', JSON.stringify(nextAlumniList));
-      ensureUserAccountsForAlumni(nextAlumniList);
 
       let syncMsg = '';
-      if (getGasUrl()) {
+      if (getGasUrl() && isSuperAdmin) {
         try {
           const syncRes = await syncPushToGas(session, nextAlumniList);
           syncMsg = ` Berhasil dikirim ke Database Google Sheets (${syncRes.syncedCount} total tersinkronisasi).`;
         } catch (gasErr) {
           syncMsg = ` (Tersimpan lokal, gagal kirim ke database: ${gasErr instanceof Error ? gasErr.message : 'koneksi error'})`;
         }
+      } else if (getGasUrl() && !isSuperAdmin) {
+        syncMsg = ' (Tersimpan untuk angkatan Anda. Hubungi Super Admin untuk Push massal ke Google Sheets.)';
       }
 
       setNotice(
-        `Impor Excel berhasil! Menambahkan ${res.addedCount} alumni (${res.duplicateCount} duplikat digabung).${res.errors.length > 0 ? ` Catatan: ${res.errors.length} baris dilewati.` : ''}${syncMsg}`
+        `Impor Excel berhasil! Memproses ${scopedImports.length} alumni${!isSuperAdmin ? ` (khusus Angkatan ${picAngkatan})` : ''} (${res.duplicateCount} duplikat digabung).${res.errors.length > 0 ? ` Catatan: ${res.errors.length} baris dilewati.` : ''}${syncMsg}`
       );
       await loadDashboard();
       onDataMutated();
@@ -1481,9 +2030,9 @@ export function AdminDashboardView({
     }
   };
 
-  const verifiedCount = alumniList.filter((a) => a.status_verifikasi === 'Terverifikasi').length;
-  const studyingCount = alumniList.filter((a) => a.status_studi !== 'Tidak Kuliah').length;
-  const workingCount = alumniList.filter(
+  const verifiedCount = scopedAlumniList.filter((a) => a.status_verifikasi === 'Terverifikasi').length;
+  const studyingCount = scopedAlumniList.filter((a) => a.status_studi !== 'Tidak Kuliah').length;
+  const workingCount = scopedAlumniList.filter(
     (a) => a.status_aktivitas === 'Bekerja' || a.status_aktivitas === 'Wirausaha'
   ).length;
 
@@ -1546,15 +2095,222 @@ export function AdminDashboardView({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setActiveTab('pengaturan')}
-            className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/30 text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors shrink-0 self-start sm:self-end"
-            title="Ubah logo, nama aplikasi, atau gambar banner dashboard"
+          {isSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('pengaturan')}
+              className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 backdrop-blur-md border border-white/30 text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors shrink-0 self-start sm:self-end"
+              title="Ubah logo, nama aplikasi, atau gambar banner dashboard"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#F4B400]" />
+              <span>Pengaturan Tampilan</span>
+            </button>
+          )}
+
+      {/* MODAL: BULK EDIT PENGGUNA (SUPER ADMIN) */}
+      {userBatchEditOpen && selectedUserIds.length > 0 && isSuperAdmin && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleBatchSaveUsers}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl"
           >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-[#F4B400]" />
-            <span>Pengaturan Tampilan</span>
-          </button>
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100 flex items-center gap-2">
+                <Edit3 className="w-5 h-5 text-[#3E92CC]" />
+                <span>Bulk Edit {selectedUserIds.length} Akun Pengurus</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setUserBatchEditOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Perubahan yang Anda tentukan di bawah ini akan diterapkan secara serentak ke{' '}
+              <strong>{selectedUserIds.length} akun terpilih</strong>.
+            </p>
+
+            <div className="space-y-3 text-sm">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Peran Baru
+                </label>
+                <select
+                  value={userBatchEditForm.role}
+                  onChange={(e) =>
+                    setUserBatchEditForm({
+                      ...userBatchEditForm,
+                      role: e.target.value as UserRole,
+                      ...(e.target.value === 'Super Admin'
+                        ? { unit_sekolah: 'ALL', angkatan_pic: 'ALL' }
+                        : {}),
+                    })
+                  }
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                >
+                  <option value="Koordinator Angkatan">Koordinator Angkatan</option>
+                  <option value="Super Admin">Super Admin</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Unit Sekolah Tarakanita
+                </label>
+                {userBatchEditForm.role === 'Super Admin' ? (
+                  <input
+                    readOnly
+                    value="ALL (Seluruh Unit Sekolah)"
+                    className="w-full min-h-[42px] px-3 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-500 dark:text-slate-400"
+                  />
+                ) : (
+                  <select
+                    value={userBatchEditForm.unit_sekolah}
+                    onChange={(e) =>
+                      setUserBatchEditForm({ ...userBatchEditForm, unit_sekolah: e.target.value })
+                    }
+                    className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="ALL">ALL (Semua Unit Sekolah)</option>
+                    {TARAKANITA_SCHOOL_UNITS.map((unit) => (
+                      <option key={unit} value={unit}>
+                        {unit}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Cakupan Angkatan PIC
+                </label>
+                {userBatchEditForm.role === 'Super Admin' ? (
+                  <input
+                    readOnly
+                    value="ALL (Semua Angkatan)"
+                    className="w-full min-h-[42px] px-3 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-500 dark:text-slate-400"
+                  />
+                ) : (
+                  <select
+                    value={userBatchEditForm.angkatan_pic}
+                    onChange={(e) =>
+                      setUserBatchEditForm({ ...userBatchEditForm, angkatan_pic: e.target.value })
+                    }
+                    className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="ALL">ALL (Semua Angkatan)</option>
+                    {ANGKATAN_LIST.map((x) => (
+                      <option key={x.angkatan} value={String(x.angkatan)}>
+                        Angkatan {x.angkatan}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Status Akun
+                </label>
+                <select
+                  value={userBatchEditForm.status_akun}
+                  onChange={(e) =>
+                    setUserBatchEditForm({
+                      ...userBatchEditForm,
+                      status_akun: e.target.value as 'Aktif' | 'Nonaktif',
+                    })
+                  }
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                >
+                  <option value="Aktif">Aktif</option>
+                  <option value="Nonaktif">Nonaktif</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={userBatchSaving}
+                onClick={() => setUserBatchEditOpen(false)}
+                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={userBatchSaving}
+                className="min-h-[40px] px-5 rounded-xl bg-[#0A2463] dark:bg-[#3E92CC] hover:bg-[#071947] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {userBatchSaving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Menyimpan...</span>
+                  </>
+                ) : (
+                  <span>Terapkan Perubahan Massal</span>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL: BULK DELETE PENGGUNA (SUPER ADMIN) */}
+      {userBatchDeleteConfirm && selectedUserIds.length > 0 && isSuperAdmin && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto">
+              <Trash2 className="w-6 h-6" />
+            </div>
+
+            <div className="text-center space-y-2">
+              <h3 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
+                Konfirmasi Hapus Massal Akun
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Apakah Anda yakin ingin menghapus <strong>{selectedUserIds.length} akun pengurus</strong> yang dipilih?
+              </p>
+              <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 p-2.5 rounded-xl border border-amber-200 dark:border-amber-800 text-left">
+                <strong>Perlindungan Sistem:</strong> Akun yang sedang aktif digunakan saat ini tidak akan dihapus. Sistem juga akan melindungi agar minimal satu akun Super Admin tetap aktif.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={userBatchDeleting}
+                onClick={() => setUserBatchDeleteConfirm(false)}
+                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={userBatchDeleting}
+                onClick={handleBatchDeleteUsers}
+                className="min-h-[40px] px-5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {userBatchDeleting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Menghapus...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-4 h-4" />
+                    <span>Ya, Hapus {selectedUserIds.length} Akun</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
         </div>
       </div>
 
@@ -1576,31 +2332,35 @@ export function AdminDashboardView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <input
-            ref={restoreFileInputRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={handleSelectRestoreFile}
-            className="hidden"
-          />
-          <button
-            type="button"
-            onClick={handleManualBackupJson}
-            className="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-200 inline-flex items-center gap-1.5 cursor-pointer"
-            title="Backup manual seluruh database alumni & agenda ke file JSON"
-          >
-            <HardDriveDownload className="w-3.5 h-3.5 text-[#3E92CC]" />
-            <span>Backup JSON</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleTriggerRestorePicker}
-            className="min-h-[40px] px-3.5 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 hover:border-emerald-500 text-xs font-semibold text-emerald-800 dark:text-emerald-200 inline-flex items-center gap-1.5 cursor-pointer"
-            title="Pulihkan database alumni & agenda dari file Backup JSON"
-          >
-            <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Restore JSON</span>
-          </button>
+          {isSuperAdmin && (
+            <>
+              <input
+                ref={restoreFileInputRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={handleSelectRestoreFile}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={handleManualBackupJson}
+                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-200 inline-flex items-center gap-1.5 cursor-pointer"
+                title="Backup manual seluruh database alumni & agenda ke file JSON"
+              >
+                <HardDriveDownload className="w-3.5 h-3.5 text-[#3E92CC]" />
+                <span>Backup JSON</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleTriggerRestorePicker}
+                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 hover:border-emerald-500 text-xs font-semibold text-emerald-800 dark:text-emerald-200 inline-flex items-center gap-1.5 cursor-pointer"
+                title="Pulihkan database alumni & agenda dari file Backup JSON"
+              >
+                <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Restore JSON</span>
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={loadDashboard}
@@ -1623,51 +2383,114 @@ export function AdminDashboardView({
         </div>
       </div>
 
-      {/* Bar Kontrol Sinkronisasi Database (Kirim / Tarik / Auto 10 Menit) & Notifikasi Email */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            disabled={syncingPush || !gasConnected}
-            onClick={() => handleSyncPush(false)}
-            className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            title="Kirim (push) data alumni dan agenda ke Database Google Sheets"
-          >
-            <CloudUpload className="w-4 h-4 text-[#F4B400] dark:text-[#0A2463]" />
-            <span>{syncingPush ? 'Mengirim ke Database...' : 'Kirim Data Ke Database'}</span>
-          </button>
+      {/* Bar Kontrol Sinkronisasi Database: Interaktif khusus Super Admin, Info Auto-Kirim saja untuk Koordinator */}
+      {isSuperAdmin ? (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={syncingPush || !gasConnected}
+              onClick={() => handleSyncPush(false)}
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              title="Kirim (push) data alumni dan agenda ke Database Google Sheets"
+            >
+              <CloudUpload className="w-4 h-4 text-[#F4B400] dark:text-[#0A2463]" />
+              <span>{syncingPush ? 'Mengirim ke Database...' : 'Kirim Data Ke Database'}</span>
+            </button>
 
-          <button
-            type="button"
-            disabled={syncingPull || !gasConnected}
-            onClick={handleSyncPull}
-            className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-100 inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            title="Tarik (pull) data terbaru dari Database Google Sheets ke aplikasi tanpa keluar akun"
-          >
-            <CloudDownload className="w-4 h-4 text-[#3E92CC]" />
-            <span>{syncingPull ? 'Menarik dari Database...' : 'Tarik Data Dari Database'}</span>
-          </button>
+            <button
+              type="button"
+              disabled={syncingPull || !gasConnected}
+              onClick={handleSyncPull}
+              className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-100 inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              title="Tarik (pull) data terbaru dari Database Google Sheets ke aplikasi tanpa keluar akun"
+            >
+              <CloudDownload className="w-4 h-4 text-[#3E92CC]" />
+              <span>{syncingPull ? 'Menarik dari Database...' : 'Tarik Data Dari Database'}</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={handleToggleAutoSync}
-            className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors tabular-nums ${
-              autoSyncEnabled && gasConnected
-                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
-                : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-            }`}
-            title="Kirim data otomatis ke Database setiap 10 menit"
-          >
-            <Timer className="w-3.5 h-3.5" />
-            <span>
-              Auto-Kirim 10 Menit: {autoSyncEnabled ? 'Aktif' : 'Nonaktif'}
-              {autoSyncEnabled && gasConnected ? ` (${formatCountdown(secondsToNextSync)})` : ''}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={handleToggleAutoSync}
+              className={`min-h-[40px] px-3.5 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors tabular-nums ${
+                autoSyncEnabled && gasConnected
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+              }`}
+              title="Kirim data otomatis ke Database setiap 10 menit"
+            >
+              <Timer className="w-3.5 h-3.5" />
+              <span>
+                Auto-Kirim 10 Menit: {autoSyncEnabled ? 'Aktif' : 'Nonaktif'}
+                {autoSyncEnabled && gasConnected ? ` (${formatCountdown(secondsToNextSync)})` : ''}
+              </span>
+            </button>
 
+            {lastSyncAt && (
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                Sinkron terakhir:{' '}
+                {new Date(lastSyncAt).toLocaleTimeString('id-ID', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+                {lastSyncBy ? ` · oleh ${lastSyncBy}` : ''}
+              </span>
+            )}
+          </div>
+
+          {/* Toggle Notifikasi Email Otomatis */}
+          <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 xl:pt-0 border-t xl:border-t-0 border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-2 text-xs">
+              {emailNotifEnabled ? (
+                <Bell className="w-4 h-4 text-[#3E92CC] shrink-0" />
+              ) : (
+                <BellOff className="w-4 h-4 text-slate-400 shrink-0" />
+              )}
+              <span className="font-medium text-slate-700 dark:text-slate-200">
+                Notifikasi Email Alumni Baru:
+              </span>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={emailNotifEnabled}
+              disabled={togglingEmailNotif}
+              onClick={handleToggleEmailNotif}
+              className={`min-h-[36px] px-3.5 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors disabled:opacity-60 ${
+                emailNotifEnabled
+                  ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 border-[#0A2463] dark:border-[#3E92CC]'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  emailNotifEnabled ? 'bg-[#F4B400] dark:bg-[#0A2463]' : 'bg-slate-400'
+                }`}
+              />
+              <span>{emailNotifEnabled ? 'Aktif' : 'Nonaktif'}</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-xs">
+            <div
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border font-semibold ${
+                autoSyncEnabled && gasConnected
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                  : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <Timer className="w-3.5 h-3.5" />
+              <span>
+                Info Auto-Kirim Database: {autoSyncEnabled && gasConnected ? 'Aktif (Setiap 10 Menit oleh Super Admin)' : 'Nonaktif'}
+              </span>
+            </div>
+          </div>
           {lastSyncAt && (
             <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-              Sinkron terakhir:{' '}
+              Sinkron database terakhir:{' '}
               {new Date(lastSyncAt).toLocaleTimeString('id-ID', {
                 hour: '2-digit',
                 minute: '2-digit',
@@ -1676,41 +2499,7 @@ export function AdminDashboardView({
             </span>
           )}
         </div>
-
-        {/* Toggle Notifikasi Email Otomatis */}
-        <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 xl:pt-0 border-t xl:border-t-0 border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2 text-xs">
-            {emailNotifEnabled ? (
-              <Bell className="w-4 h-4 text-[#3E92CC] shrink-0" />
-            ) : (
-              <BellOff className="w-4 h-4 text-slate-400 shrink-0" />
-            )}
-            <span className="font-medium text-slate-700 dark:text-slate-200">
-              Notifikasi Email Alumni Baru:
-            </span>
-          </div>
-
-          <button
-            type="button"
-            role="switch"
-            aria-checked={emailNotifEnabled}
-            disabled={togglingEmailNotif}
-            onClick={handleToggleEmailNotif}
-            className={`min-h-[36px] px-3.5 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors disabled:opacity-60 ${
-              emailNotifEnabled
-                ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 border-[#0A2463] dark:border-[#3E92CC]'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                emailNotifEnabled ? 'bg-[#F4B400] dark:bg-[#0A2463]' : 'bg-slate-400'
-              }`}
-            />
-            <span>{emailNotifEnabled ? 'Aktif' : 'Nonaktif'}</span>
-          </button>
-        </div>
-      </div>
+      )}
 
       {!gasConnected && (
         <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1719,16 +2508,26 @@ export function AdminDashboardView({
               Mode Simulasi Lokal Aktif — Google Apps Script (GS) Belum Terhubung
             </p>
             <p className="text-xs text-amber-800 dark:text-amber-200/90 mt-0.5">
-              Anda sudah bisa mengakses seluruh menu Admin. Masukkan <strong>Link Web App GS</strong> &amp; <strong>Link Google Spreadsheet</strong> di tab <em>Database</em> untuk mengaktifkan tombol Kirim Data Ke Database &amp; Tarik Data Dari Database.
+              {isSuperAdmin ? (
+                <>
+                  Anda sudah bisa mengakses seluruh menu Admin. Masukkan <strong>Link Web App GS</strong> &amp; <strong>Link Google Spreadsheet</strong> di tab <em>Database</em> untuk mengaktifkan tombol Kirim Data Ke Database &amp; Tarik Data Dari Database.
+                </>
+              ) : (
+                <>
+                  Aplikasi berjalan dalam mode simulasi lokal khusus Angkatan {session.user.angkatan_pic}. Hubungi Super Admin apabila diperlukan sinkronisasi dengan Database Google Sheets.
+                </>
+              )}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setActiveTab('blueprint')}
-            className="min-h-[38px] px-4 py-2 rounded-xl bg-[#0A2463] dark:bg-[#F4B400] text-white dark:text-[#0A2463] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Atur Link GS
-          </button>
+          {isSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('blueprint')}
+              className="min-h-[38px] px-4 py-2 rounded-xl bg-[#0A2463] dark:bg-[#F4B400] text-white dark:text-[#0A2463] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Atur Link GS
+            </button>
+          )}
         </div>
       )}
 
@@ -1765,13 +2564,18 @@ export function AdminDashboardView({
         <button
           type="button"
           onClick={() => setActiveTab('agenda')}
-          className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+          className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer transition-colors ${
             activeTab === 'agenda'
               ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
               : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-white'
           }`}
         >
-          Kelola Agenda Reuni
+          <span>Kelola Agenda Reuni</span>
+          {isSuperAdmin && pendingAgendaApprovalsCount > 0 && (
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#F4B400] text-[#0A2463]">
+              {pendingAgendaApprovalsCount} Usulan
+            </span>
+          )}
         </button>
         {isSuperAdmin && (
           <button
@@ -1786,29 +2590,33 @@ export function AdminDashboardView({
             Manajemen Akun PIC
           </button>
         )}
-        <button
-          type="button"
-          onClick={() => setActiveTab('blueprint')}
-          className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-            activeTab === 'blueprint'
-              ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
-              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-white'
-          }`}
-        >
-          Database
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('pengaturan')}
-          className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer transition-colors ${
-            activeTab === 'pengaturan'
-              ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
-              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-white'
-          }`}
-        >
-          <SlidersHorizontal className="w-4 h-4 text-[#F4B400] dark:text-[#0A2463]" />
-          <span>Pengaturan Tampilan</span>
-        </button>
+        {isSuperAdmin && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('blueprint')}
+            className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              activeTab === 'blueprint'
+                ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
+                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-white'
+            }`}
+          >
+            Database
+          </button>
+        )}
+        {isSuperAdmin && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('pengaturan')}
+            className={`min-h-[42px] px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-2 cursor-pointer transition-colors ${
+              activeTab === 'pengaturan'
+                ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
+                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-white'
+            }`}
+          >
+            <SlidersHorizontal className="w-4 h-4 text-[#F4B400] dark:text-[#0A2463]" />
+            <span>Pengaturan Tampilan</span>
+          </button>
+        )}
       </div>
 
       {notice && (
@@ -1828,7 +2636,7 @@ export function AdminDashboardView({
         <div className="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/70 text-red-800 dark:text-red-200 text-xs sm:text-sm font-medium px-4 py-3 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <span>{error}</span>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {gasConnected && (
+            {isSuperAdmin && gasConnected && (
               <>
                 <button
                   type="button"
@@ -1875,7 +2683,9 @@ export function AdminDashboardView({
                 <span>Antrean Konfirmasi &amp; Verifikasi Data Alumni</span>
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                Alumni mengisi data diri secara mandiri dan menunggu konfirmasi Admin Sekolah / Koordinator Angkatan agar terbit di Direktori Publik.
+                {isSuperAdmin
+                  ? 'Alumni mengisi data diri secara mandiri dari seluruh angkatan & unit sekolah, lalu menunggu konfirmasi Super Admin atau Koordinator Angkatan agar terbit di Direktori Publik.'
+                  : `Menampilkan khusus pendaftar alumni ${session.user.unit_sekolah && session.user.unit_sekolah !== 'ALL' ? session.user.unit_sekolah : 'Unit Sekolah Anda'}${session.user.angkatan_pic && session.user.angkatan_pic !== 'ALL' ? ` (Angkatan ${session.user.angkatan_pic})` : ''} yang menunggu konfirmasi Anda (unit sekolah & angkatan lain disembunyikan).`}
               </p>
             </div>
 
@@ -2061,9 +2871,11 @@ export function AdminDashboardView({
           {/* Summary KPI Row */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5">
-              <p className="text-xs text-slate-500 dark:text-slate-400">Alumni Dalam Cakupan</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {isSuperAdmin ? 'Total Alumni' : `Alumni Angkatan ${session.user.angkatan_pic}`}
+              </p>
               <p className="mt-1 font-display text-2xl font-bold text-[#0A2463] dark:text-sky-100 tabular-nums">
-                {alumniList.length}
+                {scopedAlumniList.length}
               </p>
             </div>
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5">
@@ -2088,14 +2900,24 @@ export function AdminDashboardView({
 
           {/* Visualisasi Recharts Persebaran Alumni */}
           <AlumniDistributionCharts
-            alumni={alumniList}
+            alumni={scopedAlumniList}
             compact
+            hideEmptyUnitsToggle={!isSuperAdmin}
+            scopeNote={
+              !isSuperAdmin
+                ? `Cakupan khusus Angkatan ${session.user.angkatan_pic} (angkatan lain disembunyikan)`
+                : undefined
+            }
             onSelectUnit={(unit) => setFilterSekolah(unit)}
           />
 
           {/* Filters & Export Toolbar */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div
+              className={`grid grid-cols-1 sm:grid-cols-2 ${
+                isSuperAdmin ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+              } gap-3`}
+            >
               <input
                 type="search"
                 value={search}
@@ -2109,7 +2931,9 @@ export function AdminDashboardView({
                 onChange={(e) => setFilterSekolah(e.target.value)}
                 className="min-h-[42px] px-3 text-sm bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC]"
               >
-                <option value="ALL">Semua Unit Sekolah Tarakanita</option>
+                <option value="ALL">
+                  {isSuperAdmin ? 'Semua Unit Sekolah Tarakanita' : 'Semua Unit di Angkatan Ini'}
+                </option>
                 {sekolahOptions.map((u) => (
                   <option key={u} value={u}>
                     {u}
@@ -2117,7 +2941,7 @@ export function AdminDashboardView({
                 ))}
               </select>
 
-              {isSuperAdmin ? (
+              {isSuperAdmin && (
                 <select
                   value={filterAngkatan}
                   onChange={(e) => setFilterAngkatan(e.target.value)}
@@ -2130,10 +2954,6 @@ export function AdminDashboardView({
                     </option>
                   ))}
                 </select>
-              ) : (
-                <div className="min-h-[42px] px-3.5 flex items-center text-sm font-medium text-[#0A2463] dark:text-sky-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl">
-                  Terkunci: Angkatan {session.user.angkatan_pic}
-                </div>
               )}
 
               <select
@@ -2241,10 +3061,73 @@ export function AdminDashboardView({
                   </button>
                 </div>
               </div>
+
+              {/* Fitur Pilih Koordinator & Generate Akun Alumni (Eksklusif Super Admin, Skip jika sudah punya akun) */}
+              {isSuperAdmin && (
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-sky-50 to-indigo-50/50 dark:from-sky-950/40 dark:to-indigo-950/30 p-4 rounded-xl border border-sky-200 dark:border-sky-800/70">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-[#0A2463] dark:text-sky-100 uppercase tracking-wider flex items-center gap-1.5">
+                        <KeyRound className="w-4 h-4 text-[#3E92CC]" />
+                        <span>Pilih Koordinator &amp; Generate Akun Alumni</span>
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200">
+                        {registeredAlumniCount} Sudah Jadi Koordinator / Punya Akun
+                      </span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-900 text-[#0A2463] dark:text-sky-200">
+                        {eligibleAlumniCount} Belum Punya Akun
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
+                      Pilih siapa saja alumni yang diangkat menjadi <strong>Koordinator Angkatan</strong> dari data alumni. Alumni yang bertanda <strong>Sudah Punya Akun</strong> (Koordinator Angkatan / Super Admin) <strong>otomatis dilewati</strong>. Sandi awal akun baru: <code className="font-mono font-semibold text-[#0A2463] dark:text-sky-200">tarki123</code>.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={generatingAccounts || scopedAlumniList.length === 0}
+                      onClick={() => handleOpenKoordinatorPicker(selectedIds.length > 0 ? selectedRecords : undefined)}
+                      className="min-h-[42px] px-4 py-2 rounded-xl bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-bold inline-flex items-center gap-2 shadow-xs cursor-pointer transition-colors disabled:opacity-50"
+                      title="Pilih satu per satu atau banyak alumni untuk dijadikan Koordinator Angkatan"
+                    >
+                      <Users className="w-4 h-4 text-[#F4B400] dark:text-[#0A2463]" />
+                      <span>Pilih Koordinator / Generate Akun</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={generatingAccounts || sortedAlumni.length === 0}
+                      onClick={() =>
+                        handleGenerateAlumniAccounts(
+                          selectedIds.length > 0 ? selectedRecords : sortedAlumni
+                        )
+                      }
+                      className="min-h-[42px] px-4 py-2 rounded-xl border border-[#0A2463]/20 dark:border-sky-700 bg-white dark:bg-slate-800 hover:border-[#3E92CC] text-[#0A2463] dark:text-sky-100 text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors disabled:opacity-50"
+                      title="Langsung buat akun Koordinator untuk alumni terpilih / terfilter yang belum punya akun"
+                    >
+                      {generatingAccounts ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-[#3E92CC]" />
+                      ) : (
+                        <UserPlus className="w-4 h-4 text-[#3E92CC]" />
+                      )}
+                      <span>
+                        {generatingAccounts
+                          ? 'Membuat Akun...'
+                          : `Generate Cepat (${
+                              selectedIds.length > 0
+                                ? `${selectedRecords.length} Terpilih`
+                                : sortedAlumni.length
+                            })`}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Bulk Operations Bar: Bulk Edit, Ekspor ke PDF, Hapus */}
+          {/* Bulk Operations Bar: Bulk Edit, Jadikan Koordinator (Super Admin), Ekspor ke PDF, Hapus */}
           {selectedIds.length > 0 && (
             <div className="bg-[#0A2463] dark:bg-sky-950 border border-[#0A2463] dark:border-sky-700 text-white rounded-2xl px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 text-xs sm:text-sm font-semibold tabular-nums">
@@ -2260,6 +3143,17 @@ export function AdminDashboardView({
                   <Edit3 className="w-3.5 h-3.5" />
                   <span>Bulk Edit ({selectedIds.length})</span>
                 </button>
+                {isSuperAdmin && (
+                  <button
+                    type="button"
+                    disabled={generatingAccounts}
+                    onClick={() => handleGenerateAlumniAccounts(selectedRecords)}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Jadikan Koordinator ({selectedRecords.length})</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleBulkExportPdf}
@@ -2288,7 +3182,7 @@ export function AdminDashboardView({
           )}
 
           {/* Data Table (Max 10 rows per page + Sortable headers) */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs">
             {loading ? (
               <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
                 Memuat data alumni...
@@ -2299,11 +3193,11 @@ export function AdminDashboardView({
               </div>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto lg:overflow-visible">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-800/80 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                        <th className="py-3 pl-4 pr-2 w-10">
+                        <th className="py-3 pl-4 pr-2 w-10 rounded-tl-2xl">
                           <input
                             type="checkbox"
                             checked={allFilteredSelected}
@@ -2345,12 +3239,17 @@ export function AdminDashboardView({
                             </th>
                           );
                         })}
-                        <th className="py-3 px-4 text-right">Aksi</th>
+                        <th className="py-3 px-4 text-right whitespace-nowrap w-[1%] rounded-tr-2xl">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-                      {paginatedAlumni.map((item) => {
+                      {paginatedAlumni.map((item, rowIdx) => {
                         const isChecked = selectedIds.includes(item.id_alumni);
+                        const existingAcc = item.email
+                          ? accountByEmailMap.get(item.email.toLowerCase().trim())
+                          : undefined;
+                        const openUpward =
+                          paginatedAlumni.length >= 4 && rowIdx >= paginatedAlumni.length - 3;
                         return (
                           <tr
                             key={item.id_alumni}
@@ -2370,18 +3269,33 @@ export function AdminDashboardView({
                               />
                             </td>
                             <td className="py-3.5 px-4">
-                              <button
-                                type="button"
-                                onClick={() => onSelectAlumni(item)}
-                                className="font-semibold text-[#0A2463] dark:text-sky-100 hover:text-[#3E92CC] text-left cursor-pointer"
-                              >
-                                {item.nama_lengkap}
-                              </button>
-                              {item.nama_panggilan && (
-                                <span className="text-xs text-slate-500 dark:text-slate-400 ml-1.5">
-                                  (Kak {item.nama_panggilan})
-                                </span>
-                              )}
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => onSelectAlumni(item)}
+                                  className="font-semibold text-[#0A2463] dark:text-sky-100 hover:text-[#3E92CC] text-left cursor-pointer"
+                                >
+                                  {item.nama_lengkap}
+                                </button>
+                                {item.nama_panggilan && (
+                                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                                    (Kak {item.nama_panggilan})
+                                  </span>
+                                )}
+                                {existingAcc && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                      existingAcc.role === 'Super Admin'
+                                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 border-indigo-200 dark:border-indigo-800'
+                                        : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
+                                    }`}
+                                    title={`Akun ${existingAcc.role} (${existingAcc.status_akun}) · Otomatis dilewati saat Generate Akun`}
+                                  >
+                                    <ShieldCheck className="w-3 h-3" />
+                                    <span>{existingAcc.role} · Sudah Punya Akun</span>
+                                  </span>
+                                )}
+                              </div>
                               <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 space-y-0.5">
                                 <p className="tabular-nums font-medium text-slate-800 dark:text-slate-200">
                                   WA/Telp: {item.no_whatsapp || '-'} · {item.email || '-'}
@@ -2454,109 +3368,149 @@ export function AdminDashboardView({
                                 {item.status_verifikasi}
                               </button>
                             </td>
-                            <td className="py-3.5 px-4 text-right relative">
-                              <div className="inline-block text-left">
+                            <td className="py-3.5 px-4 text-right align-middle whitespace-nowrap w-[1%]">
+                              <div className="inline-flex items-center justify-end gap-1.5">
                                 <button
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    setOpenActionDropdownId(
-                                      openActionDropdownId === item.id_alumni ? null : item.id_alumni
-                                    );
+                                    setOpenActionDropdownId(null);
+                                    setEditingAlumni(item);
                                   }}
-                                  aria-expanded={openActionDropdownId === item.id_alumni}
-                                  aria-label="Menu Aksi"
-                                  className="min-h-[36px] min-w-[36px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#3E92CC] text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-colors"
-                                  title="Menu Aksi CRUD"
+                                  className="min-h-[36px] px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-colors"
+                                  title={`Edit lengkap data ${item.nama_lengkap}`}
                                 >
-                                  <span>Action</span>
-                                  <MoreVertical className="w-3.5 h-3.5" />
+                                  <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Edit</span>
                                 </button>
+                                <div className="relative inline-block text-left">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setOpenActionDropdownId(
+                                        openActionDropdownId === item.id_alumni ? null : item.id_alumni
+                                      );
+                                    }}
+                                    aria-expanded={openActionDropdownId === item.id_alumni}
+                                    aria-label="Menu Aksi"
+                                    className="min-h-[36px] min-w-[36px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#3E92CC] text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-colors"
+                                    title="Menu Aksi CRUD"
+                                  >
+                                    <span>Action</span>
+                                    <MoreVertical className="w-3.5 h-3.5" />
+                                  </button>
 
-                                {openActionDropdownId === item.id_alumni && (
-                                  <>
-                                    <div
-                                      className="fixed inset-0 z-40"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        setOpenActionDropdownId(null);
-                                      }}
-                                    />
-                                    <div className="absolute right-4 mt-2 w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-50 py-1.5 text-left text-xs divide-y divide-slate-100 dark:divide-slate-800">
-                                      <div className="px-3 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                                        Aksi CRUD Alumni
+                                  {openActionDropdownId === item.id_alumni && (
+                                    <>
+                                      <div
+                                        className="fixed inset-0 z-40"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setOpenActionDropdownId(null);
+                                        }}
+                                      />
+                                      <div
+                                        className={`absolute right-0 ${
+                                          openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+                                        } w-64 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-50 py-1.5 text-left text-xs divide-y divide-slate-100 dark:divide-slate-800`}
+                                      >
+                                        <div className="px-3.5 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-wider whitespace-nowrap">
+                                          Aksi CRUD Alumni
+                                        </div>
+                                        <div className="py-1">
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setOpenActionDropdownId(null);
+                                              onSelectAlumni(item);
+                                            }}
+                                            className="w-full text-left px-3.5 py-2 hover:bg-sky-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 whitespace-nowrap cursor-pointer font-medium"
+                                          >
+                                            <Eye className="w-3.5 h-3.5 shrink-0 text-[#3E92CC]" />
+                                            <span>Detail Lengkap (Read)</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setOpenActionDropdownId(null);
+                                              setEditingAlumni(item);
+                                            }}
+                                            className="w-full text-left px-3.5 py-2 hover:bg-sky-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 whitespace-nowrap cursor-pointer font-medium"
+                                          >
+                                            <Edit3 className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                                            <span>Ubah Data (Update)</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setOpenActionDropdownId(null);
+                                              void handleToggleVerify(item);
+                                            }}
+                                            className="w-full text-left px-3.5 py-2 hover:bg-sky-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 whitespace-nowrap cursor-pointer font-medium"
+                                          >
+                                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                                            <span>
+                                              {item.status_verifikasi === 'Terverifikasi'
+                                                ? 'Jadikan Menunggu'
+                                                : 'Verifikasi & Setujui'}
+                                            </span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setOpenActionDropdownId(null);
+                                              void exportSingleAlumniToPdf(item, { includePrivate: true });
+                                            }}
+                                            className="w-full text-left px-3.5 py-2 hover:bg-sky-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 whitespace-nowrap cursor-pointer font-medium"
+                                          >
+                                            <FileDown className="w-3.5 h-3.5 shrink-0 text-[#0A2463] dark:text-sky-300" />
+                                            <span>Unduh PDF A4</span>
+                                          </button>
+                                          {isSuperAdmin && (
+                                            existingAcc ? (
+                                              <div className="w-full text-left px-3.5 py-2 text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 inline-flex items-center gap-2 whitespace-nowrap font-semibold">
+                                                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                                                <span>Sudah Jadi {existingAcc.role}</span>
+                                              </div>
+                                            ) : (
+                                              <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  setOpenActionDropdownId(null);
+                                                  void handleGenerateAlumniAccounts([item]);
+                                                }}
+                                                className="w-full text-left px-3.5 py-2 hover:bg-sky-50 dark:hover:bg-slate-800 text-[#0A2463] dark:text-sky-200 inline-flex items-center gap-2 whitespace-nowrap cursor-pointer font-semibold"
+                                              >
+                                                <UserPlus className="w-3.5 h-3.5 shrink-0 text-[#3E92CC]" />
+                                                <span>Jadikan Koordinator Angkatan</span>
+                                              </button>
+                                            )
+                                          )}
+                                        </div>
+                                        <div className="py-1">
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setOpenActionDropdownId(null);
+                                              handleDeleteAlumni(item);
+                                            }}
+                                            className="w-full text-left px-3.5 py-2 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 inline-flex items-center gap-2 whitespace-nowrap cursor-pointer font-medium"
+                                          >
+                                            <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                                            <span>Hapus Data (Delete)</span>
+                                          </button>
+                                        </div>
                                       </div>
-                                      <div className="py-1">
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setOpenActionDropdownId(null);
-                                            onSelectAlumni(item);
-                                          }}
-                                          className="w-full text-left px-3.5 py-2 hover:bg-sky-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer font-medium"
-                                        >
-                                          <Eye className="w-3.5 h-3.5 text-[#3E92CC]" />
-                                          <span>Detail Lengkap (Read)</span>
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setOpenActionDropdownId(null);
-                                            setEditingAlumni(item);
-                                          }}
-                                          className="w-full text-left px-3.5 py-2 hover:bg-sky-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer font-medium"
-                                        >
-                                          <Edit3 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                                          <span>Ubah Data (Update)</span>
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setOpenActionDropdownId(null);
-                                            void handleToggleVerify(item);
-                                          }}
-                                          className="w-full text-left px-3.5 py-2 hover:bg-sky-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer font-medium"
-                                        >
-                                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                                          <span>
-                                            {item.status_verifikasi === 'Terverifikasi'
-                                              ? 'Jadikan Menunggu'
-                                              : 'Verifikasi & Setujui'}
-                                          </span>
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setOpenActionDropdownId(null);
-                                            void exportSingleAlumniToPdf(item, { includePrivate: true });
-                                          }}
-                                          className="w-full text-left px-3.5 py-2 hover:bg-sky-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer font-medium"
-                                        >
-                                          <FileDown className="w-3.5 h-3.5 text-[#0A2463] dark:text-sky-300" />
-                                          <span>Unduh PDF A4</span>
-                                        </button>
-                                      </div>
-                                      <div className="py-1">
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            setOpenActionDropdownId(null);
-                                            handleDeleteAlumni(item);
-                                          }}
-                                          className="w-full text-left px-3.5 py-2 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 inline-flex items-center gap-2 cursor-pointer font-medium"
-                                        >
-                                          <Trash2 className="w-3.5 h-3.5" />
-                                          <span>Hapus Data (Delete)</span>
-                                        </button>
-                                      </div>
-                                    </div>
-                                  </>
-                                )}
+                                    </>
+                                  )}
+                                </div>
                               </div>
                             </td>
                           </tr>
@@ -2567,7 +3521,7 @@ export function AdminDashboardView({
                 </div>
 
                 {/* Pagination Bar (Max 10 rows) */}
-                <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="px-4 py-3 rounded-b-2xl border-t border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                   <p className="text-slate-600 dark:text-slate-300 tabular-nums">
                     Menampilkan{' '}
                     <strong className="text-[#0A2463] dark:text-sky-100">
@@ -2642,8 +3596,8 @@ export function AdminDashboardView({
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-400">
                 {isSuperAdmin
-                  ? 'Anda dapat membuat pengumuman untuk Semua Angkatan atau angkatan tertentu serta menambahkan kategori agenda baru.'
-                  : `Anda dapat memposting pengumuman khusus untuk Angkatan ${session.user.angkatan_pic} serta menambahkan kategori agenda.`}
+                  ? 'Anda dapat membuat pengumuman langsung untuk Semua Angkatan atau angkatan tertentu, menyetujui/menolak usulan dari Koordinator Angkatan, serta mengelola kategori agenda.'
+                  : `Anda dapat mengusulkan pengumuman khusus Angkatan ${session.user.angkatan_pic} serta mengusulkan kategori agenda baru. Setiap usulan Koordinator menunggu persetujuan Super Admin sebelum tampil ke publik.`}
               </p>
             </div>
             <button
@@ -2668,9 +3622,16 @@ export function AdminDashboardView({
               className="min-h-[42px] px-4 py-2 rounded-xl bg-[#F4B400] hover:bg-[#DDA300] text-[#0A2463] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>Tambah Pengumuman</span>
+              <span>{isSuperAdmin ? 'Tambah Pengumuman' : 'Usulkan Pengumuman'}</span>
             </button>
           </div>
+
+          {!isSuperAdmin && (
+            <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-3.5 text-xs text-amber-900 dark:text-amber-200">
+              Pengumuman dan kategori agenda yang diajukan oleh <strong>Koordinator Angkatan</strong> berstatus{' '}
+              <strong>Menunggu Persetujuan</strong> hingga disetujui oleh Super Admin agar tampil di Beranda &amp; Agenda Reuni publik.
+            </div>
+          )}
 
           {/* Panel Tambah Kategori Agenda Kustom */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
@@ -2682,7 +3643,9 @@ export function AdminDashboardView({
                     Kelola Kategori Agenda
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Kategori baru otomatis muncul di form Pengumuman serta halaman publik Agenda Reuni.
+                    {isSuperAdmin
+                      ? 'Kategori yang disetujui otomatis tampil di halaman publik Agenda Reuni. Setujui atau tolak usulan kategori dari Koordinator Angkatan.'
+                      : 'Usulkan kategori agenda baru untuk angkatan Anda. Kategori akan tampil ke publik setelah disetujui Super Admin.'}
                   </p>
                 </div>
               </div>
@@ -2708,43 +3671,107 @@ export function AdminDashboardView({
                   className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer disabled:opacity-50"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Tambah Kategori</span>
+                  <span>{isSuperAdmin ? 'Tambah Kategori' : 'Usulkan Kategori'}</span>
                 </button>
               </div>
             </div>
 
-            {customAgendaCategories.length > 0 && (
+            {customAgendaCategoryItems.length > 0 && (
               <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">Kategori tambahan:</span>
-                {customAgendaCategories.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => handleRemoveAgendaCategory(cat)}
-                    title={`Hapus kategori kustom "${cat}"`}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-red-300 text-slate-700 dark:text-slate-200 cursor-pointer"
-                  >
-                    <span>{cat}</span>
-                    <X className="w-3 h-3 text-slate-400 hover:text-red-500" />
-                  </button>
-                ))}
+                {customAgendaCategoryItems.map((cat) => {
+                  const status = cat.status_persetujuan || 'Disetujui';
+                  const canDeleteCat =
+                    isSuperAdmin ||
+                    (status !== 'Disetujui' &&
+                      String(cat.dibuat_oleh || '') === String(session.user.nama_lengkap || ''));
+                  return (
+                    <div
+                      key={cat.nama_kategori}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs ${
+                        status === 'Disetujui'
+                          ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                          : status === 'Ditolak'
+                          ? 'bg-red-50/70 dark:bg-red-950/30 border-red-200 dark:border-red-800 text-red-800 dark:text-red-200'
+                          : 'bg-amber-50/80 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200'
+                      }`}
+                    >
+                      <span className="font-semibold">{cat.nama_kategori}</span>
+                      <span className="text-[10px] opacity-80">({status})</span>
+                      {isSuperAdmin && status !== 'Disetujui' && (
+                        <button
+                          type="button"
+                          disabled={approvingCatName === cat.nama_kategori}
+                          onClick={() => handleApproveAgendaCategory(cat.nama_kategori, 'Disetujui')}
+                          title={`Setujui kategori "${cat.nama_kategori}"`}
+                          className="p-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-50"
+                        >
+                          <Check className="w-3 h-3" />
+                        </button>
+                      )}
+                      {isSuperAdmin && status === 'Menunggu Persetujuan' && (
+                        <button
+                          type="button"
+                          disabled={approvingCatName === cat.nama_kategori}
+                          onClick={() => handleApproveAgendaCategory(cat.nama_kategori, 'Ditolak')}
+                          title={`Tolak kategori "${cat.nama_kategori}"`}
+                          className="p-0.5 rounded bg-red-600 hover:bg-red-700 text-white cursor-pointer disabled:opacity-50"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                      {canDeleteCat && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAgendaCategory(cat.nama_kategori)}
+                          title={`Hapus kategori kustom "${cat.nama_kategori}"`}
+                          className="p-0.5 text-slate-400 hover:text-red-600 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {infoList.map((info) => {
+              const approvalStatus: StatusPersetujuan = info.status_persetujuan || 'Disetujui';
               const canManage =
                 isSuperAdmin || info.target_angkatan === `Angkatan ${session.user.angkatan_pic}`;
               return (
                 <div
                   key={info.info_id}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col justify-between gap-4"
+                  className={`bg-white dark:bg-slate-900 rounded-2xl p-5 flex flex-col justify-between gap-4 border ${
+                    approvalStatus === 'Menunggu Persetujuan'
+                      ? 'border-amber-300 dark:border-amber-700'
+                      : approvalStatus === 'Ditolak'
+                      ? 'border-red-200 dark:border-red-800/70 opacity-85'
+                      : 'border-slate-200 dark:border-slate-800'
+                  }`}
                 >
                   <div>
-                    <p className="text-xs font-medium text-[#3E92CC]">
-                      {info.kategori} · {info.target_angkatan} · {info.tanggal_acara}
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-medium text-[#3E92CC]">
+                        {info.kategori} · {info.target_angkatan} · {info.tanggal_acara}
+                      </p>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          approvalStatus === 'Disetujui'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                            : approvalStatus === 'Ditolak'
+                            ? 'bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800'
+                            : 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800'
+                        }`}
+                      >
+                        {approvalStatus === 'Menunggu Persetujuan'
+                          ? 'Menunggu Persetujuan Admin'
+                          : approvalStatus}
+                      </span>
+                    </div>
                     <h3 className="mt-1 font-display text-base font-bold text-[#0A2463] dark:text-sky-100">
                       {info.judul}
                     </h3>
@@ -2752,10 +3779,32 @@ export function AdminDashboardView({
                     <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{info.waktu_lokasi}</p>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs text-slate-400">Oleh: {info.dibuat_oleh}</span>
                     {canManage ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isSuperAdmin && approvalStatus !== 'Disetujui' && (
+                          <button
+                            type="button"
+                            disabled={approvingInfoId === info.info_id}
+                            onClick={() => handleApproveInfoReuni(info, 'Disetujui')}
+                            className="min-h-[36px] px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Setujui</span>
+                          </button>
+                        )}
+                        {isSuperAdmin && approvalStatus === 'Menunggu Persetujuan' && (
+                          <button
+                            type="button"
+                            disabled={approvingInfoId === info.info_id}
+                            onClick={() => handleApproveInfoReuni(info, 'Ditolak')}
+                            className="min-h-[36px] px-3 py-1 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                            <span>Tolak</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -2806,7 +3855,7 @@ export function AdminDashboardView({
                 Manajemen Akun Super Admin &amp; Koordinator Angkatan
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-400">
-                Tambah, ubah hak akses angkatan, lihat kata sandi akun, nonaktifkan, atau reset password Koordinator Angkatan secara langsung.
+                Tambah, ubah hak akses angkatan, lihat kata sandi akun, nonaktifkan, reset password, atau klik <strong>Login</strong> untuk bertukar pengguna langsung ke akun Koordinator / Admin lain (khusus Super Admin).
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -2857,16 +3906,176 @@ export function AdminDashboardView({
             </div>
           </div>
 
+          {/* Filter Bar untuk Tabel Pengguna */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Cari nama, email, unit..."
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  className="w-full min-h-[40px] pl-9 pr-3 text-xs sm:text-sm bg-[#F8FAFC] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#3E92CC]"
+                />
+              </div>
+
+              <div>
+                <select
+                  value={userRoleFilter}
+                  onChange={(e) => setUserRoleFilter(e.target.value)}
+                  className="w-full min-h-[40px] px-3 text-xs sm:text-sm bg-[#F8FAFC] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#3E92CC]"
+                >
+                  <option value="ALL">Semua Peran</option>
+                  <option value="Super Admin">Super Admin</option>
+                  <option value="Koordinator Angkatan">Koordinator Angkatan</option>
+                </select>
+              </div>
+
+              <div>
+                <select
+                  value={userSchoolFilter}
+                  onChange={(e) => setUserSchoolFilter(e.target.value)}
+                  className="w-full min-h-[40px] px-3 text-xs sm:text-sm bg-[#F8FAFC] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#3E92CC]"
+                >
+                  <option value="ALL">Semua Unit Sekolah</option>
+                  {TARAKANITA_SCHOOL_UNITS.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <select
+                  value={userStatusFilter}
+                  onChange={(e) => setUserStatusFilter(e.target.value)}
+                  className="w-full min-h-[40px] px-3 text-xs sm:text-sm bg-[#F8FAFC] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#3E92CC]"
+                >
+                  <option value="ALL">Semua Status</option>
+                  <option value="Aktif">Aktif</option>
+                  <option value="Nonaktif">Nonaktif</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-500 dark:text-slate-400">
+              <div className="flex items-center gap-2">
+                <span>
+                  Ditemukan <strong className="text-[#0A2463] dark:text-sky-200">{filteredUsers.length}</strong> dari{' '}
+                  <strong className="text-slate-700 dark:text-slate-300">{usersList.length}</strong> akun
+                </span>
+                {(userSearch || userRoleFilter !== 'ALL' || userSchoolFilter !== 'ALL' || userStatusFilter !== 'ALL') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserSearch('');
+                      setUserRoleFilter('ALL');
+                      setUserSchoolFilter('ALL');
+                      setUserStatusFilter('ALL');
+                    }}
+                    className="inline-flex items-center gap-1 text-xs text-[#3E92CC] hover:underline font-semibold cursor-pointer ml-1"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset Filter</span>
+                  </button>
+                )}
+              </div>
+
+              {selectedUserIds.length > 0 && (
+                <div className="text-xs font-semibold text-[#0A2463] dark:text-sky-200">
+                  {selectedUserIds.length} akun dipilih
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Bulk Action Bar untuk Pengguna */}
+          {selectedUserIds.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-[#0A2463] dark:bg-slate-800 text-white rounded-2xl p-4 shadow-lg border border-[#3E92CC]/30 animate-in fade-in">
+              <div className="flex items-center gap-2.5">
+                <span className="w-7 h-7 rounded-lg bg-[#3E92CC] text-white flex items-center justify-center font-bold text-xs">
+                  {selectedUserIds.length}
+                </span>
+                <div>
+                  <p className="text-xs sm:text-sm font-bold">
+                    {selectedUserIds.length} Akun Pengurus Terpilih
+                  </p>
+                  <p className="text-[11px] text-sky-200/80">
+                    Tindakan massal untuk akun yang dicentang:
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserBatchEditForm({
+                      role: 'Koordinator Angkatan',
+                      unit_sekolah: 'ALL',
+                      angkatan_pic: '1',
+                      status_akun: 'Aktif',
+                    });
+                    setUserBatchEditOpen(true);
+                  }}
+                  className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#3E92CC] hover:bg-sky-400 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>Bulk Edit ({selectedUserIds.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUserBatchDeleteConfirm(true)}
+                  className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Hapus Terpilih ({selectedUserIds.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedUserIds([])}
+                  className="min-h-[36px] px-3 py-1.5 rounded-xl border border-white/20 hover:bg-white/10 text-white text-xs font-semibold cursor-pointer"
+                >
+                  Batal
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-800/80 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <th className="py-3 px-3 w-[40px] text-center">
+                      <input
+                        type="checkbox"
+                        aria-label="Pilih semua akun di halaman ini"
+                        checked={
+                          paginatedUsers.length > 0 &&
+                          paginatedUsers.every((u) => selectedUserIds.includes(u.user_id))
+                        }
+                        onChange={() => {
+                          const pageIds = paginatedUsers.map((u) => u.user_id);
+                          const allSelected =
+                            pageIds.length > 0 && pageIds.every((id) => selectedUserIds.includes(id));
+                          if (allSelected) {
+                            setSelectedUserIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+                          } else {
+                            setSelectedUserIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+                          }
+                        }}
+                        className="w-4 h-4 rounded text-[#0A2463] focus:ring-[#3E92CC] cursor-pointer"
+                      />
+                    </th>
                     {(
                       [
                         { key: 'nama_lengkap', label: 'Nama & Username/Email' },
                         { key: 'password', label: 'Kata Sandi' },
                         { key: 'role', label: 'Peran' },
+                        { key: 'unit_sekolah', label: 'Unit Sekolah' },
                         { key: 'angkatan_pic', label: 'Cakupan Angkatan' },
                         { key: 'status_akun', label: 'Status' },
                       ] as { key: UserSortKey; label: string }[]
@@ -2898,57 +4107,214 @@ export function AdminDashboardView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-                  {paginatedUsers.map((u, uIdx) => {
-                    const isRevealed = Boolean(revealedPasswords[u.user_id]);
-                    const passValue = u.password || '';
-                    return (
-                      <tr key={`${u.user_id}-${u.email}-${uIdx}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                        <td className="py-3 px-4">
-                          <p className="font-semibold text-[#0A2463] dark:text-sky-100">
-                            {u.nama_lengkap}
+                  {paginatedUsers.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-12 px-4 text-center text-slate-500 dark:text-slate-400">
+                        <div className="max-w-sm mx-auto space-y-2">
+                          <Users className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
+                          <p className="font-semibold text-slate-700 dark:text-slate-200">
+                            Tidak ada akun pengguna yang cocok dengan kriteria filter.
                           </p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">{u.email}</p>
-                        </td>
-                        <td className="py-3 px-4 text-xs">
-                          <div className="inline-flex items-center gap-1.5 bg-[#F8FAFC] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1">
-                            {passValue ? (
-                              <>
-                                <span className="font-mono text-slate-800 dark:text-slate-100 min-w-[96px]">
-                                  {isRevealed ? passValue : '••••••••'}
-                                </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUserSearch('');
+                              setUserRoleFilter('ALL');
+                              setUserSchoolFilter('ALL');
+                              setUserStatusFilter('ALL');
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-[#3E92CC] hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Reset Kriteria Filter</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedUsers.map((u, uIdx) => {
+                      const isRevealed = Boolean(revealedPasswords[u.user_id]);
+                      const passValue = u.password || '';
+                      const isSelected = selectedUserIds.includes(u.user_id);
+                      return (
+                        <tr
+                          key={`${u.user_id}-${u.email}-${uIdx}`}
+                          className={`hover:bg-slate-50/70 dark:hover:bg-slate-800/40 ${
+                            isSelected ? 'bg-sky-50/60 dark:bg-sky-950/20' : ''
+                          }`}
+                        >
+                          <td className="py-3 px-3 text-center">
+                            <input
+                              type="checkbox"
+                              aria-label={`Pilih akun ${u.nama_lengkap}`}
+                              checked={isSelected}
+                              onChange={() => {
+                                setSelectedUserIds((prev) =>
+                                  prev.includes(u.user_id)
+                                    ? prev.filter((id) => id !== u.user_id)
+                                    : [...prev, u.user_id]
+                                );
+                              }}
+                              className="w-4 h-4 rounded text-[#0A2463] focus:ring-[#3E92CC] cursor-pointer"
+                            />
+                          </td>
+                          <td className="py-3 px-4">
+                            <p className="font-semibold text-[#0A2463] dark:text-sky-100">
+                              {u.nama_lengkap}
+                            </p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">{u.email}</p>
+                          </td>
+                          <td className="py-3 px-4 text-xs">
+                            <div className="inline-flex items-center gap-1.5 bg-[#F8FAFC] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1">
+                              {passValue ? (
+                                <>
+                                  <span className="font-mono text-slate-800 dark:text-slate-100 min-w-[96px]">
+                                    {isRevealed ? passValue : '••••••••'}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setRevealedPasswords((prev) => ({
+                                        ...prev,
+                                        [u.user_id]: !prev[u.user_id],
+                                      }))
+                                    }
+                                    aria-label={isRevealed ? 'Sembunyikan sandi' : 'Lihat sandi'}
+                                    title={isRevealed ? 'Sembunyikan sandi' : 'Lihat sandi'}
+                                    className="p-1 text-slate-500 dark:text-slate-400 hover:text-[#0A2463] dark:hover:text-white cursor-pointer"
+                                  >
+                                    {isRevealed ? (
+                                      <EyeOff className="w-3.5 h-3.5" />
+                                    ) : (
+                                      <Eye className="w-3.5 h-3.5" />
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyText(`pass_${u.user_id}`, passValue)}
+                                    aria-label="Salin kata sandi"
+                                    title="Salin kata sandi"
+                                    className="p-1 text-slate-500 dark:text-slate-400 hover:text-[#0A2463] dark:hover:text-white cursor-pointer"
+                                  >
+                                    {copiedKey === `pass_${u.user_id}` ? (
+                                      <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                    ) : (
+                                      <Copy className="w-3.5 h-3.5" />
+                                    )}
+                                  </button>
+                                </>
+                              ) : (
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    setRevealedPasswords((prev) => ({
-                                      ...prev,
-                                      [u.user_id]: !prev[u.user_id],
-                                    }))
-                                  }
-                                  aria-label={isRevealed ? 'Sembunyikan sandi' : 'Lihat sandi'}
-                                  title={isRevealed ? 'Sembunyikan sandi' : 'Lihat sandi'}
-                                  className="p-1 text-slate-500 dark:text-slate-400 hover:text-[#0A2463] dark:hover:text-white cursor-pointer"
+                                  onClick={() => {
+                                    setResetPassTarget(u);
+                                    setNewPasswordInput('');
+                                    setShowResetPass(true);
+                                  }}
+                                  className="inline-flex items-center gap-1.5 text-amber-800 dark:text-amber-300 font-semibold hover:underline cursor-pointer py-0.5"
+                                  title="Sandi akun lama hanya tersimpan sebagai hash. Klik untuk menetapkan sandi baru."
                                 >
-                                  {isRevealed ? (
-                                    <EyeOff className="w-3.5 h-3.5" />
-                                  ) : (
-                                    <Eye className="w-3.5 h-3.5" />
-                                  )}
+                                  <KeyRound className="w-3 h-3" />
+                                  <span>Atur Sandi</span>
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleCopyText(`pass_${u.user_id}`, passValue)}
-                                  aria-label="Salin kata sandi"
-                                  title="Salin kata sandi"
-                                  className="p-1 text-slate-500 dark:text-slate-400 hover:text-[#0A2463] dark:hover:text-white cursor-pointer"
-                                >
-                                  {copiedKey === `pass_${u.user_id}` ? (
-                                    <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                                  ) : (
-                                    <Copy className="w-3.5 h-3.5" />
-                                  )}
-                                </button>
-                              </>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-xs font-medium">
+                            <span
+                              className={`inline-block px-2.5 py-1 rounded-lg font-semibold ${
+                                u.role === 'Super Admin'
+                                  ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800'
+                                  : 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800'
+                              }`}
+                            >
+                              {u.role}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-xs">
+                            {!u.unit_sekolah || u.unit_sekolah === 'ALL' ? (
+                              <span className="inline-block px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
+                                Semua Unit Sekolah
+                              </span>
                             ) : (
+                              <span className="inline-block px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-[#0A2463] dark:text-blue-200 border border-blue-200 dark:border-blue-800 font-semibold">
+                                {u.unit_sekolah}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-xs">
+                            {u.angkatan_pic === 'ALL' ? (
+                              <span className="inline-block px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
+                                Semua Angkatan
+                              </span>
+                            ) : (
+                              <span className="inline-block px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800 font-bold tabular-nums">
+                                Angkatan {u.angkatan_pic}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-xs font-semibold">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                                u.status_akun === 'Aktif'
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700'
+                              }`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  u.status_akun === 'Aktif' ? 'bg-emerald-500' : 'bg-slate-400'
+                                }`}
+                              />
+                              {u.status_akun}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-right align-middle whitespace-nowrap w-[1%]">
+                            <div className="grid grid-cols-2 gap-1.5 w-[224px] ml-auto">
+                              {u.user_id !== session.user.user_id ? (
+                                <button
+                                  type="button"
+                                  disabled={switchingUserId !== null || u.status_akun !== 'Aktif'}
+                                  onClick={() => handleSwitchToUser(u)}
+                                  title={
+                                    u.status_akun !== 'Aktif'
+                                      ? 'Akun Nonaktif — aktifkan terlebih dahulu untuk bertukar pengguna'
+                                      : `Bertukar pengguna & masuk langsung sebagai ${u.nama_lengkap} (${u.role})`
+                                  }
+                                  className="w-full min-h-[36px] px-2.5 py-1 rounded-lg bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shadow-xs"
+                                >
+                                  {switchingUserId === u.user_id ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  ) : (
+                                    <LogIn className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>{switchingUserId === u.user_id ? 'Masuk...' : 'Login'}</span>
+                                </button>
+                              ) : (
+                                <div className="w-full min-h-[36px] px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400 inline-flex items-center justify-center whitespace-nowrap">
+                                  (Sesi Anda)
+                                </div>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setUserForm({
+                                    user_id: u.user_id,
+                                    nama_lengkap: u.nama_lengkap,
+                                    email: u.email,
+                                    password: u.password || '',
+                                    role: u.role,
+                                    unit_sekolah: u.unit_sekolah || 'ALL',
+                                    angkatan_pic: u.angkatan_pic,
+                                    status_akun: u.status_akun,
+                                  });
+                                  setShowUserFormPass(false);
+                                  setUserModalOpen(true);
+                                }}
+                                className="w-full min-h-[36px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#3E92CC] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center whitespace-nowrap cursor-pointer"
+                              >
+                                Edit
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2956,113 +4322,54 @@ export function AdminDashboardView({
                                   setNewPasswordInput('');
                                   setShowResetPass(true);
                                 }}
-                                className="inline-flex items-center gap-1.5 text-amber-800 dark:text-amber-300 font-semibold hover:underline cursor-pointer py-0.5"
-                                title="Sandi akun lama hanya tersimpan sebagai hash. Klik untuk menetapkan sandi baru."
+                                className="w-full min-h-[36px] px-2.5 py-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 text-xs font-semibold text-amber-900 dark:text-amber-200 inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
                               >
-                                <KeyRound className="w-3 h-3" />
-                                <span>Atur Sandi</span>
+                                <KeyRound className="w-3.5 h-3.5" />
+                                <span>Reset Sandi</span>
                               </button>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 text-xs font-medium text-slate-700 dark:text-slate-300">
-                          {u.role}
-                        </td>
-                        <td className="py-3 px-4 text-xs text-slate-700 dark:text-slate-300 tabular-nums">
-                          <p>
-                            {u.angkatan_pic === 'ALL'
-                              ? 'Semua Angkatan'
-                              : `Angkatan ${u.angkatan_pic}`}
-                          </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {!u.unit_sekolah || u.unit_sekolah === 'ALL'
-                              ? 'Semua Unit Sekolah'
-                              : u.unit_sekolah}
-                          </p>
-                        </td>
-                        <td className="py-3 px-4 text-xs font-semibold">
-                          <span
-                            className={
-                              u.status_akun === 'Aktif'
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-slate-400'
-                            }
-                          >
-                            {u.status_akun}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <div className="inline-flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setUserForm({
-                                  user_id: u.user_id,
-                                  nama_lengkap: u.nama_lengkap,
-                                  email: u.email,
-                                  password: u.password || '',
-                                  role: u.role,
-                                  unit_sekolah: u.unit_sekolah || 'ALL',
-                                  angkatan_pic: u.angkatan_pic,
-                                  status_akun: u.status_akun,
-                                });
-                                setShowUserFormPass(false);
-                                setUserModalOpen(true);
-                              }}
-                              className="min-h-[36px] px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setResetPassTarget(u);
-                                setNewPasswordInput('');
-                                setShowResetPass(true);
-                              }}
-                              className="min-h-[36px] px-3 py-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-xs font-semibold text-amber-900 dark:text-amber-200 inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <KeyRound className="w-3.5 h-3.5" />
-                              <span>Reset Sandi</span>
-                            </button>
-                            {u.user_id !== session.user.user_id &&
+                              {u.user_id !== session.user.user_id &&
                               !(
                                 u.role === 'Super Admin' &&
                                 usersList.filter(
                                   (x) => x.role === 'Super Admin' && x.status_akun === 'Aktif'
                                 ).length <= 1
-                              ) && (
+                              ) ? (
                                 <button
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleDeleteUser(u);
                                   }}
-                                  className="min-h-[36px] px-3 py-1 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/30 hover:bg-red-100 text-xs font-semibold text-red-700 dark:text-red-300 inline-flex items-center gap-1 cursor-pointer"
+                                  className="w-full min-h-[36px] px-2.5 py-1 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/30 hover:bg-red-100 text-xs font-semibold text-red-700 dark:text-red-300 inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer"
                                   title="Hapus akun pengurus"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                   <span>Hapus</span>
                                 </button>
+                              ) : (
+                                <div className="w-full min-h-[36px] px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800/40 text-[11px] text-slate-400 inline-flex items-center justify-center whitespace-nowrap">
+                                  -
+                                </div>
                               )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
 
-            {sortedUsers.length > 0 && (
+            {filteredUsers.length > 0 && (
               <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                 <p className="text-slate-600 dark:text-slate-300 tabular-nums">
                   Menampilkan{' '}
                   <strong className="text-[#0A2463] dark:text-sky-100">
                     {(safeUsersPage - 1) * TABLE_PAGE_SIZE + 1}–
-                    {Math.min(safeUsersPage * TABLE_PAGE_SIZE, sortedUsers.length)}
+                    {Math.min(safeUsersPage * TABLE_PAGE_SIZE, filteredUsers.length)}
                   </strong>{' '}
-                  dari <strong className="text-[#0A2463] dark:text-sky-100">{sortedUsers.length}</strong> akun
+                  dari <strong className="text-[#0A2463] dark:text-sky-100">{filteredUsers.length}</strong> akun
                   (maks. {TABLE_PAGE_SIZE} per halaman)
                 </p>
                 <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
@@ -3105,8 +4412,8 @@ export function AdminDashboardView({
         </div>
       )}
 
-      {/* TAB 4: BLUEPRINT GOOGLE SHEETS & CODE.GS */}
-      {activeTab === 'blueprint' && (
+      {/* TAB 4: BLUEPRINT GOOGLE SHEETS & CODE.GS (SUPER ADMIN ONLY) */}
+      {activeTab === 'blueprint' && isSuperAdmin && (
         <div className="space-y-6">
           {/* Connector Form — EKSKLUSIF HANYA DI PANEL ADMIN */}
           <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
@@ -3119,11 +4426,11 @@ export function AdminDashboardView({
                       Database
                     </h2>
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                      Eksklusif Khusus Pengurus / Admin
+                      Eksklusif Khusus Super Admin
                     </span>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
-                    Masukkan <strong>Link Google Spreadsheet</strong> &amp; <strong>Link Web App Apps Script (/exec)</strong> untuk menyinkronkan seluruh data &amp; pengaturan terkecil melalui <code>Code.gs v2.17.0</code>.
+                    Masukkan <strong>Link Google Spreadsheet</strong> &amp; <strong>Link Web App Apps Script (/exec)</strong> untuk menyinkronkan seluruh data &amp; pengaturan terkecil melalui <code>Code.gs v2.20.0</code>.
                   </p>
                 </div>
               </div>
@@ -3277,177 +4584,272 @@ export function AdminDashboardView({
             )}
           </section>
 
-          {/* 5 Google Sheets Tabs Blueprint */}
+          {/* 5 Google Sheets Tabs Blueprint (Minimizable & Tersimpan ke Database) */}
           <section className="space-y-4">
-            <h2 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
-              Struktur 5 Tab Google Sheets (Data_Alumni, Users, Info_Reuni, Kategori_Agenda, Pengaturan)
-            </h2>
-
-            {SHEETS_BLUEPRINT.map((sheet) => {
-              const headerRowText = sheet.columns.map((c) => c.name).join('\t');
-              const activeSort = blueprintSort[sheet.tabName] || {
-                key: 'col' as BlueprintSortKey,
-                dir: 'asc' as const,
-              };
-              const sortedCols = [...sheet.columns].sort((a, b) => {
-                const dir = activeSort.dir === 'asc' ? 1 : -1;
-                if (activeSort.key === 'col') {
-                  if (a.col.length !== b.col.length) return (a.col.length - b.col.length) * dir;
-                  return a.col.localeCompare(b.col) * dir;
-                }
-                return String(a[activeSort.key]).localeCompare(String(b[activeSort.key]), 'id') * dir;
-              });
-              const totalBpPages = Math.max(1, Math.ceil(sortedCols.length / TABLE_PAGE_SIZE));
-              const currentBpPage = Math.min(blueprintPage[sheet.tabName] || 1, totalBpPages);
-              const pagedCols = sortedCols.slice(
-                (currentBpPage - 1) * TABLE_PAGE_SIZE,
-                currentBpPage * TABLE_PAGE_SIZE
-              );
-
-              return (
-                <div
-                  key={sheet.tabName}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden"
-                >
-                  <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <h3 className="font-display text-base font-bold text-[#0A2463] dark:text-sky-100">
-                        Tab: <span className="font-mono">{sheet.tabName}</span>
-                      </h3>
-                      <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                        {sheet.description}
-                      </p>
-                    </div>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-display text-base sm:text-lg font-bold text-[#0A2463] dark:text-sky-100">
+                    Struktur 5 Tab Google Sheets (Data_Alumni, Users, Info_Reuni, Kategori_Agenda, Pengaturan)
+                  </h2>
+                  <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-sky-50 dark:bg-sky-950/60 text-[#0A2463] dark:text-sky-200 border border-sky-200 dark:border-sky-800 tabular-nums">
+                    5 Tab · 65 Kolom
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Klik <strong>Minimize</strong> untuk meringkas tampilan bagian ini atau tiap tab secara terpisah (status tersimpan otomatis ke database).
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {!sheetsBlueprintMinimized && (
+                  <>
                     <button
                       type="button"
-                      onClick={() => handleCopyText(sheet.tabName, headerRowText)}
-                      className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#3E92CC] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                      onClick={() => handleSetAllSheetTabsMinimized(true)}
+                      className="min-h-[36px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
-                      {copiedKey === sheet.tabName ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                          <span>Header Disalin</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>Salin Header Kolom</span>
-                        </>
-                      )}
+                      <Minimize2 className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Minimize Semua Tab</span>
                     </button>
-                  </div>
+                    <button
+                      type="button"
+                      onClick={() => handleSetAllSheetTabsMinimized(false)}
+                      className="min-h-[36px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Maximize2 className="w-3.5 h-3.5 text-[#3E92CC]" />
+                      <span>Tampilkan Semua Tab</span>
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={handleToggleBlueprintSectionMinimize}
+                  aria-expanded={!sheetsBlueprintMinimized}
+                  className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  {sheetsBlueprintMinimized ? (
+                    <>
+                      <Maximize2 className="w-3.5 h-3.5 text-[#F4B400] dark:text-[#0A2463]" />
+                      <span>Tampilkan Struktur 5 Tab</span>
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </>
+                  ) : (
+                    <>
+                      <Minimize2 className="w-3.5 h-3.5 text-[#F4B400] dark:text-[#0A2463]" />
+                      <span>Minimize Bagian Ini</span>
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead className="bg-[#F8FAFC] dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
-                        <tr>
-                          {(
-                            [
-                              { key: 'col', label: 'Kolom' },
-                              { key: 'name', label: 'Nama Header' },
-                              { key: 'type', label: 'Tipe' },
-                              { key: 'example', label: 'Contoh' },
-                              { key: 'note', label: 'Keterangan' },
-                            ] as { key: BlueprintSortKey; label: string }[]
-                          ).map((col) => {
-                            const isSorted = activeSort.key === col.key;
-                            return (
-                              <th key={col.key} className="py-2.5 px-4">
-                                <button
-                                  type="button"
-                                  onClick={() => handleToggleBlueprintSort(sheet.tabName, col.key)}
-                                  className="inline-flex items-center gap-1 hover:text-[#0A2463] dark:hover:text-white cursor-pointer select-none"
-                                >
-                                  <span>{col.label}</span>
-                                  {isSorted ? (
-                                    activeSort.dir === 'asc' ? (
-                                      <ArrowUp className="w-3 h-3 text-[#3E92CC]" />
-                                    ) : (
-                                      <ArrowDown className="w-3 h-3 text-[#3E92CC]" />
-                                    )
-                                  ) : (
-                                    <ArrowUpDown className="w-3 h-3 text-slate-400" />
-                                  )}
-                                </button>
-                              </th>
-                            );
-                          })}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {pagedCols.map((c) => (
-                          <tr key={c.col} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                            <td className="py-2 px-4 font-mono text-slate-500 dark:text-slate-400">
-                              {c.col}
-                            </td>
-                            <td className="py-2 px-4 font-mono font-semibold text-[#0A2463] dark:text-sky-200">
-                              {c.name}
-                            </td>
-                            <td className="py-2 px-4 text-slate-600 dark:text-slate-300">{c.type}</td>
-                            <td className="py-2 px-4 text-slate-700 dark:text-slate-200">{c.example}</td>
-                            <td className="py-2 px-4 text-slate-500 dark:text-slate-400">{c.note}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+            {!sheetsBlueprintMinimized &&
+              SHEETS_BLUEPRINT.map((sheet) => {
+                const isTabMinimized = Boolean(minimizedSheetTabs[sheet.tabName]);
+                const headerRowText = sheet.columns.map((c) => c.name).join('\t');
+                const activeSort = blueprintSort[sheet.tabName] || {
+                  key: 'col' as BlueprintSortKey,
+                  dir: 'asc' as const,
+                };
+                const sortedCols = [...sheet.columns].sort((a, b) => {
+                  const dir = activeSort.dir === 'asc' ? 1 : -1;
+                  if (activeSort.key === 'col') {
+                    if (a.col.length !== b.col.length) return (a.col.length - b.col.length) * dir;
+                    return a.col.localeCompare(b.col) * dir;
+                  }
+                  return String(a[activeSort.key]).localeCompare(String(b[activeSort.key]), 'id') * dir;
+                });
+                const totalBpPages = Math.max(1, Math.ceil(sortedCols.length / TABLE_PAGE_SIZE));
+                const currentBpPage = Math.min(blueprintPage[sheet.tabName] || 1, totalBpPages);
+                const pagedCols = sortedCols.slice(
+                  (currentBpPage - 1) * TABLE_PAGE_SIZE,
+                  currentBpPage * TABLE_PAGE_SIZE
+                );
 
-                  <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                    <span className="text-slate-600 dark:text-slate-300 tabular-nums">
-                      Menampilkan {(currentBpPage - 1) * TABLE_PAGE_SIZE + 1}–
-                      {Math.min(currentBpPage * TABLE_PAGE_SIZE, sortedCols.length)} dari{' '}
-                      {sortedCols.length} kolom
-                    </span>
-                    <div className="flex items-center gap-1.5 tabular-nums">
-                      <button
-                        type="button"
-                        disabled={currentBpPage <= 1}
-                        onClick={() =>
-                          setBlueprintPage((prev) => ({
-                            ...prev,
-                            [sheet.tabName]: Math.max(1, currentBpPage - 1),
-                          }))
-                        }
-                        className="min-h-[30px] px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
-                      >
-                        <ChevronLeft className="w-3.5 h-3.5" />
-                        <span>Sebelumnya</span>
-                      </button>
-                      {Array.from({ length: totalBpPages }, (_, i) => i + 1).map((p) => (
+                return (
+                  <div
+                    key={sheet.tabName}
+                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden"
+                  >
+                    <div
+                      className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                        isTabMinimized ? '' : 'border-b border-slate-200 dark:border-slate-800'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-display text-base font-bold text-[#0A2463] dark:text-sky-100">
+                            Tab: <span className="font-mono">{sheet.tabName}</span>
+                          </h3>
+                          <span className="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 tabular-nums">
+                            {sheet.columns.length} Kolom
+                          </span>
+                          {isTabMinimized && (
+                            <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                              (Diminimize)
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                          {sheet.description}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
-                          key={p}
                           type="button"
-                          onClick={() =>
-                            setBlueprintPage((prev) => ({ ...prev, [sheet.tabName]: p }))
-                          }
-                          className={`min-h-[30px] min-w-[30px] px-2 rounded-lg text-xs font-semibold cursor-pointer ${
-                            currentBpPage === p
-                              ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
-                              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
-                          }`}
+                          onClick={() => handleCopyText(sheet.tabName, headerRowText)}
+                          className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#3E92CC] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
                         >
-                          {p}
+                          {copiedKey === sheet.tabName ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                              <span>Header Disalin</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Salin Header Kolom</span>
+                            </>
+                          )}
                         </button>
-                      ))}
-                      <button
-                        type="button"
-                        disabled={currentBpPage >= totalBpPages}
-                        onClick={() =>
-                          setBlueprintPage((prev) => ({
-                            ...prev,
-                            [sheet.tabName]: Math.min(totalBpPages, currentBpPage + 1),
-                          }))
-                        }
-                        className="min-h-[30px] px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
-                      >
-                        <span>Berikutnya</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSingleSheetMinimize(sheet.tabName)}
+                          aria-expanded={!isTabMinimized}
+                          className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-200 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                          title={isTabMinimized ? `Tampilkan isi tab ${sheet.tabName}` : `Minimize tab ${sheet.tabName}`}
+                        >
+                          {isTabMinimized ? (
+                            <>
+                              <ChevronDown className="w-3.5 h-3.5" />
+                              <span>Tampilkan</span>
+                            </>
+                          ) : (
+                            <>
+                              <ChevronUp className="w-3.5 h-3.5" />
+                              <span>Minimize</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
+
+                    {!isTabMinimized && (
+                      <>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left border-collapse text-xs">
+                            <thead className="bg-[#F8FAFC] dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+                              <tr>
+                                {(
+                                  [
+                                    { key: 'col', label: 'Kolom' },
+                                    { key: 'name', label: 'Nama Header' },
+                                    { key: 'type', label: 'Tipe' },
+                                    { key: 'example', label: 'Contoh' },
+                                    { key: 'note', label: 'Keterangan' },
+                                  ] as { key: BlueprintSortKey; label: string }[]
+                                ).map((col) => {
+                                  const isSorted = activeSort.key === col.key;
+                                  return (
+                                    <th key={col.key} className="py-2.5 px-4">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleToggleBlueprintSort(sheet.tabName, col.key)}
+                                        className="inline-flex items-center gap-1 hover:text-[#0A2463] dark:hover:text-white cursor-pointer select-none"
+                                      >
+                                        <span>{col.label}</span>
+                                        {isSorted ? (
+                                          activeSort.dir === 'asc' ? (
+                                            <ArrowUp className="w-3 h-3 text-[#3E92CC]" />
+                                          ) : (
+                                            <ArrowDown className="w-3 h-3 text-[#3E92CC]" />
+                                          )
+                                        ) : (
+                                          <ArrowUpDown className="w-3 h-3 text-slate-400" />
+                                        )}
+                                      </button>
+                                    </th>
+                                  );
+                                })}
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                              {pagedCols.map((c) => (
+                                <tr key={c.col} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                                  <td className="py-2 px-4 font-mono text-slate-500 dark:text-slate-400">
+                                    {c.col}
+                                  </td>
+                                  <td className="py-2 px-4 font-mono font-semibold text-[#0A2463] dark:text-sky-200">
+                                    {c.name}
+                                  </td>
+                                  <td className="py-2 px-4 text-slate-600 dark:text-slate-300">{c.type}</td>
+                                  <td className="py-2 px-4 text-slate-700 dark:text-slate-200">{c.example}</td>
+                                  <td className="py-2 px-4 text-slate-500 dark:text-slate-400">{c.note}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                          <span className="text-slate-600 dark:text-slate-300 tabular-nums">
+                            Menampilkan {(currentBpPage - 1) * TABLE_PAGE_SIZE + 1}–
+                            {Math.min(currentBpPage * TABLE_PAGE_SIZE, sortedCols.length)} dari{' '}
+                            {sortedCols.length} kolom
+                          </span>
+                          <div className="flex items-center gap-1.5 tabular-nums">
+                            <button
+                              type="button"
+                              disabled={currentBpPage <= 1}
+                              onClick={() =>
+                                setBlueprintPage((prev) => ({
+                                  ...prev,
+                                  [sheet.tabName]: Math.max(1, currentBpPage - 1),
+                                }))
+                              }
+                              className="min-h-[30px] px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                            >
+                              <ChevronLeft className="w-3.5 h-3.5" />
+                              <span>Sebelumnya</span>
+                            </button>
+                            {Array.from({ length: totalBpPages }, (_, i) => i + 1).map((p) => (
+                              <button
+                                key={p}
+                                type="button"
+                                onClick={() =>
+                                  setBlueprintPage((prev) => ({ ...prev, [sheet.tabName]: p }))
+                                }
+                                className={`min-h-[30px] min-w-[30px] px-2 rounded-lg text-xs font-semibold cursor-pointer ${
+                                  currentBpPage === p
+                                    ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
+                                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                                }`}
+                              >
+                                {p}
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              disabled={currentBpPage >= totalBpPages}
+                              onClick={() =>
+                                setBlueprintPage((prev) => ({
+                                  ...prev,
+                                  [sheet.tabName]: Math.min(totalBpPages, currentBpPage + 1),
+                                }))
+                              }
+                              className="min-h-[30px] px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                            >
+                              <span>Berikutnya</span>
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </>
+                    )}
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
           </section>
 
           {/* Code.gs Complete Source */}
@@ -3458,7 +4860,7 @@ export function AdminDashboardView({
                   Google Apps Script (<span className="font-mono">Code.gs</span>) Lengkap
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  Skrip <span className="font-mono font-semibold">v2.17.0</span> di bawah sudah <strong>lengkap &amp; siap pakai</strong> untuk 5 tab Google Sheets (<code>Data_Alumni</code> 32 kolom, <code>Users</code> 10 kolom, <code>Info_Reuni</code> 12 kolom, <code>Kategori_Agenda</code> 5 kolom, <code>Pengaturan</code> 14 kunci), sinkronisasi penuh dua arah <strong>Kirim &amp; Tarik Data</strong> hingga seluruh detail terkecil: logo, nama &amp; tagline aplikasi, gambar banner, preferensi kolom PDF, tema, mode direktori, notifikasi, auto-sync, URL tautan database, unit sekolah PIC, dan gambar agenda.
+                  Skrip <span className="font-mono font-semibold">v2.21.0</span> di bawah sudah <strong>lengkap &amp; siap pakai</strong> untuk 5 tab Google Sheets (<code>Data_Alumni</code> 32 kolom, <code>Users</code> 10 kolom, <code>Info_Reuni</code> 13 kolom + status persetujuan, <code>Kategori_Agenda</code> 6 kolom + status persetujuan, <code>Pengaturan</code> 19 kunci), sinkronisasi penuh dua arah <strong>Kirim &amp; Tarik Data</strong> hingga seluruh detail terkecil: logo, nama, tagline &amp; pembuat aplikasi, gambar banner, preferensi kolom PDF, tema, mode direktori, status minimize struktur 5 tab, urutan default tabel alumni, notifikasi, auto-sync, URL tautan database, unit sekolah PIC, gambar agenda, persetujuan usulan Koordinator, fitur <strong>Pilih Koordinator &amp; Generate Akun Alumni</strong> otomatis (melewati akun yang sudah ada), serta tombol <strong>Login</strong> (tukar pengguna langsung) di Manajemen Akun PIC khusus Super Admin.
                 </p>
               </div>
               <button
@@ -3487,8 +4889,8 @@ export function AdminDashboardView({
         </div>
       )}
 
-      {/* TAB 5: PENGATURAN TAMPILAN (LOGO, NAMA, DAN GAMBAR BANNER) */}
-      {activeTab === 'pengaturan' && (
+      {/* TAB 5: PENGATURAN TAMPILAN (SUPER ADMIN ONLY) */}
+      {activeTab === 'pengaturan' && isSuperAdmin && (
         <div className="space-y-6">
           {brandingNotice && (
             <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm font-medium px-4 py-3 rounded-xl flex items-center justify-between gap-3">
@@ -3799,13 +5201,33 @@ export function AdminDashboardView({
                 />
               </div>
 
+              {/* Creator Input */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    Pembuat / Pengembang Aplikasi
+                  </label>
+                  <span className="text-[10px] text-slate-400">
+                    Default: {DEFAULT_APP_CREATOR}
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  value={inputAppCreator}
+                  onChange={(e) => setInputAppCreator(e.target.value)}
+                  placeholder="mis. Antonius Seno Pratomo, S.Kom."
+                  className="w-full min-h-[42px] px-3.5 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-medium text-[#0A2463] dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3E92CC]"
+                />
+              </div>
+
               <div className="flex items-center gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => {
                     setInputAppName(DEFAULT_APP_NAME);
                     setInputAppTagline(DEFAULT_APP_TAGLINE);
-                    setBrandingNotice('Nama dan tagline dikembalikan ke bawaan JEJAK TARKI. Klik Simpan untuk menerapkan.');
+                    setInputAppCreator(DEFAULT_APP_CREATOR);
+                    setBrandingNotice('Nama, tagline, dan pembuat dikembalikan ke bawaan JEJAK TARKI. Klik Simpan untuk menerapkan.');
                   }}
                   className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
@@ -3969,125 +5391,578 @@ export function AdminDashboardView({
         </div>
       )}
 
-      {/* MODAL: EDIT ALUMNI */}
+      {/* MODAL: EDIT ALUMNI (LENGKAP 32 KOLOM) */}
       {editingAlumni && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveAlumniEdit}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-3xl p-6 space-y-5 max-h-[90vh] overflow-y-auto shadow-2xl"
           >
-            <h3 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
-              Edit Data Alumni · {editingAlumni.nama_lengkap}
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Unit Sekolah Tarakanita
-                </label>
-                <select
-                  value={editingAlumni.unit_sekolah || 'SMA Tarakanita Citra Raya'}
-                  onChange={(e) =>
-                    setEditingAlumni({ ...editingAlumni, unit_sekolah: e.target.value })
-                  }
-                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
-                >
-                  {TARAKANITA_SCHOOL_UNITS.map((unit) => (
-                    <option key={unit} value={unit}>
-                      {unit}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Nama Lengkap
-                </label>
-                <input
-                  required
-                  type="text"
-                  value={editingAlumni.nama_lengkap}
-                  onChange={(e) =>
-                    setEditingAlumni({ ...editingAlumni, nama_lengkap: e.target.value })
-                  }
-                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
-                />
-              </div>
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Nomor WhatsApp / Telepon (bisa awalan 0)
-                </label>
-                <input
-                  type="tel"
-                  value={editingAlumni.no_whatsapp}
-                  onChange={(e) =>
-                    setEditingAlumni({
-                      ...editingAlumni,
-                      no_whatsapp: e.target.value.replace(/[^0-9+\-\s]/g, ''),
-                    })
-                  }
-                  placeholder="0812xxxxxxxx"
-                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
+                    Edit Data Alumni · {editingAlumni.nama_lengkap}
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 font-mono text-[11px] font-semibold text-[#0A2463] dark:text-sky-200">
+                    {editingAlumni.id_alumni}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Perbarui seluruh detail identitas, kontak, studi lanjut, karier, hingga pesan alumni (32 kolom Data_Alumni). Terakhir diperbarui:{' '}
+                  <span className="font-mono">
+                    {editingAlumni.updated_at ? new Date(editingAlumni.updated_at).toLocaleString('id-ID') : '-'}
+                  </span>
+                </p>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Kota Domisili
-                </label>
-                <input
-                  type="text"
-                  value={editingAlumni.kota_domisili}
-                  onChange={(e) =>
-                    setEditingAlumni({ ...editingAlumni, kota_domisili: e.target.value })
-                  }
-                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Status Verifikasi
-                </label>
-                <select
-                  value={editingAlumni.status_verifikasi}
-                  onChange={(e) =>
-                    setEditingAlumni({
-                      ...editingAlumni,
-                      status_verifikasi: e.target.value as AlumniRecord['status_verifikasi'],
-                    })
-                  }
-                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
-                >
-                  <option value="Terverifikasi">Terverifikasi</option>
-                  <option value="Menunggu Verifikasi">Menunggu Verifikasi</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Perguruan Tinggi
-                </label>
-                <input
-                  type="text"
-                  value={editingAlumni.nama_kampus}
-                  onChange={(e) =>
-                    setEditingAlumni({ ...editingAlumni, nama_kampus: e.target.value })
-                  }
-                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Perusahaan / Instansi
-                </label>
-                <input
-                  type="text"
-                  value={editingAlumni.nama_perusahaan}
-                  onChange={(e) =>
-                    setEditingAlumni({ ...editingAlumni, nama_perusahaan: e.target.value })
-                  }
-                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
-                />
+              <button
+                type="button"
+                onClick={() => setEditingAlumni(null)}
+                aria-label="Tutup modal edit"
+                className="min-h-[36px] min-w-[36px] rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 hover:text-[#0A2463] dark:hover:text-white cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Bagian 1: Identitas Pribadi & Asal Sekolah */}
+            <div className="space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#3E92CC] dark:text-sky-300">
+                1. Identitas Pribadi &amp; Sekolah Tarakanita
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Unit Sekolah Tarakanita
+                  </label>
+                  <select
+                    value={editingAlumni.unit_sekolah || 'SMA Tarakanita Citra Raya'}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, unit_sekolah: e.target.value })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    {TARAKANITA_SCHOOL_UNITS.map((unit) => (
+                      <option key={unit} value={unit}>
+                        {unit}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Status Verifikasi
+                  </label>
+                  <select
+                    value={editingAlumni.status_verifikasi}
+                    onChange={(e) =>
+                      setEditingAlumni({
+                        ...editingAlumni,
+                        status_verifikasi: e.target.value as AlumniRecord['status_verifikasi'],
+                      })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="Terverifikasi">Terverifikasi</option>
+                    <option value="Menunggu Verifikasi">Menunggu Verifikasi</option>
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Nama Lengkap *
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={editingAlumni.nama_lengkap}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, nama_lengkap: e.target.value })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Nama Panggilan
+                  </label>
+                  <input
+                    type="text"
+                    value={editingAlumni.nama_panggilan || ''}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, nama_panggilan: e.target.value })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Jenis Kelamin
+                  </label>
+                  <select
+                    value={editingAlumni.jenis_kelamin || 'Laki-laki'}
+                    onChange={(e) =>
+                      setEditingAlumni({
+                        ...editingAlumni,
+                        jenis_kelamin: e.target.value as AlumniRecord['jenis_kelamin'],
+                      })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="Laki-laki">Laki-laki</option>
+                    <option value="Perempuan">Perempuan</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Tempat Lahir
+                  </label>
+                  <input
+                    type="text"
+                    value={editingAlumni.tempat_lahir || ''}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, tempat_lahir: e.target.value })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Tanggal Lahir
+                  </label>
+                  <input
+                    type="date"
+                    value={editingAlumni.tanggal_lahir || ''}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, tanggal_lahir: e.target.value })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Angkatan {!isSuperAdmin && '(Terkunci PIC)'}
+                  </label>
+                  <select
+                    disabled={!isSuperAdmin}
+                    value={editingAlumni.angkatan}
+                    onChange={(e) => {
+                      const nextAng = Number(e.target.value);
+                      const matched = ANGKATAN_LIST.find((a) => a.angkatan === nextAng);
+                      setEditingAlumni({
+                        ...editingAlumni,
+                        angkatan: nextAng,
+                        tahun_lulus: matched ? matched.tahunLulus : editingAlumni.tahun_lulus,
+                      });
+                    }}
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl disabled:opacity-60"
+                  >
+                    {ANGKATAN_LIST.map((item) => (
+                      <option key={item.angkatan} value={item.angkatan}>
+                        Angkatan {item.angkatan} ({item.tahunLulus})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Tahun Lulus
+                  </label>
+                  <input
+                    type="number"
+                    min={1980}
+                    max={2040}
+                    readOnly={!isSuperAdmin}
+                    value={editingAlumni.tahun_lulus}
+                    onChange={(e) =>
+                      setEditingAlumni({
+                        ...editingAlumni,
+                        tahun_lulus: Number(e.target.value) || editingAlumni.tahun_lulus,
+                      })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums read-only:opacity-60"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Jurusan / Peminatan
+                  </label>
+                  <select
+                    value={editingAlumni.jurusan_sma || 'IPA'}
+                    onChange={(e) =>
+                      setEditingAlumni({
+                        ...editingAlumni,
+                        jurusan_sma: e.target.value as AlumniRecord['jurusan_sma'],
+                      })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="IPA">IPA</option>
+                    <option value="IPS">IPS</option>
+                    <option value="Bahasa">Bahasa</option>
+                    <option value="Kurikulum Merdeka">Kurikulum Merdeka</option>
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    URL Foto Profil (Opsional)
+                  </label>
+                  <input
+                    type="url"
+                    value={editingAlumni.foto_url || ''}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, foto_url: e.target.value })
+                    }
+                    placeholder="https://..."
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-xs"
+                  />
+                </div>
               </div>
             </div>
-            <div className="flex justify-end gap-2 pt-2">
+
+            {/* Bagian 2: Kontak, Domisili & Media Sosial */}
+            <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#3E92CC] dark:text-sky-300">
+                2. Kontak, Domisili &amp; Media Sosial
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Nomor WhatsApp / Telepon (bisa awalan 0)
+                  </label>
+                  <input
+                    type="tel"
+                    value={editingAlumni.no_whatsapp || ''}
+                    onChange={(e) =>
+                      setEditingAlumni({
+                        ...editingAlumni,
+                        no_whatsapp: e.target.value.replace(/[^0-9+\-\s]/g, ''),
+                      })
+                    }
+                    placeholder="0812xxxxxxxx"
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    value={editingAlumni.email || ''}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, email: e.target.value })
+                    }
+                    placeholder="nama@email.com"
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Privasi Kontak
+                  </label>
+                  <select
+                    value={editingAlumni.privasi_kontak || 'Hanya Admin Sekolah'}
+                    onChange={(e) =>
+                      setEditingAlumni({
+                        ...editingAlumni,
+                        privasi_kontak: e.target.value as AlumniRecord['privasi_kontak'],
+                      })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="Tampilkan ke Alumni">Tampilkan ke Alumni</option>
+                    <option value="Hanya Admin Sekolah">Hanya Admin Sekolah</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Kota Domisili
+                  </label>
+                  <input
+                    type="text"
+                    value={editingAlumni.kota_domisili || ''}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, kota_domisili: e.target.value })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Negara Domisili
+                  </label>
+                  <input
+                    type="text"
+                    value={editingAlumni.negara_domisili || 'Indonesia'}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, negara_domisili: e.target.value })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Instagram Handle
+                  </label>
+                  <input
+                    type="text"
+                    value={editingAlumni.instagram_handle || ''}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, instagram_handle: e.target.value })
+                    }
+                    placeholder="@username"
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    LinkedIn URL
+                  </label>
+                  <input
+                    type="url"
+                    value={editingAlumni.linkedin_url || ''}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, linkedin_url: e.target.value })
+                    }
+                    placeholder="https://linkedin.com/in/..."
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-xs"
+                  />
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Alamat Lengkap (Privat Admin/PIC)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={editingAlumni.alamat_lengkap || ''}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, alamat_lengkap: e.target.value })
+                    }
+                    className="w-full p-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl resize-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Bagian 3: Tracer Study, Karier & Mentoring */}
+            <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[#3E92CC] dark:text-sky-300">
+                3. Tracer Study Pendidikan Lanjutan, Karier &amp; Mentoring
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Status Studi Lanjutan
+                  </label>
+                  <select
+                    value={editingAlumni.status_studi || 'Tidak Kuliah'}
+                    onChange={(e) =>
+                      setEditingAlumni({
+                        ...editingAlumni,
+                        status_studi: e.target.value as AlumniRecord['status_studi'],
+                      })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="Tidak Kuliah">Tidak Kuliah</option>
+                    <option value="D3">D3</option>
+                    <option value="S1">S1</option>
+                    <option value="S2">S2</option>
+                    <option value="S3">S3</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Perguruan Tinggi
+                  </label>
+                  <input
+                    type="text"
+                    value={editingAlumni.nama_kampus || ''}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, nama_kampus: e.target.value })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Jalur Masuk Kuliah
+                  </label>
+                  <select
+                    value={editingAlumni.jalur_masuk || '-'}
+                    onChange={(e) =>
+                      setEditingAlumni({
+                        ...editingAlumni,
+                        jalur_masuk: e.target.value as AlumniRecord['jalur_masuk'],
+                      })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="-">-</option>
+                    <option value="SNBP">SNBP</option>
+                    <option value="SNBT">SNBT</option>
+                    <option value="Mandiri">Mandiri</option>
+                    <option value="Beasiswa">Beasiswa</option>
+                    <option value="Kedinasan">Kedinasan</option>
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Fakultas &amp; Program Studi
+                  </label>
+                  <input
+                    type="text"
+                    value={editingAlumni.fakultas_prodi || ''}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, fakultas_prodi: e.target.value })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Status Aktivitas Saat Ini
+                  </label>
+                  <select
+                    value={editingAlumni.status_aktivitas || 'Bekerja'}
+                    onChange={(e) =>
+                      setEditingAlumni({
+                        ...editingAlumni,
+                        status_aktivitas: e.target.value as AlumniRecord['status_aktivitas'],
+                      })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="Bekerja">Bekerja</option>
+                    <option value="Wirausaha">Wirausaha</option>
+                    <option value="Studi Lanjut">Studi Lanjut</option>
+                    <option value="Ibu Rumah Tangga">Ibu Rumah Tangga</option>
+                    <option value="Mencari Kerja">Mencari Kerja</option>
+                    <option value="Pensiun">Pensiun</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Bidang Industri / Profesi
+                  </label>
+                  <input
+                    type="text"
+                    value={editingAlumni.bidang_industri || ''}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, bidang_industri: e.target.value })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Jabatan / Posisi
+                  </label>
+                  <input
+                    type="text"
+                    value={editingAlumni.jabatan_posisi || ''}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, jabatan_posisi: e.target.value })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Perusahaan / Instansi / Usaha
+                  </label>
+                  <input
+                    type="text"
+                    value={editingAlumni.nama_perusahaan || ''}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, nama_perusahaan: e.target.value })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Waktu Tunggu Kerja
+                  </label>
+                  <select
+                    value={editingAlumni.waktu_tunggu_kerja || '-'}
+                    onChange={(e) =>
+                      setEditingAlumni({
+                        ...editingAlumni,
+                        waktu_tunggu_kerja: e.target.value as AlumniRecord['waktu_tunggu_kerja'],
+                      })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="-">-</option>
+                    <option value="< 3 bulan">&lt; 3 bulan</option>
+                    <option value="3–6 bulan">3–6 bulan</option>
+                    <option value="> 6 bulan">&gt; 6 bulan</option>
+                    <option value="Setelah lulus kuliah">Setelah lulus kuliah</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Bersedia Jadi Mentor?
+                  </label>
+                  <select
+                    value={editingAlumni.bersedia_mentor || 'Belum Saat Ini'}
+                    onChange={(e) =>
+                      setEditingAlumni({
+                        ...editingAlumni,
+                        bersedia_mentor: e.target.value as AlumniRecord['bersedia_mentor'],
+                      })
+                    }
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="Ya">Ya</option>
+                    <option value="Belum Saat Ini">Belum Saat Ini</option>
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Kesan &amp; Pesan untuk Sekolah Tarakanita
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={editingAlumni.kesan_pesan || ''}
+                    onChange={(e) =>
+                      setEditingAlumni({ ...editingAlumni, kesan_pesan: e.target.value })
+                    }
+                    className="w-full p-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl resize-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setEditingAlumni(null)}
@@ -4114,8 +5989,17 @@ export function AdminDashboardView({
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl"
           >
             <h3 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
-              {agendaForm.info_id ? 'Edit Pengumuman Reuni' : 'Buat Pengumuman Reuni'}
+              {agendaForm.info_id
+                ? 'Edit Pengumuman Reuni'
+                : isSuperAdmin
+                ? 'Buat Pengumuman Reuni'
+                : 'Usulkan Pengumuman Reuni (Butuh Persetujuan Admin)'}
             </h3>
+            {!isSuperAdmin && (
+              <p className="text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl px-3 py-2">
+                Pengumuman yang diajukan Koordinator Angkatan otomatis berstatus <strong>Menunggu Persetujuan</strong> sampai disetujui oleh Super Admin.
+              </p>
+            )}
             <div className="space-y-3 text-sm">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -5059,6 +6943,226 @@ export function AdminDashboardView({
                 >
                   <FileText className="w-3.5 h-3.5" />
                   <span>Unduh PDF A4 Sekarang</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: PILIH KOORDINATOR & GENERATE AKUN ALUMNI (SUPER ADMIN ONLY) */}
+      {koordinatorPickerOpen && isSuperAdmin && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl w-full p-6 space-y-4 shadow-2xl max-h-[90vh] flex flex-col">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div>
+                <h3 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100 flex items-center gap-2">
+                  <UserPlus className="w-5 h-5 text-[#3E92CC]" />
+                  <span>Pilih Alumni untuk Dijadikan Koordinator Angkatan</span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Pilih siapa saja alumni yang akan dibuatkan akun <strong>Koordinator Angkatan</strong>. Alumni yang sudah bertanda <strong>Sudah Punya Akun</strong> (Koordinator / Super Admin) otomatis terkunci dan dilewati. Sandi awal: <code className="font-mono font-semibold text-[#0A2463] dark:text-sky-200">tarki123</code>.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setKoordinatorPickerOpen(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg cursor-pointer"
+                aria-label="Tutup pemilih koordinator"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <input
+                type="search"
+                value={pickerSearch}
+                onChange={(e) => setPickerSearch(e.target.value)}
+                placeholder="Cari nama / email alumni..."
+                className="min-h-[38px] px-3 text-xs bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC]"
+              />
+              <select
+                value={pickerUnit}
+                onChange={(e) => setPickerUnit(e.target.value)}
+                className="min-h-[38px] px-2.5 text-xs bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+              >
+                <option value="ALL">Semua Unit Sekolah</option>
+                {TARAKANITA_SCHOOL_UNITS.map((u) => (
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={pickerAngkatan}
+                onChange={(e) => setPickerAngkatan(e.target.value)}
+                className="min-h-[38px] px-2.5 text-xs bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+              >
+                <option value="ALL">Semua Angkatan</option>
+                {ANGKATAN_LIST.map((x) => (
+                  <option key={x.angkatan} value={String(x.angkatan)}>
+                    Angkatan {x.angkatan}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={pickerFilterMode}
+                onChange={(e) =>
+                  setPickerFilterMode(e.target.value as 'all' | 'unregistered' | 'registered')
+                }
+                className="min-h-[38px] px-2.5 text-xs bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+              >
+                <option value="unregistered">Belum Punya Akun ({eligibleAlumniCount})</option>
+                <option value="all">Semua Alumni ({scopedAlumniList.length})</option>
+                <option value="registered">Sudah Punya Akun ({registeredAlumniCount})</option>
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const eligibleIds = pickerFilteredAlumni
+                      .filter(
+                        (a) =>
+                          a.email &&
+                          /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.email.trim()) &&
+                          !accountByEmailMap.has(a.email.toLowerCase().trim())
+                      )
+                      .map((a) => a.id_alumni);
+                    setPickerSelectedIds((prev) => Array.from(new Set([...prev, ...eligibleIds])));
+                  }}
+                  className="text-[#3E92CC] hover:underline font-semibold cursor-pointer"
+                >
+                  Pilih Semua Eligible di Daftar ({pickerFilteredAlumni.filter((a) => a.email && !accountByEmailMap.has(a.email.toLowerCase().trim())).length})
+                </button>
+                {pickerSelectedIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPickerSelectedIds([])}
+                    className="text-slate-500 hover:underline cursor-pointer"
+                  >
+                    Bersihkan Pilihan ({pickerSelectedIds.length})
+                  </button>
+                )}
+              </div>
+              <span className="text-slate-500 dark:text-slate-400 tabular-nums">
+                Menampilkan {pickerFilteredAlumni.length} alumni
+              </span>
+            </div>
+
+            <div className="overflow-y-auto flex-1 border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
+              {pickerFilteredAlumni.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                  Tidak ada data alumni sesuai filter di atas.
+                </div>
+              ) : (
+                pickerFilteredAlumni.map((item) => {
+                  const emailKey = String(item.email || '').toLowerCase().trim();
+                  const existingAcc = emailKey ? accountByEmailMap.get(emailKey) : undefined;
+                  const hasValidEmail = Boolean(
+                    emailKey && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailKey)
+                  );
+                  const disabled = Boolean(existingAcc) || !hasValidEmail;
+                  const isSelected = pickerSelectedIds.includes(item.id_alumni);
+
+                  return (
+                    <label
+                      key={item.id_alumni}
+                      className={`flex items-center justify-between gap-3 px-4 py-2.5 text-xs transition-colors ${
+                        disabled
+                          ? 'bg-slate-50/70 dark:bg-slate-800/40 opacity-80 cursor-not-allowed'
+                          : isSelected
+                          ? 'bg-sky-50/80 dark:bg-sky-950/40 cursor-pointer'
+                          : 'hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <input
+                          type="checkbox"
+                          disabled={disabled}
+                          checked={isSelected}
+                          onChange={() => {
+                            if (disabled) return;
+                            setPickerSelectedIds((prev) =>
+                              prev.includes(item.id_alumni)
+                                ? prev.filter((id) => id !== item.id_alumni)
+                                : [...prev, item.id_alumni]
+                            );
+                          }}
+                          className="w-4 h-4 rounded border-slate-300 text-[#0A2463] shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-semibold text-[#0A2463] dark:text-sky-100 truncate">
+                            {item.nama_lengkap}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            {item.unit_sekolah} · Angkatan {item.angkatan} ·{' '}
+                            <span className="font-mono">{item.email || 'Email kosong'}</span>
+                          </p>
+                        </div>
+                      </div>
+                      <div className="shrink-0">
+                        {existingAcc ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800">
+                            <ShieldCheck className="w-3 h-3" />
+                            <span>Sudah Punya Akun ({existingAcc.role})</span>
+                          </span>
+                        ) : !hasValidEmail ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                            Email Belum Valid
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 dark:bg-sky-950/50 text-[#0A2463] dark:text-sky-200 border border-sky-200 dark:border-sky-800">
+                            Siap Jadi Koordinator
+                          </span>
+                        )}
+                      </div>
+                    </label>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Terpilih: <strong className="text-[#0A2463] dark:text-sky-100">{pickerSelectedIds.length}</strong> calon Koordinator Angkatan
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setKoordinatorPickerOpen(false)}
+                  className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={generatingAccounts || pickerSelectedIds.length === 0}
+                  onClick={() => {
+                    const targets = scopedAlumniList.filter((a) =>
+                      pickerSelectedIds.includes(a.id_alumni)
+                    );
+                    void handleGenerateAlumniAccounts(targets, true);
+                  }}
+                  className="min-h-[40px] px-5 rounded-xl bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  {generatingAccounts ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <UserPlus className="w-4 h-4" />
+                  )}
+                  <span>
+                    {generatingAccounts
+                      ? 'Membuat Akun...'
+                      : `Buat Akun Koordinator (${pickerSelectedIds.length})`}
+                  </span>
                 </button>
               </div>
             </div>

@@ -18,11 +18,14 @@ import {
   AuthSession,
   fetchPublicData,
   formatSpreadsheetOpenUrl,
+  getAlumniSortLocal,
   getAutoSyncEnabled,
   getDirektoriGroupByUnit,
   getEmailNotifEnabled,
   getGasUrl,
+  getMinimizedSheetTabsLocal,
   getPdfExportColumns,
+  getSheetsBlueprintMinimizedLocal,
   getSpreadsheetUrl,
   getThemeModeLocal,
   linkSpreadsheetToGas,
@@ -219,13 +222,20 @@ export function GoogleSheetsModal({
             'Standar',
             'Sistem',
             nowIso,
+            'Disetujui',
           ]);
         });
       } else if (sheet.tabName === 'Pengaturan') {
         const branding = getStoredBranding();
+        const minTabsList = Object.entries(getMinimizedSheetTabsLocal())
+          .filter(([, v]) => Boolean(v))
+          .map(([k]) => k)
+          .join(',');
+        const alumniSort = getAlumniSortLocal();
         rows.push(
           ['app_name', branding.appName, 'Judul utama aplikasi di header & dokumen', nowIso],
           ['app_tagline', branding.appTagline, 'Tagline resmi aplikasi di bawah logo', nowIso],
+          ['app_creator', branding.appCreator, 'Nama pembuat / pengembang resmi aplikasi', nowIso],
           ['app_logo_url', branding.logoUrl, 'URL atau data gambar logo aplikasi', nowIso],
           ['app_banner_url', branding.bannerUrl, 'URL atau data gambar banner utama Beranda', nowIso],
           [
@@ -259,6 +269,30 @@ export function GoogleSheetsModal({
             nowIso,
           ],
           [
+            'sheets_blueprint_minimized',
+            getSheetsBlueprintMinimizedLocal() ? 'true' : 'false',
+            'Status minimize bagian Struktur 5 Tab Google Sheets di tab Database',
+            nowIso,
+          ],
+          [
+            'minimized_sheet_tabs',
+            minTabsList,
+            'Daftar nama tab pada Struktur 5 Tab Google Sheets yang diminimize',
+            nowIso,
+          ],
+          [
+            'alumni_sort_key',
+            alumniSort.key,
+            'Kolom pengurutan default tabel Data Alumni',
+            nowIso,
+          ],
+          [
+            'alumni_sort_dir',
+            alumniSort.dir,
+            'Arah pengurutan default tabel Data Alumni (asc / desc)',
+            nowIso,
+          ],
+          [
             'spreadsheet_url',
             spreadsheetUrlInput.trim() || getSpreadsheetUrl(),
             'Tautan Google Spreadsheet database aktif',
@@ -270,7 +304,7 @@ export function GoogleSheetsModal({
             'Link Web App Google Apps Script (/exec atau shortlink)',
             nowIso,
           ],
-          ['code_gs_version', '2.17.0', 'Versi skrip backend Google Apps Script aktif', nowIso],
+          ['code_gs_version', '2.21.0', 'Versi skrip backend Google Apps Script aktif', nowIso],
           ['last_sync_at', '', 'Waktu sinkronisasi database terakhir (ISO)', nowIso],
           ['last_sync_by', '', 'Nama pengurus terakhir yang menyinkronkan database', nowIso]
         );
@@ -305,7 +339,7 @@ export function GoogleSheetsModal({
                 Database
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Pengaturan koneksi Google Spreadsheet &amp; Google Apps Script (<code>Code.gs v2.17.0</code>) untuk sinkronisasi penuh 5 tab.
+                Pengaturan koneksi Google Spreadsheet &amp; Google Apps Script (<code>Code.gs v2.21.0</code>) untuk sinkronisasi penuh 5 tab.
               </p>
             </div>
           </div>

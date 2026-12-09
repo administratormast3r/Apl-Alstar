@@ -19,6 +19,7 @@ interface AlumniDistributionChartsProps {
   onSelectUnit?: (unit: string) => void;
   compact?: boolean;
   scopeNote?: string;
+  hideEmptyUnitsToggle?: boolean;
 }
 
 interface ChartPoint {
@@ -75,6 +76,7 @@ export function AlumniDistributionCharts({
   onSelectUnit,
   compact = false,
   scopeNote,
+  hideEmptyUnitsToggle = false,
 }: AlumniDistributionChartsProps) {
   const { isDark } = useTheme();
   const [showAllUnits, setShowAllUnits] = useState(false);
@@ -183,8 +185,11 @@ export function AlumniDistributionCharts({
     };
   }, [alumni]);
 
-  const displayedUnitData =
-    showAllUnits || activeUnitData.length === 0 ? allUnitData : activeUnitData;
+  const displayedUnitData = hideEmptyUnitsToggle
+    ? activeUnitData
+    : showAllUnits || activeUnitData.length === 0
+      ? allUnitData
+      : activeUnitData;
 
   const gridStroke = isDark ? '#1E293B' : '#E2E8F0';
   const tickColor = isDark ? '#CBD5E1' : '#475569';
@@ -309,22 +314,26 @@ export function AlumniDistributionCharts({
                     Persebaran Alumni per Unit Sekolah
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                    {activeUnitData.length} dari {allUnitData.length} unit Tarakanita terisi data
+                    {hideEmptyUnitsToggle
+                      ? `${activeUnitData.length} unit sekolah terisi dalam cakupan ini`
+                      : `${activeUnitData.length} dari ${allUnitData.length} unit Tarakanita terisi data`}
                   </p>
                 </div>
               </div>
 
-              {activeUnitData.length > 0 && activeUnitData.length < allUnitData.length && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllUnits((v) => !v)}
-                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0A2463] dark:text-sky-200 hover:border-[#3E92CC] cursor-pointer transition-colors"
-                >
-                  {showAllUnits
-                    ? `Hanya Unit Terisi (${activeUnitData.length})`
-                    : `Semua Unit (${allUnitData.length})`}
-                </button>
-              )}
+              {!hideEmptyUnitsToggle &&
+                activeUnitData.length > 0 &&
+                activeUnitData.length < allUnitData.length && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllUnits((v) => !v)}
+                    className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0A2463] dark:text-sky-200 hover:border-[#3E92CC] cursor-pointer transition-colors"
+                  >
+                    {showAllUnits
+                      ? `Hanya Unit Terisi (${activeUnitData.length})`
+                      : `Semua Unit (${allUnitData.length})`}
+                  </button>
+                )}
             </div>
 
             <div className="w-full flex-1" style={{ height: unitChartHeight }}>

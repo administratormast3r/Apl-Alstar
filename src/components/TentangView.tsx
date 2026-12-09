@@ -24,7 +24,7 @@ interface TentangViewProps {
 }
 
 export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }: TentangViewProps) {
-  const { appName, appTagline } = useBranding();
+  const { appName, appCreator } = useBranding();
   const pillars = [
     {
       title: 'Compassion',
@@ -61,18 +61,18 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
     },
     {
       icon: FileSpreadsheet,
-      title: 'Tabel 10 Baris, Bulk Edit & Ekspor PDF',
-      desc: 'Tabel dashboard dibatasi 10 baris per halaman dengan pengurutan kolom (sorting), dilengkapi aksi massal Bulk Edit, Ekspor ke PDF, Hapus Terpilih, PDF Data Diri per alumni, serta ekspor Excel (.xlsx) & Cetak PDF.',
+      title: 'Tabel 10 Baris, Edit 32 Kolom, Pilih Koordinator & Ekspor PDF',
+      desc: 'Tabel Data Alumni dibatasi 10 baris per halaman dengan pengurutan kolom, tombol Edit langsung (form lengkap 32 kolom) di sebelah dropdown Action CRUD, penanda status akun ("Sudah Punya Akun"), serta pemilih selektif "Pilih Koordinator / Generate Akun" langsung dari Data Alumni yang otomatis melewati alumni yang sudah menjadi Koordinator/Admin.',
     },
     {
       icon: Database,
-      title: 'Menu Database 5 Tab & Sinkronisasi Penuh (v2.17.0)',
-      desc: 'Integrasi fleksibel Mode Lokal maupun menu Database dengan Google Sheets & Apps Script Code.gs v2.17.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 12 kolom, Kategori_Agenda 5 kolom, Pengaturan 14 kunci). Mendukung Kirim & Tarik Data dua arah untuk seluruh data hingga detail terkecil: logo, nama & tagline, gambar banner, preferensi kolom PDF A4, tema terang/gelap, mode direktori, notifikasi email, auto-sync 10 menit, tautan URL database, audit sync, serta Backup & Restore JSON lengkap.',
+      title: 'Menu Database 5 Tab (Minimize) & Sinkronisasi Penuh (v2.22.0)',
+      desc: 'Eksklusif untuk Super Admin: integrasi Mode Lokal maupun menu Database dengan Google Sheets & Code.gs v2.22.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom + status persetujuan, Kategori_Agenda 6 kolom + status persetujuan, Pengaturan 19 kunci). Panel Struktur 5 Tab Google Sheets dapat di-minimize/tampilkan per bagian maupun per tab, serta mendukung Kirim & Tarik Data dua arah untuk seluruh detail terkecil: branding, app_creator, banner, kolom PDF A4, tema, mode direktori, status minimize 5 tab, pengurutan tabel alumni, notifikasi, auto-sync, URL database, usulan & persetujuan agenda, tombol Isi Contoh Data (2/Sekolah), serta Backup & Restore JSON.',
     },
     {
       icon: ShieldCheck,
-      title: 'Kontrol Akses Pengurus & Setup Admin Database',
-      desc: 'Pemisahan kewenangan Super Admin dan Koordinator Angkatan (PIC). Ketika koneksi database berhasil disimpan lewat Simpan Link GS, aplikasi otomatis menarik data terbaru lalu keluar dari akun agar login memakai akun database (atau diarahkan membuat Super Admin pertama bila tab Users masih kosong). Sedangkan tombol Tarik Data Dari Database menarik pembaruan data tanpa keluar akun.',
+      title: 'Scoping Ketat Unit Sekolah Koordinator, Filter & Bulk Akun, serta Tukar Pengguna',
+      desc: 'Koordinator Angkatan dibatasi ketat per Unit Sekolah dan Angkatan: hanya melihat, memfilter, mengedit, dan mengonfirmasi alumni sesuai unit sekolah yang sama dan angkatan binaannya sendiri (contoh: Koordinator SMA Tarakanita Gading Serpong hanya berwenang atas alumni SMA Tarakanita Gading Serpong; unit sekolah dan angkatan lain otomatis disembunyikan); mengajukan pengumuman & kategori agenda dengan persetujuan Super Admin; serta tidak mengakses Database, Pengaturan Tampilan, Backup/Restore JSON, ataupun tombol Kirim/Tarik Data. Di Manajemen Akun PIC, tersedia Filter Bar (nama/email/unit/peran/status), seleksi massal dengan Bulk Edit & Hapus Terpilih, badge visual Unit Sekolah & Angkatan yang terpisah rapi, serta khusus Super Admin tersedia tombol Login untuk langsung bertukar pengguna ke akun Koordinator Angkatan atau Admin aktif lainnya.',
     },
     {
       icon: Lock,
@@ -197,10 +197,10 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
             Pengembang &amp; Pembuat Sistem
           </span>
           <h3 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white">
-            Antonius Seno Pratomo, S.Kom.
+            {appCreator}
           </h3>
           <p className="text-xs sm:text-sm text-sky-200 max-w-xl leading-relaxed">
-            Inisiator, perancang arsitektur sistem, dan pengembang platform <strong>JEJAK TARKI</strong> (Sistem Pendataan, Tracer Study &amp; Jejaring Alumni Sekolah Yayasan Tarakanita).
+            Inisiator, perancang arsitektur sistem, dan pengembang platform <strong>{appName}</strong> (Sistem Pendataan, Tracer Study &amp; Jejaring Alumni Sekolah Yayasan Tarakanita).
           </p>
         </div>
         <div className="shrink-0 relative z-10">

@@ -1,6 +1,6 @@
 # JEJAK TARKI — Jejaring & Tracer Study Alumni Sekolah Yayasan Tarakanita
 
-**JEJAK TARKI** adalah aplikasi web pendataan, *tracer study*, dan jejaring resmi alumni lintas angkatan untuk **13 unit Sekolah Yayasan Tarakanita** (dari Angkatan ke-1 hingga angkatan terbaru). Aplikasi mendukung mode demo lokal (`localStorage`) maupun integrasi penuh dua arah dengan menu **Database** (**Google Sheets 5 Tab** + **Google Apps Script `Code.gs v2.17.0`**).
+**JEJAK TARKI** adalah aplikasi web pendataan, *tracer study*, dan jejaring resmi alumni lintas angkatan untuk **13 unit Sekolah Yayasan Tarakanita** (dari Angkatan ke-1 hingga angkatan terbaru). Dikembangkan oleh **Antonius Seno Pratomo, S.Kom.** Aplikasi mendukung mode demo lokal (`localStorage`) maupun integrasi penuh dua arah dengan menu **Database** (**Google Sheets 5 Tab** + **Google Apps Script `Code.gs v2.22.0`**).
 
 ---
 
@@ -34,27 +34,39 @@
 - Fitur **Cek Status & Muat Data** berdasarkan Email atau Nomor WhatsApp agar alumni dapat memperbarui data tanpa membuat baris duplikat.
 - Mendukung pengiriman email konfirmasi otomatis apabila diaktifkan oleh Admin.
 
-### 3. Dashboard Pengurus (RBAC: Super Admin & Koordinator Angkatan / PIC)
+### 3. Dashboard Pengurus (RBAC Ketat: Super Admin & Koordinator Angkatan / PIC)
+- **Pembatasan Ketat Hak Akses Koordinator Angkatan (Unit Sekolah Scoping & `angkatan_pic`)**:
+  - **Cakupan Unit Sekolah & Satu Angkatan Penuh**: Ketika Koordinator Angkatan login (misalnya Koordinator SMA Tarakanita Gading Serpong Angkatan 10), halaman **Data Alumni**, KPI, grafik Recharts, filter unit sekolah, serta **Antrean Konfirmasi** hanya menampilkan, mengedit, dan mengonfirmasi data alumni dari **unit sekolah yang sama** dan angkatan binaannya sendiri (contoh: Koordinator SMA Tarakanita Gading Serpong hanya berwenang atas alumni SMA Tarakanita Gading Serpong; unit sekolah lain dan angkatan lain disembunyikan).
+  - **Usulan Pengumuman & Kategori dengan Persetujuan Admin**: Koordinator Angkatan dapat mengajukan pengumuman reuni maupun kategori agenda baru, dengan status otomatis **`Menunggu Persetujuan`** hingga disetujui oleh **Super Admin** (halaman publik Beranda & Agenda hanya menayangkan status **`Disetujui`**).
+  - **Menu & Kontrol Eksklusif Super Admin**: Akun Koordinator tidak dapat mengakses tab **`Database`**, **`Pengaturan Tampilan`**, **`Manajemen Akun PIC`**, serta tombol **`Backup JSON`** dan **`Restore JSON`** (di header Koordinator hanya tersedia tombol **`Segarkan`** dan **`Keluar`**). Pada bilah sinkronisasi, Koordinator hanya melihat **info status Auto-Kirim 10 Menit** dan waktu sinkron terakhir (tombol **`Kirim Data Ke Database`**, **`Tarik Data Dari Database`**, toggle Auto-Kirim, dan sakelar Notifikasi Email eksklusif untuk **Super Admin**).
 - **Visualisasi Grafik Persebaran Alumni (Recharts)**: Tab **Data Alumni** menampilkan grafik batang interaktif persebaran alumni berdasarkan **Angkatan** dan **Unit Sekolah** lengkap dengan rincian status verifikasi, studi lanjut, dan karier.
-- **Seluruh Tabel Maksimal 10 Data & Header Dapat Diurutkan**: Tabel **Data Alumni**, **Manajemen Akun PIC / Users**, serta tabel skema **`Database`** dibatasi maksimal **10 baris per halaman** dengan navigasi halaman serta **header kolom yang dapat diklik untuk mengurutkan** (*ascending/descending*).
+- **Seluruh Tabel Maksimal 10 Data, Tombol Edit Langsung (32 Kolom), Dropdown Action CRUD & Header Dapat Diurutkan**: Tabel **Data Alumni**, **Manajemen Akun PIC / Users**, serta tabel skema **`Database`** dibatasi maksimal **10 baris per halaman** dengan navigasi halaman serta **header kolom yang dapat diklik untuk mengurutkan** (*ascending/descending*, urutan kolom Data Alumni tersimpan otomatis ke database). Pada kolom aksi tabel Data Alumni tersedia tombol **`Edit`** langsung (membuka form edit lengkap **32 kolom** alumni dengan penguncian `Angkatan` & `Tahun Lulus` bagi Koordinator Angkatan) tepat di sebelah **Dropdown Action CRUD** (*Detail Lengkap*, *Ubah Data*, *Verifikasi & Setujui*, *Unduh PDF A4*, *Jadikan Koordinator Angkatan* khusus Super Admin, dan *Hapus Data*).
+- **Pilih Koordinator Selektif & Penanda Akun Alumni (Lewati Akun Yang Sudah Ada)**: Di halaman **Data Alumni** (khusus **Super Admin**), alumni yang sudah memiliki akun Koordinator/Super Admin diberi tanda badge **`Sudah Punya Akun`**. Tersedia tombol **`Pilih Koordinator / Generate Akun`** (jendela pemilih selektif dengan filter Unit, Angkatan, dan status akun), **`Generate Cepat`**, **`Jadikan Koordinator`** di bilah seleksi massal, serta **`Jadikan Koordinator Angkatan`** pada dropdown aksi baris — seluruh alumni yang sudah memiliki akun (`role: Koordinator Angkatan` / `Super Admin`) **otomatis dilewati** tanpa menimpa akun lama (sandi awal akun baru: `tarki123`).
+- **Tabel Pengguna (Users): Filter Bar, Checkbox, Bulk Edit & Bulk Hapus, serta Badge Unit Sekolah**:
+  - **Filter Bar Lengkap**: Pencarian teks (nama/email/unit), dropdown **Peran** (`Super Admin`, `Koordinator Angkatan`), dropdown **Unit Sekolah** (13 unit Tarakanita), dropdown **Status Akun** (`Aktif`, `Nonaktif`), serta tombol **`Reset Filter`**.
+  - **Bilah Tindakan Massal (Bulk Action Bar)**: Muncul otomatis saat akun dicentang, menyediakan tombol **`Bulk Edit (N)`** (mengubah peran, unit sekolah, angkatan PIC, dan status secara serentak) dan **`Hapus Terpilih (N)`** dengan proteksi sistem (akun sesi aktif tidak dapat dihapus dan minimal satu Super Admin aktif selalu dipertahankan).
+  - **Tampilan Terpisah Rapi & Tombol Aksi 2x2**: Kolom **Unit Sekolah** dan **Cakupan Angkatan** tampil dalam badge visual tersendiri yang mudah dibedakan, dengan tombol aksi tertata dalam grid 2x2 (Login bertukar pengguna, Edit, Reset Sandi, dan Hapus).
 - **Aksi Massal Berbasis Checkbox di Data Alumni**:
-  - **`Bulk Edit`**: Memperbarui banyak data alumni terpilih sekaligus (Unit Sekolah, Status Verifikasi, Angkatan, Tahun Lulus, Status Studi, Status Aktivitas, atau Kota Domisili).
+  - **`Bulk Edit`**: Memperbarui banyak data alumni terpilih sekaligus (Unit Sekolah, Status Verifikasi, Jurusan, Status Studi, Status Aktivitas, Kesediaan Mentor, atau Kota Domisili).
+  - **`Jadikan Koordinator`** *(khusus Super Admin)*: Mengangkat alumni yang dicentang menjadi Koordinator Angkatan (melewati email yang sudah punya akun).
   - **`Ekspor ke PDF`**: Menghasilkan laporan rekapitulasi PDF khusus data alumni terpilih.
   - **`Hapus Terpilih`**: Menghapus banyak baris alumni sekaligus dengan dialog konfirmasi aman.
-- **Ekspor Data Alumni & PDF Data Diri**: Toolbar Data Alumni menyediakan **`Unduh Excel (.xlsx)`** (3-sheet: Data Lengkap, Statistik Akreditasi, Rekap per Angkatan) dan **`Cetak PDF`**, serta tombol **`PDF Data Diri`** di setiap baris tabel dan jendela Detail Alumni (sedangkan pengunjung publik dapat mengunduh **`Unduh Profil PDF`**).
-- **Backup & Restore Database Manual (`.json`) di Header Dashboard**: Tombol **`Backup (.json)`** dan **`Restore JSON`** (mencakup data alumni, agenda reuni, kategori agenda kustom, akun pengguna Super Admin, branding aplikasi, tautan database & pengaturan notifikasi/auto-sync, dengan pilihan mode **Gabung** atau **Timpa** serta opsi sinkronisasi ke Google Sheets) tersedia di bilah kontrol atas Dashboard.
-- **Kelola Agenda & Kategori Kustom (Tersimpan di Database)**: Selain 5 kategori standar (*Reuni Akbar*, *Reuni Angkatan*, *Bakti Sosial*, *Jejaring Bisnis & Karir*, *Info Sekolah*), pengurus dapat **menambah maupun menghapus kategori agenda kustom** yang otomatis disimpan ke tab **`Kategori_Agenda`** di Google Sheets serta muncul pada formulir agenda dan filter tab publik **Papan Info & Agenda Reuni**.
-- **Antrean Konfirmasi Alumni Baru**: Verifikasi satuan, verifikasi massal (`Konfirmasi Semua`), kirim sapaan WhatsApp, serta unduh **`PDF`** biodata alumni.
-- **Manajemen Akun PIC & Atur Sandi**: Kontrol akun koordinator per angkatan serta tombol **`Atur Sandi`** bila akun lama belum memiliki catatan sandi.
-- **Sinkronisasi Penuh Tab `Database` (`Code.gs v2.17.0` · 5 Tab) & Auto-Kirim 10 Menit**:
-  - **`Kirim Data Ke Database`** & **`Tarik Data Dari Database`** menyelaraskan seluruh data hingga detail terkecil di 5 tab: `Data_Alumni` (32 kolom), `Users` (10 kolom termasuk `unit_sekolah` & metadata akun), `Info_Reuni` (12 kolom termasuk gambar/poster & unit sekolah), `Kategori_Agenda` (5 kolom), serta seluruh 14 kunci tab `Pengaturan` (`app_name`, `app_tagline`, `app_logo_url`, `app_banner_url`, `pdf_export_columns`, `email_notif_enabled`, `auto_sync_10m`, `theme_mode`, `default_direktori_view`, `spreadsheet_url`, `gas_web_app_url`, `code_gs_version`, `last_sync_at`, `last_sync_by`).
+- **Ekspor Data Alumni & PDF Data Diri**: Toolbar Data Alumni menyediakan **`Unduh Excel (.xlsx)`** (3-sheet: Data Lengkap, Statistik Akreditasi, Rekap per Angkatan), **`Unduh Template Excel`**, **`Upload File Excel`**, dan **`Cetak PDF`**, serta tombol **`Unduh PDF A4`** di dropdown aksi tabel dan jendela Detail Alumni (sedangkan pengunjung publik dapat mengunduh **`Unduh Profil PDF`**).
+- **Backup & Restore Database Manual (`.json`) *(Super Admin Only)***: Tombol **`Backup JSON`** dan **`Restore JSON`** (mencakup data alumni, agenda reuni, kategori agenda kustom beserta status persetujuannya, akun pengguna, branding & pembuat aplikasi, tautan database & pengaturan notifikasi/auto-sync, dengan pilihan mode **Gabung** atau **Timpa** serta opsi sinkronisasi ke Google Sheets) tersedia di bilah kontrol atas Dashboard Super Admin.
+- **Kelola Agenda, Kategori Kustom & Persetujuan (`Setujui` / `Tolak`)**: Selain 5 kategori standar (*Reuni Akbar*, *Reuni Angkatan*, *Bakti Sosial*, *Jejaring Bisnis & Karir*, *Info Sekolah*), pengurus dapat menambah kategori agenda kustom yang disimpan ke tab **`Kategori_Agenda`** (6 kolom termasuk `status_persetujuan`). Super Admin mempublikasikan secara langsung dan memiliki tombol **`Setujui`** / **`Tolak`** untuk usulan pengumuman (`Info_Reuni` 13 kolom) maupun kategori dari Koordinator Angkatan.
+- **Antrean Konfirmasi Alumni Baru**: Verifikasi satuan, verifikasi massal (`Konfirmasi Semua`), kirim sapaan WhatsApp, serta unduh **`PDF`** biodata alumni (Super Admin mengonfirmasi seluruh unit sekolah; Koordinator Angkatan hanya melihat & mengonfirmasi data alumni dari unit sekolah yang sama dan angkatan binaannya).
+- **Manajemen Akun PIC, Atur Sandi & Tombol `Login` (Tukar Pengguna) *(Super Admin Only)***: Kontrol akun koordinator per angkatan, tombol **`Atur Sandi`** bila akun lama belum memiliki catatan sandi, serta tombol **`Login`** pada setiap baris akun aktif untuk **bertukar pengguna secara otomatis** langsung ke akun Koordinator Angkatan atau Admin lainnya (hanya tersedia saat login sebagai Super Admin, berjalan di Mode Lokal maupun Google Sheets via `superAdminSwitchUser` dengan pencatatan `last_login`).
+- **Sinkronisasi Penuh Tab `Database` (`Code.gs v2.22.0` · 5 Tab · Minimize Struktur 5 Tab) & Auto-Kirim 10 Menit *(Super Admin Only)***:
+  - **`Kirim Data Ke Database`** & **`Tarik Data Dari Database`** menyelaraskan seluruh data hingga detail terkecil di 5 tab: `Data_Alumni` (32 kolom), `Users` (10 kolom termasuk `unit_sekolah`, `last_login` & `accountDirectory`), `Info_Reuni` (13 kolom termasuk `gambar`, `unit_sekolah`, dan `status_persetujuan`), `Kategori_Agenda` (6 kolom termasuk `status_persetujuan`), serta seluruh **19 kunci** tab `Pengaturan` (`app_name`, `app_tagline`, `app_creator`, `app_logo_url`, `app_banner_url`, `pdf_export_columns`, `email_notif_enabled`, `auto_sync_10m`, `theme_mode`, `default_direktori_view`, `sheets_blueprint_minimized`, `minimized_sheet_tabs`, `alumni_sort_key`, `alumni_sort_dir`, `spreadsheet_url`, `gas_web_app_url`, `code_gs_version`, `last_sync_at`, `last_sync_by`).
+  - Panel **`Struktur 5 Tab Google Sheets (Data_Alumni, Users, Info_Reuni, Kategori_Agenda, Pengaturan)`** di tab `Database` dapat di-**`Minimize`** / **`Tampilkan`** baik secara keseluruhan bagian (`Minimize Bagian Ini`) maupun per masing-masing tab (`Minimize Semua Tab` / tombol per kartu tab), dan status lipatannya tersimpan permanen di `Pengaturan` (`sheets_blueprint_minimized` & `minimized_sheet_tabs`).
+  - Tombol **`Isi Contoh Data Alumni (2/Sekolah)`** (ditata dalam grid tombol 2×2 di tab `Database`) untuk mengisi otomatis 2 contoh data alumni per masing-masing unit sekolah (total 26 data) dan menyinkronkannya ke database.
   - Tombol **`Tarik Data Dari Database`** hanya menarik data terbaru dari Google Sheets ke aplikasi **tanpa keluar dari akun** yang sedang login.
-  - **`Auto-Kirim 10 Menit`** dengan penghitung mundur (`MM:SS`) dan sakelar **`Notifikasi Email Alumni Baru`** yang statusnya tersimpan permanen di tab **`Pengaturan`** Google Sheets bersama preferensi branding, kolom PDF, tema & direktori.
+  - **`Auto-Kirim 10 Menit`** dengan penghitung mundur (`MM:SS`) dan sakelar **`Notifikasi Email Alumni Baru`** yang statusnya tersimpan permanen di tab **`Pengaturan`** Google Sheets bersama preferensi branding, pembuat aplikasi, kolom PDF, tema, direktori, pengurutan tabel, dan status minimize 5 tab.
   - Input **`Link / ID Google Spreadsheet`** yang otomatis menyisipkan variabel `SPREADSHEET_LINK` ke dalam kode `Code.gs` siap salin, serta tombol **`Buka Database`** untuk langsung membuka file Google Sheets.
-  - Mendukung **`adminBatchUpdateAlumni`** untuk sinkronisasi Bulk Edit langsung ke Google Sheets.
+  - Mendukung **`superAdminBatchUpdateUsers`**, **`superAdminBatchDeleteUsers`**, **`adminBatchUpdateAlumni`**, **`adminGenerateAlumniUsers`**, **`adminApproveInfoReuni`**, **`adminApproveAgendaCategory`**, dan **`superAdminSwitchUser`** secara penuh ke Google Sheets.
 
 ### 4. Halaman Tentang Aplikasi & Buku Panduan Pengguna
-- Menu **Tentang** (`TentangView.tsx`) menyajikan latar belakang platform, nilai inti Yayasan Tarakanita (**Cc5**), daftar interaktif 13 unit sekolah, dan komitmen privasi data alumni.
+- Menu **Tentang** (`TentangView.tsx`) menyajikan latar belakang platform, kredit pembuat sistem (**Antonius Seno Pratomo, S.Kom.**), nilai inti Yayasan Tarakanita (**Cc5**), daftar interaktif 13 unit sekolah, dan komitmen privasi data alumni.
 - Tersedia menu **Panduan** untuk tiga peran (**Alumni & Umum**, **Koordinator Angkatan / PIC**, dan **Super Admin Sekolah / Yayasan**), dilengkapi tangkapan layar antarmuka terbaru yang dapat diperbesar dan diunduh menjadi **PDF A4**.
 
 ### 5. Keamanan Login, Pengaturan GS Tersembunyi & Setup Admin Database
@@ -71,7 +83,7 @@
 - **Frontend**: React 19, TypeScript, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`), Recharts (`recharts`), Lucide Icons, Motion
 - **Ekspor Excel & PDF**: `xlsx` (SheetJS), `jspdf`, `jspdf-autotable` (`Cetak PDF`, `Ekspor ke PDF`, `PDF Data Diri` & `Unduh Profil PDF`)
 - **Backend / Server Lokal**: Express (`server.ts`) dengan endpoint `/api/resolve-url`
-- **Database Opsional**: Google Sheets (5 Tab) + Google Apps Script (`google-apps-script/Code.gs` v2.17.0)
+- **Database Opsional**: Google Sheets (5 Tab) + Google Apps Script (`google-apps-script/Code.gs` v2.22.0)
 
 ---
 
@@ -79,7 +91,7 @@
 
 ```text
 ├── google-apps-script/
-│   ├── Code.gs                    # Backend Google Apps Script v2.17.0
+│   ├── Code.gs                    # Backend Google Apps Script v2.22.0
 │   └── SHEETS_SCHEMA.md           # Dokumentasi skema 5 tab Database Google Sheets
 ├── public/
 │   ├── logo-tarki.svg             # Logo resmi aplikasi
@@ -88,14 +100,14 @@
 │   ├── components/                # Komponen UI (Beranda, Grafik Recharts, Direktori, Tracer, Agenda, Panduan, Tentang, Dashboard, Modal)
 │   ├── context/ThemeContext.tsx   # Pengaturan tema Terang / Gelap
 │   ├── data/
-│   │   ├── appsScriptBlueprint.ts # Generator Code.gs v2.17.0 otomatis terisi SPREADSHEET_LINK
+│   │   ├── appsScriptBlueprint.ts # Generator Code.gs v2.22.0 otomatis terisi SPREADSHEET_LINK
 │   │   └── seedData.ts            # Daftar 13 unit sekolah Yayasan Tarakanita & data awal
-│   ├── services/alumniService.ts  # Layanan API GS 5-tab, Bulk Edit, Kategori Kustom, Push/Pull 14 pengaturan, Backup/Restore JSON & auth
+│   ├── services/alumniService.ts  # Layanan API GS 5-tab, Bulk Edit, Pilih Koordinator, Tukar Pengguna (Login), Persetujuan Agenda, Push/Pull 19 pengaturan, Backup/Restore JSON & auth
 │   ├── types/alumni.ts            # Definisi tipe TypeScript
 │   └── utils/
 │       ├── exportReports.ts       # Ekspor Excel 3-sheet, Cetak PDF, Ekspor ke PDF, PDF Data Diri & Backup JSON
 │       └── userManualGenerator.ts # Generator Buku Panduan PDF & tangkapan layar Canvas
-├── server.ts                      # Server produksi Express + proxy shortlink
+├── server.ts                      # Server produksi Express (port 9630) + proxy shortlink
 ├── index.html
 └── package.json
 ```
@@ -109,12 +121,12 @@
    npm install
    ```
 
-2. **Mode pengembangan (Port `3000`)**:
+2. **Mode pengembangan (Port `9630` — `http://localhost:9630`)**:
    ```bash
    npm run dev
    ```
 
-3. **Build produksi & jalankan server Express**:
+3. **Build produksi & jalankan server Express (Port `9630` — `http://localhost:9630`)**:
    ```bash
    npm run build
    npm start
@@ -132,8 +144,14 @@
 1. Masuk ke **Dashboard Pengurus** melalui tombol **Masuk Pengurus** dengan akun Super Admin yang dikelola sekolah/yayasan. *(Apabila ingin menautkan server GS sebelum login, klik logo JEJAK TARKI 3 kali atau tekan `Alt+G` pada modal Login).*
 2. Buka tab **`Database`** (atau klik tombol **Buka Wizard Koneksi & Template**).
 3. Unduh template Excel/Sheets 5 tab (`Data_Alumni`, `Users`, `Info_Reuni`, `Kategori_Agenda`, `Pengaturan`), unggah ke Google Drive, lalu buka dengan Google Sheets.
-4. Salin URL atau ID Google Spreadsheet tersebut ke kolom **`Link / ID Google Spreadsheet`** — tautan akan otomatis disisipkan ke `SPREADSHEET_LINK` di dalam skrip `Code.gs` (`v2.17.0`) pada panel aplikasi, dan tombol **`Buka Database`** siap dipakai kapan saja untuk membuka file Spreadsheet tersebut.
-5. Buka **Extensions -> Apps Script** pada Spreadsheet, tempel skrip `Code.gs` (`v2.17.0`), jalankan `setupInitialDatabase()`, lalu pilih **Deploy -> New deployment -> Web app** (*Execute as: Me*, *Who has access: Anyone*).
+4. Salin URL atau ID Google Spreadsheet tersebut ke kolom **`Link / ID Google Spreadsheet`** — tautan akan otomatis disisipkan ke `SPREADSHEET_LINK` di dalam skrip `Code.gs` (`v2.21.0`) pada panel aplikasi, dan tombol **`Buka Database`** siap dipakai kapan saja untuk membuka file Spreadsheet tersebut. Panel **`Struktur 5 Tab Google Sheets`** di bawahnya dapat diminimize atau ditampilkan sesuai kebutuhan.
+5. Buka **Extensions -> Apps Script** pada Spreadsheet, tempel skrip `Code.gs` (`v2.21.0`), jalankan `setupInitialDatabase()`, lalu pilih **Deploy -> New deployment -> Web app** (*Execute as: Me*, *Who has access: Anyone*).
 6. Tempel URL `/exec` ke kolom **`Link Web App Google Apps Script`**, lalu klik **Uji Koneksi** dan **Simpan Link GS**.
 7. Saat koneksi berhasil dan **Simpan Link GS** ditekan, aplikasi otomatis **menarik data terbaru dari database** lalu **keluar dari sesi** agar Anda masuk menggunakan akun yang terdaftar di tab `Users` database — atau langsung membuat akun **Super Admin pertama** bila tab `Users` masih kosong.
-8. Setelah masuk kembali, gunakan tombol **`Kirim Data Ke Database`**, **`Tarik Data Dari Database`** (menarik data tanpa keluar akun), serta **`Auto-Kirim 10 Menit`** di Dashboard Admin untuk menjaga keselarasan penuh seluruh 5 tab (`Data_Alumni` 32 kolom, `Users` 10 kolom, `Info_Reuni` 12 kolom, `Kategori_Agenda` 5 kolom, dan `Pengaturan` 14 kunci).
+8. Setelah masuk kembali, gunakan tombol **`Kirim Data Ke Database`**, **`Tarik Data Dari Database`** (menarik data tanpa keluar akun), **`Isi Contoh Data Alumni (2/Sekolah)`**, tombol **`Edit`** langsung 32 kolom di Data Alumni, **`Pilih Koordinator / Generate Akun`** (otomatis melewati alumni yang sudah punya akun), persetujuan **`Setujui` / `Tolak`** usulan Koordinator di tab Kelola Agenda, serta **`Auto-Kirim 10 Menit`** di Dashboard Super Admin untuk menjaga keselarasan penuh seluruh 5 tab (`Data_Alumni` 32 kolom, `Users` 10 kolom, `Info_Reuni` 13 kolom, `Kategori_Agenda` 6 kolom, dan `Pengaturan` 19 kunci termasuk `app_creator`, status minimize 5 tab, dan pengurutan tabel).
+
+---
+
+## Pembuat Sistem
+
+- **Antonius Seno Pratomo, S.Kom.** — Perancang & Pengembang **JEJAK TARKI**

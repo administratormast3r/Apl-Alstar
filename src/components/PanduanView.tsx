@@ -66,17 +66,17 @@ export function PanduanView({ session }: PanduanViewProps) {
     {
       id: 'alumni',
       label: 'Alumni & Umum',
-      shortDesc: 'Beranda 13 Unit Sekolah & Grafik Persebaran, Direktori, Tracer & Tentang',
+      shortDesc: 'Beranda 13 Unit & Grafik Recharts, Direktori, Tracer Mandiri & Pengumuman Disetujui',
     },
     {
       id: 'koordinator',
       label: 'Koordinator Angkatan (PIC)',
-      shortDesc: 'Grafik Persebaran, Tabel 10 Baris & Urut, Bulk Edit/Ekspor PDF, Tab Database',
+      shortDesc: 'Khusus Unit Sekolah & Angkatan, Edit 32 Kolom, Konfirmasi, Usul Agenda (Butuh Acc) & Segarkan/Keluar',
     },
     {
       id: 'super_admin',
       label: 'Super Admin Sekolah / Yayasan',
-      shortDesc: '13 Unit, Grafik Recharts, Bulk Edit & PDF, Tab Database & Code.gs v2.17.0 (5 Tab)',
+      shortDesc: 'Filter & Bulk Akun, Tukar Pengguna (Login), Edit 32 Kolom, Minimize 5 Tab, Code.gs v2.22.0 & Port 9630',
     },
   ];
 
@@ -97,7 +97,7 @@ export function PanduanView({ session }: PanduanViewProps) {
             </div>
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            Panduan langkah demi langkah lengkap dengan <strong>tangkapan layar antarmuka aplikasi</strong> untuk setiap jenis pengguna di seluruh jaringan sekolah Yayasan Tarakanita. Untuk informasi latar belakang aplikasi dan privasi data, kunjungi pula menu <strong>Tentang</strong>. Anda dapat membaca langsung atau mengunduh buku panduan dalam format PDF.
+            Panduan langkah demi langkah lengkap dengan <strong>tangkapan layar antarmuka aplikasi</strong> untuk setiap jenis pengguna di seluruh jaringan sekolah Yayasan Tarakanita. Dikembangkan oleh <strong>Antonius Seno Pratomo, S.Kom.</strong> — informasi latar belakang dan privasi data juga tersedia di menu <strong>Tentang</strong>. Anda dapat membaca langsung atau mengunduh buku panduan dalam format PDF.
           </p>
           {session && (
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 px-3 py-1 rounded-lg">

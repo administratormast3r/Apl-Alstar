@@ -1,6 +1,6 @@
 # Struktur Database Google Sheets — JEJAK TARKI (Sekolah Yayasan Tarakanita)
 
-Buat 1 file Google Sheets baru (misal: `Database_Alumni_Sekolah_Tarakanita`) dengan **5 tab (worksheet)** berikut. Anda juga dapat menjalankan fungsi `setupInitialDatabase()` di `Code.gs` (`v2.17.0`) agar seluruh tab terbentuk dan terisi bawaan otomatis. Seluruh data hingga detail terkecil (32 kolom alumni, akun pengurus, agenda reuni, kategori kustom, serta 14 kunci pengaturan branding, tema, ekspor kolom PDF, dan koneksi) tersimpan di Google Sheets dan mendukung **Kirim (Push)** dan **Tarik (Pull)** dua arah dari menu **Database**. Saat menghubungkan dan menekan **`Simpan Link GS`** / **`Simpan Koneksi`**, aplikasi otomatis menarik data terbaru dari database dan mengeluarkan sesi agar Anda login kembali menggunakan akun yang terdaftar di database (atau membuat Super Admin pertama jika tab `Users` kosong). Sementara tombol **`Tarik Data Dari Database`** hanya menarik pembaruan data tanpa mengeluarkan sesi.
+Buat 1 file Google Sheets baru (misal: `Database_Alumni_Sekolah_Tarakanita`) dengan **5 tab (worksheet)** berikut. Anda juga dapat menjalankan fungsi `setupInitialDatabase()` di `Code.gs` (`v2.22.0`) agar seluruh tab terbentuk dan terisi bawaan otomatis. Pada tab **`Database`** tersedia kontrol **Minimize / Tampilkan** untuk keseluruhan **`Struktur 5 Tab Google Sheets`** maupun per masing-masing tab, sedangkan pada tabel **Data Alumni** tersedia tombol **`Edit`** langsung (form lengkap 32 kolom) di sebelah dropdown **`Action`** CRUD. Tabel **Pengguna (Users)** dilengkapi dengan **Filter Bar** (pencarian teks, filter Peran, Unit Sekolah, dan Status Akun + Reset Filter), checkbox seleksi massal, **Bulk Action Bar** (`Bulk Edit (N)` dan `Hapus Terpilih (N)` dengan proteksi akun aktif dan minimal satu Super Admin), badge visual Unit Sekolah & Cakupan Angkatan yang terpisah rapi, serta tombol aksi 2x2 (Login bertukar pengguna, Edit, Reset Sandi, dan Hapus). Seluruh data hingga detail terkecil (32 kolom alumni, akun pengurus + fitur **Pilih Koordinator / Generate Akun** selektif yang otomatis melewati alumni yang sudah punya akun serta tombol **`Login`** tukar pengguna khusus Super Admin, 13 kolom agenda/pengumuman lengkap dengan `status_persetujuan`, 6 kolom kategori lengkap dengan `status_persetujuan`, serta **19 kunci** pengaturan branding, pembuat aplikasi `app_creator`, tema, ekspor kolom PDF, pengurutan tabel, status minimize 5 tab, dan koneksi) tersimpan di Google Sheets dan mendukung **Kirim (Push)** dan **Tarik (Pull)** dua arah oleh **Super Admin** dari menu **Database**. Koordinator Angkatan dibatasi secara ketat (**Unit Sekolah Scoping**) hanya dapat melihat, mengedit (dengan kolom Angkatan & Tahun Lulus terkunci), serta mengonfirmasi data alumni dari **unit sekolah yang sama** sesuai penugasannya (contoh: Koordinator SMA Tarakanita Gading Serpong hanya berwenang atas alumni SMA Tarakanita Gading Serpong; unit sekolah lain disembunyikan), tidak memiliki tombol tukar pengguna, serta usulan pengumuman/kategori/agenda darinya wajib disetujui Super Admin sebelum tampil ke publik.
 
 ---
 
@@ -58,12 +58,12 @@ Menyimpan akun pengurus untuk **Super Admin** dan **Koordinator Angkatan** (PIC)
 | G | `unit_sekolah` | String | `ALL` atau `SMA Tarakanita Citra Raya` | `ALL` untuk seluruh unit, atau nama unit sekolah yang dikelola |
 | H | `angkatan_pic` | String | `ALL` atau `1` | `ALL` untuk Super Admin, angka angkatan untuk Koordinator |
 | I | `status_akun` | Enum | `Aktif` | `Aktif` / `Nonaktif` |
-| J | `last_login` | ISO Timestamp | `2026-12-08T01:00:00Z` | Waktu login terakhir |
+| J | `last_login` | ISO Timestamp | `2026-12-08T01:00:00Z` | Waktu login terakhir (termasuk saat Super Admin bertukar pengguna lewat tombol `Login`) |
 
 ---
 
 ## 3. Tab `Info_Reuni`
-Menyimpan pengumuman resmi sekolah/yayasan dan agenda reuni/jejaring dari Koordinator Angkatan.
+Menyimpan pengumuman resmi sekolah/yayasan dan agenda reuni/jejaring dari Super Admin maupun usulan Koordinator Angkatan (13 kolom A–M).
 
 | Kolom | Nama Header | Tipe Data | Contoh Isi | Keterangan |
 |---|---|---|---|---|
@@ -79,11 +79,12 @@ Menyimpan pengumuman resmi sekolah/yayasan dan agenda reuni/jejaring dari Koordi
 | J | `created_at` | ISO Timestamp | `2026-12-08T10:00:00Z` | Tanggal posting |
 | K | `gambar` | URL / Base64 | `https://...` | Opsional gambar/poster agenda |
 | L | `unit_sekolah` | String | `SMA Tarakanita Citra Raya` | Opsional unit penyelenggara |
+| M | `status_persetujuan` | Enum | `Disetujui` | `Disetujui` / `Menunggu Persetujuan` / `Ditolak` (usulan Koordinator wajib disetujui Super Admin sebelum tayang publik) |
 
 ---
 
 ## 4. Tab `Kategori_Agenda`
-Menyimpan daftar kategori agenda standar maupun kategori tambahan (**Kustom**) yang dibuat Admin/PIC sehingga tampil konsisten di seluruh perangkat.
+Menyimpan daftar kategori agenda standar maupun kategori tambahan (**Kustom**) beserta status persetujuannya sehingga tampil konsisten di seluruh perangkat (6 kolom A–F).
 
 | Kolom | Nama Header | Tipe Data | Contoh Isi | Keterangan |
 |---|---|---|---|---|
@@ -92,15 +93,16 @@ Menyimpan daftar kategori agenda standar maupun kategori tambahan (**Kustom**) y
 | C | `jenis` | Enum | `Kustom` | `Standar` / `Kustom` |
 | D | `dibuat_oleh` | String | `Administrator` | Nama pembuat kategori |
 | E | `created_at` | ISO Timestamp | `2026-12-08T10:00:00Z` | Waktu dibuat |
+| F | `status_persetujuan` | Enum | `Disetujui` | `Disetujui` / `Menunggu Persetujuan` / `Ditolak` (usulan Koordinator wajib disetujui Super Admin) |
 
 ---
 
 ## 5. Tab `Pengaturan`
-Menyimpan seluruh pengaturan aplikasi hingga detail terkecil (14 kunci lengkap: branding logo, nama, tagline, gambar banner, preferensi kolom PDF A4, notifikasi, tema, tampilan direktori, koneksi database, dan jejak sinkronisasi) agar tersinkronisasi dua arah di database Google Sheets (selain `PropertiesService`).
+Menyimpan seluruh pengaturan aplikasi hingga detail terkecil (19 kunci lengkap: branding logo, nama, tagline, pembuat aplikasi `app_creator`, gambar banner, preferensi kolom PDF A4, notifikasi, tema, tampilan direktori, status minimize `Struktur 5 Tab Google Sheets` per bagian & per tab, pengurutan kolom Data Alumni, koneksi database, dan jejak sinkronisasi) agar tersinkronisasi dua arah di database Google Sheets (selain `PropertiesService`).
 
 | Kolom | Nama Header | Tipe Data | Contoh Isi | Keterangan |
 |---|---|---|---|---|
-| A | `setting_key` | String (PK) | `app_name` | 14 kunci pengaturan (`app_name`, `app_tagline`, `app_logo_url`, `app_banner_url`, `pdf_export_columns`, `email_notif_enabled`, `auto_sync_10m`, `theme_mode`, `default_direktori_view`, `spreadsheet_url`, `gas_web_app_url`, `code_gs_version`, `last_sync_at`, `last_sync_by`) |
+| A | `setting_key` | String (PK) | `app_name` | 19 kunci pengaturan (`app_name`, `app_tagline`, `app_creator`, `app_logo_url`, `app_banner_url`, `pdf_export_columns`, `email_notif_enabled`, `auto_sync_10m`, `theme_mode`, `default_direktori_view`, `sheets_blueprint_minimized`, `minimized_sheet_tabs`, `alumni_sort_key`, `alumni_sort_dir`, `spreadsheet_url`, `gas_web_app_url`, `code_gs_version`, `last_sync_at`, `last_sync_by`) |
 | B | `setting_value` | String | `JEJAK TARKI` | Nilai pengaturan aktif |
 | C | `keterangan` | String | `Nama resmi aplikasi yang tampil di navbar & dokumen` | Penjelasan singkat |
-| D | `updated_at` | ISO Timestamp | `2026-12-08T10:00:00Z` | Waktu pembaruan terakhir |
+| D | `updated_at` | ISO Timestamp | `2026-12-09T10:00:00Z` | Waktu pembaruan terakhir |

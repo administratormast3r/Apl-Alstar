@@ -163,7 +163,11 @@ export default function App() {
                 }}
                 onDataMutated={loadPublic}
                 onSelectAlumni={(a) => setSelectedAlumni(a)}
-                onOpenGoogleSheets={() => setGasModalOpen(true)}
+                onOpenGoogleSheets={() => {
+                  if (session.user.role === 'Super Admin') {
+                    setGasModalOpen(true);
+                  }
+                }}
                 onSessionUpdated={(nextSession) => setSession(nextSession)}
                 onRequireDatabaseAuth={handleRequireDatabaseAuth}
               />
@@ -219,7 +223,7 @@ export default function App() {
         initialAdminSetup={loginPromptInfo?.initialAdminSetup}
       />
 
-      {session && (
+      {session && session.user.role === 'Super Admin' && (
         <GoogleSheetsModal
           isOpen={gasModalOpen}
           session={session}
@@ -232,9 +236,20 @@ export default function App() {
 
       <AlumniDetailModal
         alumni={selectedAlumni}
-        isAdminView={activeView === 'dashboard'}
+        isAdminView={
+          activeView === 'dashboard' &&
+          Boolean(
+            session &&
+              (session.user.role === 'Super Admin' ||
+                String(selectedAlumni?.angkatan) === String(session.user.angkatan_pic))
+          )
+        }
         onConfirmStatus={async (rec) => {
-          if (session) {
+          if (
+            session &&
+            (session.user.role === 'Super Admin' ||
+              String(rec.angkatan) === String(session.user.angkatan_pic))
+          ) {
             await adminConfirmAlumni(session, rec.id_alumni);
             await loadPublic();
           }

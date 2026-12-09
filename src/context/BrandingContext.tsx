@@ -11,6 +11,7 @@ import { TarkiLogo } from '../components/TarkiLogo';
 export const DEFAULT_APP_NAME = 'JEJAK TARKI';
 export const DEFAULT_APP_TAGLINE =
   'Sistem Pendataan, Tracer Study & Jejaring Alumni Sekolah Yayasan Tarakanita';
+export const DEFAULT_APP_CREATOR = 'Antonius Seno Pratomo, S.Kom.';
 export const DEFAULT_BANNER_URL =
   '/src/assets/images/hero_tarakanita_campus_1796718381736.jpg';
 export const DEFAULT_LOGO_URL = '';
@@ -52,6 +53,7 @@ export const BANNER_PRESETS: BannerPreset[] = [
 export const BRANDING_STORAGE_KEYS = {
   APP_NAME: 'jejak_tarki_app_name_v1',
   APP_TAGLINE: 'jejak_tarki_app_tagline_v1',
+  APP_CREATOR: 'jejak_tarki_app_creator_v1',
   LOGO_URL: 'jejak_tarki_logo_url_v1',
   BANNER_URL: 'jejak_tarki_banner_url_v1',
 };
@@ -59,6 +61,7 @@ export const BRANDING_STORAGE_KEYS = {
 export interface BrandingConfig {
   appName: string;
   appTagline: string;
+  appCreator: string;
   logoUrl: string;
   bannerUrl: string;
 }
@@ -79,6 +82,7 @@ export function getStoredBranding(): BrandingConfig {
     return {
       appName: DEFAULT_APP_NAME,
       appTagline: DEFAULT_APP_TAGLINE,
+      appCreator: DEFAULT_APP_CREATOR,
       logoUrl: DEFAULT_LOGO_URL,
       bannerUrl: DEFAULT_BANNER_URL,
     };
@@ -87,12 +91,14 @@ export function getStoredBranding(): BrandingConfig {
     localStorage.getItem(BRANDING_STORAGE_KEYS.APP_NAME) || DEFAULT_APP_NAME;
   const appTagline =
     localStorage.getItem(BRANDING_STORAGE_KEYS.APP_TAGLINE) || DEFAULT_APP_TAGLINE;
+  const appCreator =
+    localStorage.getItem(BRANDING_STORAGE_KEYS.APP_CREATOR) || DEFAULT_APP_CREATOR;
   const logoUrl =
     localStorage.getItem(BRANDING_STORAGE_KEYS.LOGO_URL) || DEFAULT_LOGO_URL;
   const bannerUrl =
     localStorage.getItem(BRANDING_STORAGE_KEYS.BANNER_URL) || DEFAULT_BANNER_URL;
 
-  return { appName, appTagline, logoUrl, bannerUrl };
+  return { appName, appTagline, appCreator, logoUrl, bannerUrl };
 }
 
 export function saveStoredBranding(config: Partial<BrandingConfig>): void {
@@ -104,6 +110,10 @@ export function saveStoredBranding(config: Partial<BrandingConfig>): void {
   if (config.appTagline !== undefined) {
     const val = config.appTagline.trim() || DEFAULT_APP_TAGLINE;
     localStorage.setItem(BRANDING_STORAGE_KEYS.APP_TAGLINE, val);
+  }
+  if (config.appCreator !== undefined) {
+    const val = config.appCreator.trim() || DEFAULT_APP_CREATOR;
+    localStorage.setItem(BRANDING_STORAGE_KEYS.APP_CREATOR, val);
   }
   if (config.logoUrl !== undefined) {
     const val = config.logoUrl.trim();
@@ -132,6 +142,7 @@ export function resetStoredBranding(): void {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(BRANDING_STORAGE_KEYS.APP_NAME);
   localStorage.removeItem(BRANDING_STORAGE_KEYS.APP_TAGLINE);
+  localStorage.removeItem(BRANDING_STORAGE_KEYS.APP_CREATOR);
   localStorage.removeItem(BRANDING_STORAGE_KEYS.LOGO_URL);
   localStorage.removeItem(BRANDING_STORAGE_KEYS.BANNER_URL);
   try {
@@ -140,6 +151,7 @@ export function resetStoredBranding(): void {
         detail: {
           appName: DEFAULT_APP_NAME,
           appTagline: DEFAULT_APP_TAGLINE,
+          appCreator: DEFAULT_APP_CREATOR,
           logoUrl: DEFAULT_LOGO_URL,
           bannerUrl: DEFAULT_BANNER_URL,
         },
@@ -176,6 +188,8 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       appName: patch.appName !== undefined ? patch.appName.trim() || DEFAULT_APP_NAME : prev.appName,
       appTagline:
         patch.appTagline !== undefined ? patch.appTagline.trim() || DEFAULT_APP_TAGLINE : prev.appTagline,
+      appCreator:
+        patch.appCreator !== undefined ? patch.appCreator.trim() || DEFAULT_APP_CREATOR : prev.appCreator,
       logoUrl: patch.logoUrl !== undefined ? patch.logoUrl.trim() : prev.logoUrl,
       bannerUrl: patch.bannerUrl !== undefined ? patch.bannerUrl.trim() : prev.bannerUrl,
     }));
@@ -186,6 +200,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     setBranding({
       appName: DEFAULT_APP_NAME,
       appTagline: DEFAULT_APP_TAGLINE,
+      appCreator: DEFAULT_APP_CREATOR,
       logoUrl: DEFAULT_LOGO_URL,
       bannerUrl: DEFAULT_BANNER_URL,
     });
@@ -231,6 +246,7 @@ export function useBranding(): BrandingContextType {
     return {
       appName: DEFAULT_APP_NAME,
       appTagline: DEFAULT_APP_TAGLINE,
+      appCreator: DEFAULT_APP_CREATOR,
       logoUrl: DEFAULT_LOGO_URL,
       bannerUrl: DEFAULT_BANNER_URL,
       updateBranding: () => {},

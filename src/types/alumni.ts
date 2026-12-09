@@ -77,6 +77,25 @@ export const DEFAULT_AGENDA_CATEGORIES = [
 
 export type KategoriInfoReuni = string;
 
+export type StatusPersetujuan = 'Disetujui' | 'Menunggu Persetujuan' | 'Ditolak';
+
+export interface AgendaCategoryRecord {
+  category_id?: string;
+  nama_kategori: string;
+  jenis: 'Standar' | 'Kustom';
+  dibuat_oleh?: string;
+  created_at?: string;
+  status_persetujuan: StatusPersetujuan;
+}
+
+export interface AccountDirectoryEntry {
+  email: string;
+  role: UserRole;
+  status_akun: 'Aktif' | 'Nonaktif';
+  unit_sekolah: string;
+  angkatan_pic: string;
+}
+
 export interface InfoReuni {
   info_id: string;
   unit_sekolah?: string;
@@ -90,6 +109,8 @@ export interface InfoReuni {
   dibuat_oleh: string;
   created_at: string;
   gambar?: string;
+  status_persetujuan?: StatusPersetujuan;
 }
 
 export type AppView = 'beranda' | 'direktori' | 'tracer' | 'agenda' | 'panduan' | 'tentang' | 'dashboard';
+
