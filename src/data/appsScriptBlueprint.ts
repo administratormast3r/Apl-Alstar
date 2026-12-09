@@ -73,7 +73,7 @@ export const SHEETS_BLUEPRINT: {
     columns: [
       { col: 'A', name: 'info_id', type: 'String (PK)', example: 'INF-001', note: 'ID agenda' },
       { col: 'B', name: 'judul', type: 'String', example: 'Reuni Akbar Tarakanita', note: 'Judul pengumuman' },
-      { col: 'C', name: 'kategori', type: 'Enum', example: 'Reuni Akbar', note: 'Kategori kegiatan' },
+      { col: 'C', name: 'kategori', type: 'String', example: 'Reuni Akbar', note: 'Default / kategori kustom agenda' },
       { col: 'D', name: 'target_angkatan', type: 'String', example: 'Semua Angkatan', note: 'Semua / Angkatan N' },
       { col: 'E', name: 'tanggal_acara', type: 'Date', example: '2026-08-22', note: 'Tanggal pelaksanaan' },
       { col: 'F', name: 'waktu_lokasi', type: 'String', example: '16.00 WIB · Aula Sekolah', note: 'Jam & lokasi' },
@@ -121,7 +121,7 @@ export function buildCodeGsSource(customSpreadsheetLink?: string): string {
  * - Opsional (Standalone): Isi konstanta SPREADSHEET_LINK di bawah hanya jika script tidak dibuat dari dalam Sheets.
  */
 
-const CODE_GS_VERSION = '2.7.1';
+const CODE_GS_VERSION = '2.9.0';
 const CODE_GS_RELEASE_DATE = '2026-12-08';
 
 // Kosongkan jika script dibuka dari menu Extensions > Apps Script di dalam Google Sheets Anda.
@@ -225,6 +225,8 @@ function ensureDefaultAdminRow_(usersSheet) {
   if (!hasPlain && !hasHash) {
     setCell('password', defaultPass);
     setCell('password_hash', defaultPassHash);
+  } else if (!hasPlain && String(existing.password_hash || '').trim() === defaultPassHash) {
+    setCell('password', defaultPass);
   } else if (hasPlain && !hasHash) {
     setCell('password_hash', hashPassword_(String(existing.password)));
   }
@@ -322,8 +324,11 @@ function doPost(e) {
       case 'adminBatchDeleteAlumni':
         return jsonResponse_(handleAdminBatchDeleteAlumni_(body.token, body.id_alumnis || []));
 
+      case 'adminBatchUpdateAlumni':
+        return jsonResponse_(handleAdminBatchUpdateAlumni_(body.token, body.id_alumnis || [], body.payload || {}));
+
       case 'adminSyncPush':
-        return jsonResponse_(handleAdminSyncPush_(body.token, body.alumni || []));
+        return jsonResponse_(handleAdminSyncPush_(body.token, body.alumni || [], body.infoReuni || []));
 
       case 'adminSyncPull':
         return jsonResponse_(handleGetAdminDashboard_(body.token));
@@ -560,6 +565,7 @@ function handleSetSpreadsheetLink_(token, spreadsheetUrl) {
     version: CODE_GS_VERSION,
     spreadsheetId: resolvedId,
     spreadsheetName: ss.getName(),
+    spreadsheetUrl: ss.getUrl(),
     message: 'Database "' + ss.getName() + '" (ID: ' + resolvedId + ') berhasil ditautkan ke Google Apps Script, 3 tab siap, dan akun Administrator default tersedia!'
   };
 }
@@ -653,12 +659,17 @@ function handleGetAdminDashboard_(token) {
 
   let usersList = [];
   if (isSuperAdmin) {
+    const defaultPassHash = hashPassword_('@Admin123456');
     usersList = sheetToObjects_(usersSheet).map(function (u) {
+      let plainPass = u.password !== undefined ? String(u.password) : '';
+      if (!plainPass && String(u.email || '').toLowerCase().trim() === 'admin@tarakanita.sch.id' && String(u.password_hash || '') === defaultPassHash) {
+        plainPass = '@Admin123456';
+      }
       return {
         user_id: u.user_id,
         nama_lengkap: u.nama_lengkap,
         email: u.email,
-        password: u.password !== undefined ? String(u.password) : '',
+        password: plainPass,
         role: u.role,
         angkatan_pic: String(u.angkatan_pic),
         status_akun: u.status_akun,
@@ -902,67 +913,168 @@ function handleAdminBatchDeleteAlumni_(token, idAlumnis) {
   return { ok: true, deletedCount: deletedCount };
 }
 
-function handleAdminSyncPush_(token, incomingList) {
+function handleAdminBatchUpdateAlumni_(token, idAlumnis, patch) {
   const session = verifyToken_(token);
-  if (!incomingList || !incomingList.length) {
-    return { ok: true, syncedCount: 0, message: 'Tidak ada data alumni untuk dikirim.' };
+  if (!idAlumnis || !idAlumnis.length) return { ok: true, updatedCount: 0 };
+
+  const ss = getSpreadsheet_();
+  const sheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.ALUMNI, ALUMNI_HEADERS);
+  const headers = getSheetHeaders_(sheet, ALUMNI_HEADERS);
+  const rows = sheetToObjects_(sheet);
+  const phoneColIndex = headers.indexOf('no_whatsapp') + 1;
+
+  const targetMap = {};
+  for (let k = 0; k < idAlumnis.length; k++) {
+    targetMap[idAlumnis[k]] = true;
+  }
+
+  const cleanPatch = {};
+  const allowedKeys = [
+    'unit_sekolah', 'jurusan_sma', 'kota_domisili', 'negara_domisili',
+    'status_verifikasi', 'status_studi', 'status_aktivitas', 'bersedia_mentor'
+  ];
+  for (let a = 0; a < allowedKeys.length; a++) {
+    const key = allowedKeys[a];
+    if (patch[key] !== undefined && String(patch[key]).trim() !== '') {
+      cleanPatch[key] = patch[key];
+    }
+  }
+
+  let updatedCount = 0;
+  const nowIso = new Date().toISOString();
+  for (let i = 0; i < rows.length; i++) {
+    const existing = rows[i];
+    if (!targetMap[existing.id_alumni]) continue;
+    if (session.role !== 'Super Admin' && String(existing.angkatan) !== String(session.angkatan_pic)) {
+      continue;
+    }
+
+    const updated = Object.assign({}, existing, cleanPatch, {
+      no_whatsapp: preservePhoneInput_(existing.no_whatsapp),
+      updated_at: nowIso
+    });
+    const rowArray = headers.map(function (h) { return updated[h] !== undefined ? updated[h] : ''; });
+    const sheetRow = i + 2;
+    if (phoneColIndex > 0) sheet.getRange(sheetRow, phoneColIndex).setNumberFormat('@');
+    sheet.getRange(sheetRow, 1, 1, headers.length).setValues([rowArray]);
+    updatedCount++;
+  }
+
+  return { ok: true, updatedCount: updatedCount, version: CODE_GS_VERSION };
+}
+
+function handleAdminSyncPush_(token, incomingList, incomingInfoList) {
+  const session = verifyToken_(token);
+  const alumniInput = Array.isArray(incomingList) ? incomingList : [];
+  const infoInput = Array.isArray(incomingInfoList) ? incomingInfoList : [];
+  if (!alumniInput.length && !infoInput.length) {
+    return { ok: true, syncedCount: 0, addedCount: 0, updatedCount: 0, infoSyncedCount: 0, message: 'Tidak ada data untuk dikirim.' };
   }
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
     const ss = getSpreadsheet_();
     const sheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.ALUMNI, ALUMNI_HEADERS);
+    const headers = getSheetHeaders_(sheet, ALUMNI_HEADERS);
     const rows = sheetToObjects_(sheet);
-    const phoneColIndex = ALUMNI_HEADERS.indexOf('no_whatsapp') + 1;
+    const phoneColIndex = headers.indexOf('no_whatsapp') + 1;
 
     const existingById = {};
-    const existingByNorm = {};
+    const existingByEmail = {};
+    const existingByPhone = {};
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
-      existingById[r.id_alumni] = i;
-      const key = String(r.email || '').toLowerCase().trim() + '|' + normalizePhone_(String(r.no_whatsapp || ''));
-      existingByNorm[key] = i;
+      if (r.id_alumni) existingById[String(r.id_alumni)] = i;
+      const rEmail = String(r.email || '').toLowerCase().trim();
+      if (rEmail) existingByEmail[rEmail] = i;
+      const rPhone = normalizePhone_(String(r.no_whatsapp || ''));
+      if (rPhone.length >= 8) existingByPhone[rPhone] = i;
     }
 
     let updatedCount = 0;
     let addedCount = 0;
+    let nextAppendRow = Math.max(sheet.getLastRow(), rows.length + 1) + 1;
+    let nextVirtualIdx = rows.length;
     const nowIso = new Date().toISOString();
 
-    for (let j = 0; j < incomingList.length; j++) {
-      const item = incomingList[j];
-      if (!item.nama_lengkap || !item.angkatan) continue;
+    for (let j = 0; j < alumniInput.length; j++) {
+      const item = alumniInput[j];
+      if (!item || !item.nama_lengkap || !item.angkatan) continue;
       if (session.role !== 'Super Admin' && String(item.angkatan) !== String(session.angkatan_pic)) {
         continue;
       }
 
-      const key = String(item.email || '').toLowerCase().trim() + '|' + normalizePhone_(String(item.no_whatsapp || ''));
+      const normEmail = String(item.email || '').toLowerCase().trim();
+      const normPhone = normalizePhone_(String(item.no_whatsapp || ''));
       let targetRowIndex = -1;
-      if (item.id_alumni && existingById[item.id_alumni] !== undefined) {
-        targetRowIndex = existingById[item.id_alumni];
-      } else if (existingByNorm[key] !== undefined) {
-        targetRowIndex = existingByNorm[key];
+      if (item.id_alumni && existingById[String(item.id_alumni)] !== undefined) {
+        targetRowIndex = existingById[String(item.id_alumni)];
+      } else if (normEmail && existingByEmail[normEmail] !== undefined) {
+        targetRowIndex = existingByEmail[normEmail];
+      } else if (normPhone.length >= 8 && existingByPhone[normPhone] !== undefined) {
+        targetRowIndex = existingByPhone[normPhone];
       }
 
       const cleanPhone = preservePhoneInput_(item.no_whatsapp || '');
+      const idAlumni = item.id_alumni || ('TRK-' + (item.tahun_lulus || '0000') + '-' + String(nextVirtualIdx + 1).padStart(3, '0'));
       const record = Object.assign({}, item, {
+        id_alumni: idAlumni,
+        unit_sekolah: item.unit_sekolah || 'SMA Tarakanita Citra Raya',
         no_whatsapp: cleanPhone,
-        email: String(item.email || '').toLowerCase().trim(),
+        email: normEmail,
         updated_at: item.updated_at || nowIso
       });
 
-      const rowArray = ALUMNI_HEADERS.map(function (h) { return record[h] !== undefined ? record[h] : ''; });
+      const rowArray = headers.map(function (h) { return record[h] !== undefined ? record[h] : ''; });
 
       if (targetRowIndex !== -1) {
         const sheetRow = targetRowIndex + 2;
-        sheet.getRange(sheetRow, phoneColIndex).setNumberFormat('@');
-        sheet.getRange(sheetRow, 1, 1, ALUMNI_HEADERS.length).setValues([rowArray]);
+        if (phoneColIndex > 0) sheet.getRange(sheetRow, phoneColIndex).setNumberFormat('@');
+        sheet.getRange(sheetRow, 1, 1, headers.length).setValues([rowArray]);
         updatedCount++;
       } else {
-        const sheetRow = sheet.getLastRow() + 1;
-        sheet.getRange(sheetRow, phoneColIndex).setNumberFormat('@');
-        sheet.getRange(sheetRow, 1, 1, ALUMNI_HEADERS.length).setValues([rowArray]);
-        existingById[record.id_alumni] = rows.length;
+        const sheetRow = nextAppendRow++;
+        if (phoneColIndex > 0) sheet.getRange(sheetRow, phoneColIndex).setNumberFormat('@');
+        sheet.getRange(sheetRow, 1, 1, headers.length).setValues([rowArray]);
+        existingById[String(idAlumni)] = nextVirtualIdx;
+        if (normEmail) existingByEmail[normEmail] = nextVirtualIdx;
+        if (normPhone.length >= 8) existingByPhone[normPhone] = nextVirtualIdx;
+        nextVirtualIdx++;
         addedCount++;
+      }
+    }
+
+    let infoSyncedCount = 0;
+    if (infoInput.length > 0) {
+      const infoSheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.INFO, INFO_HEADERS);
+      const infoHeaders = getSheetHeaders_(infoSheet, INFO_HEADERS);
+      const infoRows = sheetToObjects_(infoSheet);
+      const infoById = {};
+      for (let m = 0; m < infoRows.length; m++) {
+        if (infoRows[m].info_id) infoById[String(infoRows[m].info_id)] = m;
+      }
+      let nextInfoRow = Math.max(infoSheet.getLastRow(), infoRows.length + 1) + 1;
+      for (let n = 0; n < infoInput.length; n++) {
+        const inf = infoInput[n];
+        if (!inf || !inf.judul) continue;
+        if (session.role !== 'Super Admin' && inf.target_angkatan !== ('Angkatan ' + session.angkatan_pic)) {
+          continue;
+        }
+        const infoId = inf.info_id || ('INF-' + String(infoRows.length + infoSyncedCount + 1).padStart(3, '0'));
+        const infoRec = Object.assign({}, inf, {
+          info_id: infoId,
+          created_at: inf.created_at || nowIso
+        });
+        const infoRowArr = infoHeaders.map(function (h) { return infoRec[h] !== undefined ? infoRec[h] : ''; });
+        if (infoById[String(infoId)] !== undefined) {
+          const sRow = infoById[String(infoId)] + 2;
+          infoSheet.getRange(sRow, 1, 1, infoHeaders.length).setValues([infoRowArr]);
+        } else {
+          const sRow = nextInfoRow++;
+          infoSheet.getRange(sRow, 1, 1, infoHeaders.length).setValues([infoRowArr]);
+          infoById[String(infoId)] = infoRows.length + infoSyncedCount;
+        }
+        infoSyncedCount++;
       }
     }
 
@@ -972,7 +1084,8 @@ function handleAdminSyncPush_(token, incomingList) {
       syncedCount: updatedCount + addedCount,
       updatedCount: updatedCount,
       addedCount: addedCount,
-      message: 'Kirim data berhasil! ' + (updatedCount + addedCount) + ' data alumni telah disinkronkan ke Google Sheets (' + addedCount + ' baru, ' + updatedCount + ' diperbarui).'
+      infoSyncedCount: infoSyncedCount,
+      message: 'Kirim data ke database berhasil! ' + (updatedCount + addedCount) + ' data alumni (' + addedCount + ' baru, ' + updatedCount + ' diperbarui)' + (infoSyncedCount > 0 ? ' & ' + infoSyncedCount + ' agenda reuni' : '') + ' tersinkronisasi.'
     };
   } finally {
     lock.releaseLock();
@@ -1230,6 +1343,19 @@ function ensureSheetWithHeaders_(ss, name, headers) {
         sheet.getRange(2, phoneCol, 1000, 1).setNumberFormat('@');
       }
     }
+  } else {
+    const existingHeaders = getSheetHeaders_(sheet, headers);
+    const missing = headers.filter(function (h) {
+      return existingHeaders.indexOf(h) === -1;
+    });
+    if (missing.length > 0) {
+      const startCol = existingHeaders.length + 1;
+      sheet.getRange(1, startCol, 1, missing.length)
+        .setValues([missing])
+        .setFontWeight('bold')
+        .setBackground('#0A2463')
+        .setFontColor('#FFFFFF');
+    }
   }
   return sheet;
 }
@@ -1237,14 +1363,33 @@ function ensureSheetWithHeaders_(ss, name, headers) {
 function sheetToObjects_(sheet) {
   if (!sheet || sheet.getLastRow() <= 1) return [];
   const data = sheet.getDataRange().getValues();
-  const headers = data[0];
+  const headers = data[0].map(function (h) { return String(h || '').trim(); });
+  const tz = Session.getScriptTimeZone() || 'Asia/Jakarta';
   const result = [];
   for (let i = 1; i < data.length; i++) {
     const obj = {};
+    let hasAnyValue = false;
     for (let j = 0; j < headers.length; j++) {
-      obj[headers[j]] = data[i][j];
+      const key = headers[j];
+      if (!key) continue;
+      let val = data[i][j];
+      if (val !== '' && val !== null && val !== undefined) hasAnyValue = true;
+      if (val instanceof Date) {
+        if (key === 'tanggal_lahir' || key === 'tanggal_acara') {
+          val = Utilities.formatDate(val, tz, 'yyyy-MM-dd');
+        } else {
+          val = val.toISOString();
+        }
+      } else if (key === 'no_whatsapp' && val !== '' && val !== null && val !== undefined) {
+        let strWa = String(val).trim();
+        if (/^8[0-9]{7,}$/.test(strWa)) {
+          strWa = '0' + strWa;
+        }
+        val = strWa;
+      }
+      obj[key] = val;
     }
-    result.push(obj);
+    if (hasAnyValue) result.push(obj);
   }
   return result;
 }

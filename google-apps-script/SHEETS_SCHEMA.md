@@ -68,7 +68,7 @@ Menyimpan pengumuman resmi sekolah/yayasan dan agenda reuni/jejaring dari Koordi
 |---|---|---|---|---|
 | A | `info_id` | String (PK) | `INF-001` | ID pengumuman |
 | B | `judul` | String | `Reuni Akbar Lintas Generasi Sekolah Tarakanita` | Judul pengumuman |
-| C | `kategori` | Enum | `Reuni Akbar` | `Reuni Akbar` / `Reuni Angkatan` / `Bakti Sosial` / `Jejaring Bisnis & Karir` / `Info Sekolah` |
+| C | `kategori` | String | `Reuni Akbar` | Kategori bawaan (`Reuni Akbar`, `Reuni Angkatan`, `Bakti Sosial`, `Jejaring Bisnis & Karir`, `Info Sekolah`) atau kategori kustom buatan Admin |
 | D | `target_angkatan` | String | `Semua Angkatan` atau `Angkatan 1` | Sasaran audiens |
 | E | `tanggal_acara` | Date (`YYYY-MM-DD`) | `2026-08-22` | Tanggal pelaksanaan |
 | F | `waktu_lokasi` | String | `16.00 WIB · Kampus Tarakanita Citra Raya` | Jam dan tempat |
@@ -76,3 +76,4 @@ Menyimpan pengumuman resmi sekolah/yayasan dan agenda reuni/jejaring dari Koordi
 | H | `kontak_panitia` | String | `6281290011223 (Kak Tama)` | Narahubung resmi |
 | I | `dibuat_oleh` | String | `Humas & IT Yayasan Tarakanita Pusat` | Nama pembuat pengumuman |
 | J | `created_at` | ISO Timestamp | `2026-12-08T10:00:00Z` | Tanggal posting |
+

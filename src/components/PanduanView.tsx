@@ -66,17 +66,17 @@ export function PanduanView({ session }: PanduanViewProps) {
     {
       id: 'alumni',
       label: 'Alumni & Umum',
-      shortDesc: 'Filter Unit Sekolah, Direktori & Tracer',
+      shortDesc: 'Beranda 13 Unit Sekolah, Direktori, Tracer & Tentang',
     },
     {
       id: 'koordinator',
       label: 'Koordinator Angkatan (PIC)',
-      shortDesc: 'Konfirmasi, Print Pemberkasan, Checkbox PDF/CSV & Backup',
+      shortDesc: 'Tabel 10 Baris & Urut, Bulk Edit/Print/Hapus, Kategori Kustom',
     },
     {
       id: 'super_admin',
       label: 'Super Admin Sekolah / Yayasan',
-      shortDesc: 'Multi-Unit, Laporan PDF Terpilih, Email & Sinkron GS',
+      shortDesc: '13 Unit, Bulk Edit, Kategori Agenda & Code.gs v2.9.0',
     },
   ];
 
@@ -97,7 +97,7 @@ export function PanduanView({ session }: PanduanViewProps) {
             </div>
           </div>
           <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            Panduan langkah demi langkah lengkap dengan <strong>tangkapan layar antarmuka aplikasi</strong> untuk setiap jenis pengguna di seluruh jaringan sekolah Yayasan Tarakanita. Anda dapat membaca langsung atau mengunduh buku panduan dalam format PDF.
+            Panduan langkah demi langkah lengkap dengan <strong>tangkapan layar antarmuka aplikasi</strong> untuk setiap jenis pengguna di seluruh jaringan sekolah Yayasan Tarakanita. Untuk informasi latar belakang aplikasi dan privasi data, kunjungi pula menu <strong>Tentang</strong>. Anda dapat membaca langsung atau mengunduh buku panduan dalam format PDF.
           </p>
           {session && (
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 px-3 py-1 rounded-lg">
@@ -215,7 +215,7 @@ export function PanduanView({ session }: PanduanViewProps) {
             <div className="mt-2 pt-3 border-t border-slate-200 dark:border-slate-700 flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
               <Lock className="w-4 h-4 text-[#3E92CC] shrink-0 mt-0.5" />
               <span>
-                Catatan Keamanan: Pengaturan koneksi database Google Spreadsheet dan data kontak pribadi (Nomor HP/WA, Email, TTL, Alamat) hanya dapat diakses oleh Koordinator Angkatan &amp; Super Admin Sekolah setelah login resmi.
+                Catatan Keamanan: Pengaturan koneksi database Google Spreadsheet (termasuk pengaturan tersembunyi di halaman Login) dan data kontak pribadi (Nomor HP/WA, Email, TTL, Alamat) tidak ditampilkan kepada pengunjung umum dan hanya dapat diakses oleh pengurus resmi.
               </span>
             </div>
           )}

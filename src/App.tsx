@@ -13,6 +13,7 @@ import { GoogleSheetsModal } from './components/GoogleSheetsModal';
 import { LoginModal } from './components/LoginModal';
 import { Navbar } from './components/Navbar';
 import { PanduanView } from './components/PanduanView';
+import { TentangView } from './components/TentangView';
 import { TracerFormView } from './components/TracerFormView';
 import {
   AuthSession,
@@ -32,6 +33,7 @@ export default function App() {
   const [loginOpen, setLoginOpen] = useState(false);
   const [gasModalOpen, setGasModalOpen] = useState(false);
   const [selectedAlumni, setSelectedAlumni] = useState<AlumniRecord | null>(null);
+  const [direktoriUnitFilter, setDirektoriUnitFilter] = useState<string>('ALL');
 
   const loadPublic = useCallback(async () => {
     setLoading(true);
@@ -55,7 +57,16 @@ export default function App() {
       setLoginOpen(true);
       return;
     }
+    if (view === 'direktori') {
+      setDirektoriUnitFilter('ALL');
+    }
     setActiveView(view);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNavigateToUnit = (unit: string) => {
+    setDirektoriUnitFilter(unit);
+    setActiveView('direktori');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -81,6 +92,7 @@ export default function App() {
                 infoReuni={infoReuni}
                 onNavigate={handleNavigate}
                 onSelectAlumni={(a) => setSelectedAlumni(a)}
+                onSelectUnit={handleNavigateToUnit}
               />
             )}
 
@@ -88,6 +100,7 @@ export default function App() {
               <DirektoriView
                 alumni={alumni}
                 onSelectAlumni={(a) => setSelectedAlumni(a)}
+                initialUnitFilter={direktoriUnitFilter}
               />
             )}
 
@@ -101,6 +114,15 @@ export default function App() {
 
             {activeView === 'panduan' && (
               <PanduanView session={session} />
+            )}
+
+            {activeView === 'tentang' && (
+              <TentangView
+                onNavigate={handleNavigate}
+                onSelectUnit={handleNavigateToUnit}
+                totalAlumni={alumni.length}
+                totalInfo={infoReuni.length}
+              />
             )}
 
             {activeView === 'dashboard' && session && (
@@ -128,6 +150,13 @@ export default function App() {
           <div className="flex items-center gap-4">
             <button
               type="button"
+              onClick={() => handleNavigate('tentang')}
+              className="text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-sky-300 underline cursor-pointer"
+            >
+              Tentang Aplikasi
+            </button>
+            <button
+              type="button"
               onClick={() => handleNavigate('panduan')}
               className="text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-sky-300 underline cursor-pointer"
             >
@@ -151,6 +180,7 @@ export default function App() {
           setSession(newSession);
           setActiveView('dashboard');
         }}
+        onConnectionChanged={loadPublic}
       />
 
       {session && (

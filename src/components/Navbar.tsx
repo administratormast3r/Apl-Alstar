@@ -1,4 +1,4 @@
-import { BookOpen, Calendar, HelpCircle, Home, Moon, Shield, Sun, Users } from 'lucide-react';
+import { BookOpen, Calendar, HelpCircle, Home, Info, Moon, Shield, Sun, Users } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { AppView } from '../types/alumni';
 import { TarkiLogo } from './TarkiLogo';
@@ -24,6 +24,7 @@ export function Navbar({
     { id: 'tracer', label: 'Isi Tracer' },
     { id: 'agenda', label: 'Agenda' },
     { id: 'panduan', label: 'Panduan' },
+    { id: 'tentang', label: 'Tentang' },
   ];
 
   const handlePrimaryAction = () => {
@@ -98,6 +99,19 @@ export function Navbar({
               )}
             </button>
 
+            <button
+              type="button"
+              onClick={() => onNavigate('tentang')}
+              aria-label="Tentang Aplikasi"
+              title="Tentang Aplikasi"
+              className={`md:hidden min-h-[38px] min-w-[38px] px-2 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center justify-center cursor-pointer transition-colors ${
+                activeView === 'tentang'
+                  ? 'border-[#0A2463] dark:border-[#3E92CC] bg-sky-50 dark:bg-sky-950/60 text-[#0A2463] dark:text-sky-200'
+                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <Info className="w-4 h-4 text-[#3E92CC]" />
+            </button>
             <button
               type="button"
               onClick={() => onNavigate('panduan')}

@@ -6,18 +6,23 @@ import {
   Database,
   Download,
   ExternalLink,
+  FileSpreadsheet,
   Link2,
   Loader2,
   X,
 } from 'lucide-react';
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { SHEETS_BLUEPRINT, buildCodeGsSource } from '../data/appsScriptBlueprint';
 import {
   AuthSession,
+  formatSpreadsheetOpenUrl,
   getGasUrl,
+  getSpreadsheetUrl,
+  linkSpreadsheetToGas,
   resetDemoDatabase,
   setGasUrl,
+  setSpreadsheetUrl,
   testGasConnection,
   upgradeLocalSessionToGas,
 } from '../services/alumniService';
@@ -38,6 +43,7 @@ export function GoogleSheetsModal({
   onSessionUpdated,
 }: GoogleSheetsModalProps) {
   const [urlInput, setUrlInput] = useState(() => getGasUrl());
+  const [spreadsheetUrlInput, setSpreadsheetUrlInput] = useState(() => getSpreadsheetUrl());
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testResult, setTestResult] = useState<{
@@ -47,15 +53,29 @@ export function GoogleSheetsModal({
     latencyMs?: number;
     resolvedUrl?: string;
     spreadsheetName?: string;
+    spreadsheetUrl?: string;
   } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string>('');
 
-  const completeCodeGs = useMemo(() => buildCodeGsSource(), []);
+  useEffect(() => {
+    if (isOpen) {
+      setUrlInput(getGasUrl());
+      setSpreadsheetUrlInput(getSpreadsheetUrl());
+    }
+  }, [isOpen]);
+
+  const completeCodeGs = useMemo(
+    () => buildCodeGsSource(spreadsheetUrlInput),
+    [spreadsheetUrlInput]
+  );
 
   if (!isOpen) return null;
 
   const currentGasUrl = getGasUrl();
   const isConnected = Boolean(currentGasUrl);
+  const openDatabaseUrl = formatSpreadsheetOpenUrl(
+    spreadsheetUrlInput || testResult?.spreadsheetUrl || getSpreadsheetUrl()
+  );
 
   const handleTest = async () => {
     if (!urlInput.trim()) {
@@ -68,6 +88,10 @@ export function GoogleSheetsModal({
     setTesting(true);
     setTestResult(null);
     const res = await testGasConnection(urlInput);
+    if (res.spreadsheetUrl && !spreadsheetUrlInput.trim()) {
+      setSpreadsheetUrlInput(res.spreadsheetUrl);
+      setSpreadsheetUrl(res.spreadsheetUrl);
+    }
     setTestResult(res);
     setTesting(false);
   };
@@ -76,31 +100,59 @@ export function GoogleSheetsModal({
     e.preventDefault();
     setSaving(true);
     setGasUrl(urlInput);
+    setSpreadsheetUrl(spreadsheetUrlInput);
 
     if (urlInput.trim()) {
       const check = await testGasConnection(urlInput);
-      if (session) {
+      if (check.spreadsheetUrl && !spreadsheetUrlInput.trim()) {
+        setSpreadsheetUrlInput(check.spreadsheetUrl);
+        setSpreadsheetUrl(check.spreadsheetUrl);
+      }
+
+      let activeSession = session || null;
+      if (activeSession) {
         try {
-          const upgraded = await upgradeLocalSessionToGas(session);
-          if (upgraded.token !== session.token) {
+          const upgraded = await upgradeLocalSessionToGas(activeSession);
+          if (upgraded.token !== activeSession.token) {
+            activeSession = upgraded;
             onSessionUpdated?.(upgraded);
           }
         } catch {
           // Biarkan pengguna login ulang apabila kata sandi di Spreadsheet sudah diubah
         }
       }
+
+      let extraLinkMsg = '';
+      if (
+        check.ok &&
+        activeSession &&
+        activeSession.user.role === 'Super Admin' &&
+        spreadsheetUrlInput.trim()
+      ) {
+        try {
+          const linkRes = await linkSpreadsheetToGas(activeSession, spreadsheetUrlInput);
+          extraLinkMsg = ` ${linkRes.message}`;
+          if (linkRes.spreadsheetUrl) {
+            setSpreadsheetUrlInput(linkRes.spreadsheetUrl);
+          }
+        } catch (err) {
+          extraLinkMsg = ` (Catatan tautan Spreadsheet: ${
+            err instanceof Error ? err.message : 'periksa izin Apps Script'
+          })`;
+        }
+      }
+
       onConnectionChanged();
       setSaving(false);
       setTestResult(
         check.ok
           ? {
               ...check,
-              message: `${check.message} Akun Super Admin aktif: admin@tarakanita.sch.id | Kata sandi: @Admin123456.`,
+              message: `${check.message}${extraLinkMsg}`,
             }
           : {
-              ok: true,
-              message:
-                'Link Google Apps Script disimpan. Pastikan deployment Web App aktif agar akun Super Admin (admin@tarakanita.sch.id / @Admin123456) tersinkronisasi.',
+              ok: false,
+              message: `Link GS disimpan, tetapi uji koneksi gagal: ${check.message}`,
             }
       );
       return;
@@ -110,7 +162,9 @@ export function GoogleSheetsModal({
     setSaving(false);
     setTestResult({
       ok: true,
-      message: 'Mode Simulasi Lokal diaktifkan.',
+      message: spreadsheetUrlInput.trim()
+        ? 'Link Google Spreadsheet disimpan dan disematkan otomatis ke konstanta SPREADSHEET_LINK pada Code.gs.'
+        : 'Mode Simulasi Lokal diaktifkan.',
     });
   };
 
@@ -177,10 +231,10 @@ export function GoogleSheetsModal({
                 id="gas-modal-title"
                 className="font-display text-lg sm:text-xl font-bold text-[#0A2463] dark:text-sky-100"
               >
-                Koneksi Google Apps Script (GS)
+                Koneksi Google Sheets &amp; Apps Script (Code.gs)
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Masukkan <strong>Link Web App Google Apps Script</strong> (/exec atau shortlink s.id / bit.ly) untuk menyinkronkan data dengan Google Sheets.
+                Masukkan <strong>Link Google Spreadsheet</strong> (otomatis disematkan ke <code>Code.gs</code>) dan <strong>Link Web App Apps Script (/exec)</strong>.
               </p>
             </div>
           </div>
@@ -194,8 +248,8 @@ export function GoogleSheetsModal({
           </button>
         </div>
 
-        {/* Status Indicator */}
-        <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm">
+        {/* Status Indicator & Quick Actions */}
+        <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs sm:text-sm">
           <div>
             <span className="text-slate-500 dark:text-slate-400">Status Saat Ini: </span>
             <strong
@@ -205,37 +259,76 @@ export function GoogleSheetsModal({
                   : 'text-[#0A2463] dark:text-sky-200 font-semibold'
               }
             >
-              {isConnected ? 'Terhubung ke Google Sheets Live' : 'Mode Simulasi Lokal (Demo Aktif)'}
+              {isConnected ? 'Terhubung ke Database Live' : 'Mode Simulasi Lokal (Demo Aktif)'}
             </strong>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               {isConnected
                 ? 'Seluruh data alumni, agenda reuni, dan pengguna tersinkronisasi melalui Google Apps Script Anda.'
                 : 'Sebelum GS dipasang, aplikasi tetap berjalan normal di Mode Lokal agar Admin bisa menyiapkan & memasukkan Link GS.'}
             </p>
-            <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
-              Template &amp; Code.gs otomatis menyertakan akun Admin awal:{' '}
-              <code className="font-mono font-semibold text-[#0A2463] dark:text-[#F4B400]">
-                admin@tarakanita.sch.id
-              </code>{' '}
-              · Sandi:{' '}
-              <code className="font-mono font-semibold text-[#0A2463] dark:text-[#F4B400]">
-                @Admin123456
-              </code>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {openDatabaseUrl && (
+              <a
+                href={openDatabaseUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 font-semibold text-xs inline-flex items-center gap-1.5"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Buka Database</span>
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={downloadBlankSpreadsheet}
+              className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Unduh Template (.xlsx)</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Spreadsheet + GS Link Input Form */}
+        <form onSubmit={handleSave} className="space-y-4">
+          {/* Input Link Spreadsheet (otomatis masuk ke SPREADSHEET_LINK di Code.gs) */}
+          <div className="p-4 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/70 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="modal-spreadsheet-url"
+                className="text-xs font-bold text-[#0A2463] dark:text-sky-100 flex items-center gap-1.5"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                <span>Link / ID Google Spreadsheet (Otomatis Disematkan ke Code.gs)</span>
+              </label>
+              {openDatabaseUrl && (
+                <a
+                  href={openDatabaseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:underline inline-flex items-center gap-1"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  <span>Buka Google Sheets</span>
+                </a>
+              )}
+            </div>
+            <input
+              id="modal-spreadsheet-url"
+              type="text"
+              value={spreadsheetUrlInput}
+              onChange={(e) => setSpreadsheetUrlInput(e.target.value)}
+              placeholder="https://docs.google.com/spreadsheets/d/1AbCdEfGh.../edit  atau  ID Spreadsheet"
+              className="w-full min-h-[42px] px-3.5 text-xs sm:text-sm font-mono bg-white dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-emerald-500"
+            />
+            <p className="text-[11px] text-slate-600 dark:text-slate-400">
+              Nilai di atas otomatis tertulis ke <code className="font-mono font-semibold">const SPREADSHEET_LINK = &apos;...&apos;</code> saat Anda menyalin <code className="font-mono">Code.gs</code>.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={downloadBlankSpreadsheet}
-            className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Unduh Template Spreadsheet (.xlsx)</span>
-          </button>
-        </div>
-
-        {/* GS Link Input Form */}
-        <form onSubmit={handleSave} className="space-y-4">
+          {/* Input Link Web App GAS */}
           <div className="p-4 rounded-xl bg-sky-50/60 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/70 space-y-2.5">
             <label
               htmlFor="gas-url-input"
@@ -344,10 +437,10 @@ export function GoogleSheetsModal({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-600 dark:text-slate-300">
             <div className="p-3.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
               <p className="font-semibold text-[#0A2463] dark:text-sky-200">
-                1. Siapkan Spreadsheet &amp; Buka Apps Script
+                1. Siapkan Spreadsheet &amp; Tempel Linknya
               </p>
               <p>
-                Buat Spreadsheet baru di Google Drive (atau unggah template di atas), lalu buka <strong>Extensions &gt; Apps Script</strong> langsung dari Google Sheets tersebut.
+                Buat Spreadsheet di Google Drive (atau unggah template di atas), tempel link Spreadsheet tersebut ke kolom hijau di atas agar otomatis masuk ke <code className="font-mono">Code.gs</code>, lalu buka <strong>Extensions &gt; Apps Script</strong>.
               </p>
             </div>
 
@@ -375,7 +468,7 @@ export function GoogleSheetsModal({
                 </button>
               </div>
               <p>
-                Tempel script lengkap ke editor Apps Script, lalu jalankan fungsi <code>setupInitialDatabase</code> sekali.
+                Tempel script lengkap ke editor Apps Script (link Spreadsheet sudah otomatis terisi di konstanta <code className="font-mono">SPREADSHEET_LINK</code>), lalu jalankan fungsi <code className="font-mono">setupInitialDatabase</code> sekali.
               </p>
             </div>
 
@@ -384,7 +477,7 @@ export function GoogleSheetsModal({
                 3. Deploy sebagai Web App
               </p>
               <p>
-                Klik <strong>Deploy &gt; New Deployment</strong> &gt; pilih <strong>Web App</strong>. Setel <em>Execute as: Me</em> dan <em>Who has access: Anyone</em> (jika akun Workspace sekolah terkena HTTP 401, deploy lewat akun <code>@gmail.com</code> pribadi).
+                Klik <strong>Deploy &gt; New Deployment</strong> &gt; pilih <strong>Web App</strong>. Setel <em>Execute as: Me</em> dan <em>Who has access: Anyone</em> (jika akun Workspace sekolah terkena HTTP 401, deploy lewat akun <code className="font-mono">@gmail.com</code> pribadi).
               </p>
             </div>
 
@@ -393,7 +486,7 @@ export function GoogleSheetsModal({
                 4. Simpan Link GS &amp; Sinkronisasi
               </p>
               <p>
-                Tempel URL Web App <code>/exec</code> (atau shortlink <code>s.id</code>), klik <strong>Uji Koneksi</strong> lalu <strong>Simpan Koneksi</strong>. Gunakan tombol Kirim/Tarik Data &amp; Auto-Sync 10 menit di Dashboard.
+                Tempel URL Web App <code className="font-mono">/exec</code> (atau shortlink <code className="font-mono">s.id</code>), klik <strong>Uji Koneksi</strong> lalu <strong>Simpan Koneksi</strong>. Gunakan tombol <strong>Kirim Data Ke Database</strong>, <strong>Tarik Data Dari Database</strong> &amp; <strong>Buka Database</strong> di Dashboard.
               </p>
             </div>
           </div>

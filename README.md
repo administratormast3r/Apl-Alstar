@@ -1,47 +1,73 @@
 # JEJAK TARKI — Jejaring & Tracer Study Alumni Sekolah Yayasan Tarakanita
 
-**JEJAK TARKI** adalah aplikasi web pendataan, *tracer study*, dan jejaring resmi alumni lintas angkatan untuk seluruh unit **Sekolah Yayasan Tarakanita** (dari Angkatan ke-1 hingga angkatan terbaru). Aplikasi mendukung mode demo lokal (`localStorage`) maupun integrasi penuh dengan **Google Sheets** dan **Google Apps Script (`Code.gs`)**.
+**JEJAK TARKI** adalah aplikasi web pendataan, *tracer study*, dan jejaring resmi alumni lintas angkatan untuk **13 unit Sekolah Yayasan Tarakanita** (dari Angkatan ke-1 hingga angkatan terbaru). Aplikasi mendukung mode demo lokal (`localStorage`) maupun integrasi penuh dengan **Google Sheets** dan **Google Apps Script (`Code.gs v2.9.0`)**.
+
+---
+
+## Cakupan 13 Unit Sekolah Yayasan Tarakanita
+
+1. `SMA Tarakanita 1 Jakarta`
+2. `SMA Tarakanita 2 Jakarta`
+3. `SMA Tarakanita Gading Serpong`
+4. `SMA Tarakanita Citra Raya`
+5. `SMA Sint Carolus Bengkulu`
+6. `SMA Santo Yosef Lahat`
+7. `SMA Tarakanita Magelang`
+8. `SMA Stella Duce 1 Yogyakarta`
+9. `SMA Stella Duce 2 Yogyakarta`
+10. `SMA Santo Carolus Surabaya`
+11. `SMK Tarakanita Jakarta`
+12. `SMK Pius X Magelang`
+13. `SMA / Unit Sekolah Tarakanita Lainnya`
 
 ---
 
 ## Fitur Utama
 
-### 1. Direktori Alumni Multi-Unit Sekolah & Pengelompokan
-- Filter eksplisit **`Pilih Unit Sekolah`** dengan jumlah alumni per unit asal (Citra Raya, Jakarta, Gading Serpong, Yogyakarta, Magelang, Surabaya, dll.).
-- Mode tampilan **`Kelompok Unit Sekolah`** (mengelompokkan kartu alumni berdasarkan sekolah asal) dan **`Grid Gabungan`**, disertai pencarian teks, filter status verifikasi, angkatan, serta kota domisili.
-- Perlindungan privasi publik: nomor telepon/WhatsApp, email, alamat rumah, dan tanggal lahir disembunyikan di halaman publik.
+### 1. Beranda Lintas Unit & Direktori Alumni
+- **Beranda Interaktif**: Menampilkan ringkasan KPI alumni, kartu **Jaringan 13 Unit Sekolah Yayasan Tarakanita** dengan jumlah alumni per unit (klik unit untuk langsung menuju Direktori unit tersebut), profil alumni pilihan, papan agenda reuni, serta ajakan pengisian Tracer Study.
+- **Direktori Alumni Multi-Unit**: Filter **`Pilih Unit Sekolah`**, mode tampilan **`Kelompok Unit Sekolah`** maupun **`Grid Gabungan`**, pencarian teks, filter status verifikasi, angkatan, jurusan, kota domisili, dan bidang profesi.
+- **Perlindungan Privasi Publik**: Nomor telepon/WhatsApp, email, alamat rumah, dan tanggal lahir disembunyikan di halaman publik.
 
 ### 2. Formulir Tracer Study Mandiri & Anti-Duplikasi
-- Wajib memilih asal sekolah pada field **`Pilih Unit Sekolah (Asal Yayasan Tarakanita)`** sebelum pengiriman data.
+- Wajib memilih asal sekolah dari daftar 13 unit pada field **`Pilih Unit Sekolah (Asal Yayasan Tarakanita)`** sebelum pengiriman data.
 - Fitur **Cek Status & Muat Data** berdasarkan Email atau Nomor WhatsApp agar alumni dapat memperbarui data tanpa membuat baris duplikat.
 - Mendukung pengiriman email konfirmasi otomatis apabila diaktifkan oleh Admin.
 
 ### 3. Dashboard Pengurus (RBAC: Super Admin & Koordinator Angkatan / PIC)
-- **Antrean Konfirmasi Alumni Baru**: Verifikasi satuan, verifikasi massal (`Konfirmasi Semua`), tombol kirim sapaan WhatsApp, serta `Print` / `PDF`.
-- **Seleksi Massal Berbasis Checkbox**: Centang beberapa baris alumni pada tabel admin untuk melakukan **`Ekspor ke PDF`** (laporan rekapitulasi PDF data alumni terpilih), **`Ekspor ke CSV`**, atau **`Hapus Terpilih`** secara massal dengan konfirmasi aman.
-- **Print Data Per Alumni untuk Pemberkasan**: Tombol **`Print`** / **`Print Pemberkasan`** di tabel admin, antrean konfirmasi, dan modal detail alumni untuk mencetak **Lembar Pemberkasan Data Alumni** berformat A4 lengkap dengan kop Yayasan Tarakanita dan kolom tanda tangan pengesahan, serta **`PDF Data Diri`** untuk arsip digital.
-- **Backup Database Manual (`.json`)**: Tombol **`Backup JSON`** dan **`Backup Database (.json)`** untuk mengunduh arsip lengkap data alumni dan agenda reuni ke perangkat lokal.
-- **Sakelar Notifikasi Email Otomatis**: Opsi **`Notifikasi Email Alumni Baru`** (Aktif/Nonaktif) langsung di Dashboard Admin.
-- **Sinkronisasi Google Apps Script (GS) & Auto-Kirim 10 Menit**:
-  - **`Kirim Data ke GS`** (Push data dari aplikasi ke Google Spreadsheet).
-  - **`Tarik Data dari GS`** (Pull data terbaru dari Google Spreadsheet ke aplikasi).
-  - **`Auto-Kirim 10 Menit`** dengan penghitung mundur (`MM:SS`) otomatis.
-  - Pengaturan koneksi cukup menggunakan **Link Web App Google Apps Script (`/exec` atau shortlink `s.id` / `bit.ly`)**.
-- **Ekspor Laporan Sekolah & Akreditasi**: Unduh **Excel (`.xlsx`) 3-sheet** (Data Lengkap, Statistik Akreditasi, Rekap per Angkatan), **CSV**, dan **PDF Rekap**.
-- **Manajemen Akun PIC & Kelola Agenda Reuni**: Kontrol akun koordinator per angkatan serta publikasi agenda temu kangen / bakti sosial.
+- **Seluruh Tabel Maksimal 10 Data & Header Dapat Diurutkan**: Tabel **Data Alumni**, **Manajemen Akun PIC / Users**, serta tabel skema **`Google Sheets & Code.gs`** dibatasi maksimal **10 baris per halaman** dengan navigasi halaman serta **header kolom yang dapat diklik untuk mengurutkan** (*ascending/descending*).
+- **Aksi Massal Berbasis Checkbox di Data Alumni**:
+  - **`Bulk Edit`**: Memperbarui banyak data alumni terpilih sekaligus (Unit Sekolah, Status Verifikasi, Angkatan, Tahun Lulus, Status Studi, Status Aktivitas, atau Kota Domisili).
+  - **`Print Terpilih`**: Mencetak Lembar Pemberkasan Data Alumni A4 secara massal (multi-halaman) untuk seluruh data yang dicentang.
+  - **`Ekspor ke PDF`**: Menghasilkan laporan rekapitulasi PDF khusus data alumni terpilih.
+  - **`Hapus Terpilih`**: Menghapus banyak baris alumni sekaligus dengan dialog konfirmasi aman.
+- **Ekspor Data Alumni & Print Per Baris**: Toolbar Data Alumni menyediakan **`Unduh Excel (.xlsx)`** (3-sheet: Data Lengkap, Statistik Akreditasi, Rekap per Angkatan) dan **`Cetak PDF`**, serta tombol **`Print`** dan **`PDF`** di setiap baris tabel (opsi Unduh CSV dan Backup/Restore di Data Alumni telah diringkas agar fokus pada laporan resmi).
+- **Backup & Restore Database Manual (`.json`) di Header Dashboard**: Tombol **`Backup (.json)`** dan **`Restore JSON`** (dengan pilihan mode **Gabung** atau **Timpa** serta opsi sinkronisasi ke Google Sheets) tersedia di bilah kontrol atas Dashboard.
+- **Kelola Agenda & Kategori Kustom**: Selain 5 kategori standar (*Reuni Akbar*, *Reuni Angkatan*, *Bakti Sosial*, *Jejaring Bisnis & Karir*, *Info Sekolah*), pengurus dapat **menambah maupun menghapus kategori agenda kustom** yang otomatis muncul pada formulir agenda dan filter tab publik **Papan Info & Agenda Reuni**.
+- **Antrean Konfirmasi Alumni Baru**: Verifikasi satuan, verifikasi massal (`Konfirmasi Semua`), kirim sapaan WhatsApp, serta `Print` / `PDF`.
+- **Manajemen Akun PIC & Atur Sandi**: Kontrol akun koordinator per angkatan serta tombol **`Atur Sandi`** bila akun lama belum memiliki catatan sandi.
+- **Sinkronisasi Google Apps Script (`Code.gs v2.9.0`) & Auto-Kirim 10 Menit**:
+  - **`Kirim Data Ke Database`** (Push data alumni & agenda reuni `Info_Reuni` ke Google Spreadsheet) dan **`Tarik Data Dari Database`** (Pull data terbaru dari Spreadsheet dengan normalisasi nomor WhatsApp & tanggal).
+  - **`Auto-Kirim 10 Menit`** dengan penghitung mundur (`MM:SS`) dan sakelar **`Notifikasi Email Alumni Baru`**.
+  - Input **`Link / ID Google Spreadsheet`** yang otomatis menyisipkan variabel `SPREADSHEET_LINK` ke dalam kode `Code.gs` siap salin, serta tombol **`Buka Database`** untuk langsung membuka file Google Sheets.
+  - Mendukung **`adminBatchUpdateAlumni`** untuk sinkronisasi Bulk Edit langsung ke Google Sheets.
 
-### 4. Buku Panduan Pengguna & Tangkapan Layar Semua Peran
-- Tersedia di menu **Panduan** untuk tiga peran (**Alumni & Umum**, **Koordinator Angkatan / PIC**, dan **Super Admin Sekolah / Yayasan**).
-- Dilengkapi pratinjau tangkapan layar antarmuka terbaru yang dapat diperbesar dan diunduh langsung menjadi file **PDF A4**.
+### 4. Halaman Tentang Aplikasi & Buku Panduan Pengguna
+- Menu **Tentang** (`TentangView.tsx`) menyajikan latar belakang platform, nilai inti Yayasan Tarakanita (**Cc5**), daftar interaktif 13 unit sekolah, dan komitmen privasi data alumni.
+- Tersedia menu **Panduan** untuk tiga peran (**Alumni & Umum**, **Koordinator Angkatan / PIC**, dan **Super Admin Sekolah / Yayasan**), dilengkapi tangkapan layar antarmuka terbaru yang dapat diperbesar dan diunduh menjadi **PDF A4**.
+
+### 5. Keamanan Halaman Login & Pengaturan GS Tersembunyi
+- Jendela **Masuk Pengurus** (`LoginModal.tsx`) tidak menampilkan informasi akun atau kredensial Super Admin kepada pengunjung umum.
+- Khusus pengurus/administrator yang perlu mengatur **Link Web App GS** dan **Link / ID Google Spreadsheet** sebelum masuk, klik/ketuk **logo JEJAK TARKI sebanyak 3 kali** atau tekan **`Alt+G`** pada modal Login untuk membuka panel pengaturan tersembunyi.
 
 ---
 
 ## Teknologi yang Digunakan
 
 - **Frontend**: React 19, TypeScript, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide Icons, Motion
-- **Ekspor, Print & PDF**: `xlsx` (SheetJS), `jspdf`, `jspdf-autotable`, Print Pemberkasan A4
+- **Ekspor, Print & PDF**: `xlsx` (SheetJS), `jspdf`, `jspdf-autotable`, Print Pemberkasan A4 (Satuan & Massal)
 - **Backend / Server Lokal**: Express (`server.ts`) dengan endpoint `/api/resolve-url`
-- **Database Opsional**: Google Sheets + Google Apps Script (`google-apps-script/Code.gs`)
+- **Database Opsional**: Google Sheets + Google Apps Script (`google-apps-script/Code.gs` v2.9.0)
 
 ---
 
@@ -49,21 +75,21 @@
 
 ```text
 ├── google-apps-script/
-│   ├── Code.gs                    # Backend Google Apps Script
+│   ├── Code.gs                    # Backend Google Apps Script v2.9.0
 │   └── SHEETS_SCHEMA.md           # Dokumentasi skema 3 tab Google Sheets
 ├── public/
 │   ├── logo-tarki.svg             # Logo resmi aplikasi
 │   └── manifest.json              # Konfigurasi manifest web
 ├── src/
-│   ├── components/                # Komponen UI (Beranda, Direktori, Tracer, Dashboard, Panduan, Modal)
+│   ├── components/                # Komponen UI (Beranda, Direktori, Tracer, Agenda, Panduan, Tentang, Dashboard, Modal)
 │   ├── context/ThemeContext.tsx   # Pengaturan tema Terang / Gelap
 │   ├── data/
-│   │   ├── appsScriptBlueprint.ts
-│   │   └── seedData.ts            # Daftar unit sekolah Yayasan Tarakanita & data awal
-│   ├── services/alumniService.ts  # Layanan API GS, sinkronisasi Push/Pull, auth & localStorage
+│   │   ├── appsScriptBlueprint.ts # Generator Code.gs v2.9.0 otomatis terisi SPREADSHEET_LINK
+│   │   └── seedData.ts            # Daftar 13 unit sekolah Yayasan Tarakanita & data awal
+│   ├── services/alumniService.ts  # Layanan API GS, Bulk Edit, Kategori Kustom, Push/Pull, Backup/Restore JSON & auth
 │   ├── types/alumni.ts            # Definisi tipe TypeScript
 │   └── utils/
-│       ├── exportReports.ts       # Ekspor Excel 3-sheet, CSV, PDF, Print Pemberkasan, & Backup JSON
+│       ├── exportReports.ts       # Ekspor Excel 3-sheet, PDF, Print Pemberkasan (Satuan & Massal) & Backup JSON
 │       └── userManualGenerator.ts # Generator Buku Panduan PDF & tangkapan layar Canvas
 ├── server.ts                      # Server produksi Express + proxy shortlink
 ├── index.html
@@ -99,11 +125,10 @@
 
 ## Panduan Singkat Integrasi Google Sheets & Google Apps Script
 
-1. Masuk ke **Dashboard Pengurus** menggunakan akun Super Admin default:
-   - **Email**: `admin@tarakanita.sch.id`
-   - **Kata Sandi**: `@Admin123456`
+1. Masuk ke **Dashboard Pengurus** melalui tombol **Masuk Pengurus** dengan akun Super Admin yang dikelola sekolah/yayasan. *(Apabila ingin menautkan server GS sebelum login, klik logo JEJAK TARKI 3 kali atau tekan `Alt+G` pada modal Login).*
 2. Buka tab **`Google Sheets & Code.gs`** (atau klik tombol **Buka Wizard Koneksi & Template**).
-3. Unduh template Excel/Sheets 3 tab (`Data_Alumni`, `Users`, `Info_Reuni`) dan unggah ke Google Drive, lalu buka dengan Google Sheets.
-4. Buka **Extensions -> Apps Script** pada Spreadsheet tersebut, tempel isi `google-apps-script/Code.gs`, jalankan `setupInitialDatabase`, lalu pilih **Deploy -> New deployment -> Web app** (*Execute as: Me*, *Who has access: Anyone*).
-5. Tempel URL `/exec` ke kolom **`Link Web App Google Apps Script`**, lalu klik **Uji Koneksi** dan **Simpan Link GS**.
-6. Gunakan tombol **`Kirim Data ke GS`**, **`Tarik Data dari GS`**, serta **`Auto-Kirim 10 Menit`** di Dashboard Admin untuk menjaga keselarasan data.
+3. Unduh template Excel/Sheets 3 tab (`Data_Alumni`, `Users`, `Info_Reuni`), unggah ke Google Drive, lalu buka dengan Google Sheets.
+4. Salin URL atau ID Google Spreadsheet tersebut ke kolom **`Link / ID Google Spreadsheet`** — tautan akan otomatis disisipkan ke `SPREADSHEET_LINK` di dalam skrip `Code.gs` (`v2.9.0`) pada panel aplikasi, dan tombol **`Buka Database`** siap dipakai kapan saja untuk membuka file Spreadsheet tersebut.
+5. Buka **Extensions -> Apps Script** pada Spreadsheet, tempel skrip `Code.gs` (`v2.9.0`), jalankan `setupInitialDatabase()`, lalu pilih **Deploy -> New deployment -> Web app** (*Execute as: Me*, *Who has access: Anyone*).
+6. Tempel URL `/exec` ke kolom **`Link Web App Google Apps Script`**, lalu klik **Uji Koneksi** dan **Simpan**.
+7. Gunakan tombol **`Kirim Data Ke Database`**, **`Tarik Data Dari Database`**, serta **`Auto-Kirim 10 Menit`** di Dashboard Admin untuk menjaga keselarasan data alumni, pengguna PIC, kategori agenda, dan agenda reuni.

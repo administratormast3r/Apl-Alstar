@@ -505,13 +505,13 @@ function escapeHtml(val: string | number | undefined | null): string {
     .replace(/'/g, '&#39;');
 }
 
-export async function printSingleAlumniDossier(
+function buildAlumniDossierMarkup(
   alumni: AlumniRecord,
-  options: { includePrivate?: boolean } = {}
-): Promise<void> {
-  const includePrivate = Boolean(options.includePrivate);
-  const logoData = await getTarkiLogoPngDataUrl(150);
-  const printedDate = new Date().toLocaleDateString('id-ID', { dateStyle: 'long' });
+  includePrivate: boolean,
+  logoData: string,
+  printedDate: string,
+  isLast: boolean
+): string {
   const updatedDate = new Date(alumni.updated_at).toLocaleDateString('id-ID', { dateStyle: 'long' });
 
   const ttlText = includePrivate
@@ -527,12 +527,121 @@ export async function printSingleAlumniDossier(
     ? alumni.email || '-'
     : 'Dilindungi (Hanya Admin Sekolah)';
 
-  const html = `<!doctype html>
-<html lang="id">
-<head>
-<meta charset="utf-8" />
-<title>Lembar Pemberkasan Alumni - ${escapeHtml(alumni.nama_lengkap)}</title>
-<style>
+  return `<div class="${isLast ? 'dossier-page last-page' : 'dossier-page'}">
+  <div class="header">
+    ${logoData ? `<img src="${logoData}" alt="Logo Tarakanita" />` : ''}
+    <div class="header-title">
+      <p class="header-kicker">Yayasan Tarakanita · JEJAK TARKI</p>
+      <h1>LEMBAR PEMBERKASAN DATA ALUMNI</h1>
+      <p class="header-sub">${escapeHtml(alumni.unit_sekolah || 'SMA Tarakanita Citra Raya')} · Arsip Resmi Sekolah</p>
+    </div>
+  </div>
+
+  <div class="meta-bar">
+    <span>ID Alumni: <strong>${escapeHtml(alumni.id_alumni)}</strong></span>
+    <span>Status Verifikasi: <strong>${escapeHtml(alumni.status_verifikasi)}</strong></span>
+    <span>Dicetak: <strong>${escapeHtml(printedDate)}</strong></span>
+  </div>
+
+  <div class="identity-banner">
+    <h2>${escapeHtml(alumni.nama_lengkap)}</h2>
+    <p>Sapaan: Kak ${escapeHtml(alumni.nama_panggilan || '-')} · Angkatan ${escapeHtml(alumni.angkatan)} (Lulus ${escapeHtml(alumni.tahun_lulus)}) · Jurusan ${escapeHtml(alumni.jurusan_sma)}</p>
+  </div>
+
+  <div class="section-title">A. IDENTITAS PRIBADI &amp; ASAL SEKOLAH</div>
+  <table>
+    <tr><td class="label">Unit Sekolah Tarakanita</td><td>${escapeHtml(alumni.unit_sekolah || 'SMA Tarakanita Citra Raya')}</td></tr>
+    <tr><td class="label">Nama Lengkap &amp; Panggilan</td><td>${escapeHtml(alumni.nama_lengkap)} (${escapeHtml(alumni.nama_panggilan || '-')})</td></tr>
+    <tr><td class="label">Angkatan &amp; Tahun Lulus</td><td>Angkatan ke-${escapeHtml(alumni.angkatan)} · Tahun Lulus ${escapeHtml(alumni.tahun_lulus)}</td></tr>
+    <tr><td class="label">Jurusan / Peminatan</td><td>${escapeHtml(alumni.jurusan_sma)}</td></tr>
+    <tr><td class="label">Jenis Kelamin</td><td>${escapeHtml(alumni.jenis_kelamin)}</td></tr>
+    <tr><td class="label">Tempat, Tanggal Lahir</td><td>${escapeHtml(ttlText)}</td></tr>
+    <tr><td class="label">Kota &amp; Negara Domisili</td><td>${escapeHtml(alumni.kota_domisili)}, ${escapeHtml(alumni.negara_domisili)}</td></tr>
+    <tr><td class="label">Alamat Lengkap</td><td>${escapeHtml(alamatText)}</td></tr>
+  </table>
+
+  <div class="section-title sky">B. KONTAK &amp; JEJARING DIGITAL</div>
+  <table>
+    <tr><td class="label">Nomor WhatsApp / Telepon</td><td>${escapeHtml(waText)}</td></tr>
+    <tr><td class="label">Email Aktif</td><td>${escapeHtml(emailText)}</td></tr>
+    <tr><td class="label">Pengaturan Privasi</td><td>${escapeHtml(alumni.privasi_kontak)}</td></tr>
+    <tr><td class="label">LinkedIn / Instagram</td><td>${escapeHtml(alumni.linkedin_url || '-')} / ${escapeHtml(alumni.instagram_handle || '-')}</td></tr>
+  </table>
+
+  <div class="section-title">C. DATA TRACER STUDY (STUDI LANJUT &amp; KARIER)</div>
+  <table>
+    <tr><td class="label">Pendidikan Lanjutan</td><td>${escapeHtml(alumni.status_studi)}${alumni.nama_kampus ? ` · ${escapeHtml(alumni.nama_kampus)}` : ''}</td></tr>
+    <tr><td class="label">Fakultas &amp; Program Studi</td><td>${escapeHtml(alumni.fakultas_prodi || '-')}</td></tr>
+    <tr><td class="label">Jalur Masuk PT</td><td>${escapeHtml(alumni.jalur_masuk || '-')}</td></tr>
+    <tr><td class="label">Status Aktivitas</td><td>${escapeHtml(alumni.status_aktivitas)}</td></tr>
+    <tr><td class="label">Bidang Industri &amp; Jabatan</td><td>${escapeHtml(alumni.bidang_industri || '-')} · ${escapeHtml(alumni.jabatan_posisi || '-')}</td></tr>
+    <tr><td class="label">Perusahaan / Instansi</td><td>${escapeHtml(alumni.nama_perusahaan || '-')}</td></tr>
+    <tr><td class="label">Waktu Tunggu Kerja</td><td>${escapeHtml(alumni.waktu_tunggu_kerja || '-')}</td></tr>
+    <tr><td class="label">Kesediaan Jadi Mentor</td><td>${escapeHtml(alumni.bersedia_mentor)}</td></tr>
+  </table>
+
+  <div class="note-box">
+    <strong>D. Kesan &amp; Pesan untuk Sekolah:</strong> “${escapeHtml(alumni.kesan_pesan || '-')}”
+  </div>
+
+  <div class="sign-grid">
+    <div class="sign-box">
+      <p>Alumni / Pemilik Data,</p>
+      <div class="sign-space"></div>
+      <div class="sign-line">${escapeHtml(alumni.nama_lengkap)}</div>
+    </div>
+    <div class="sign-box">
+      <p>Mengetahui, Admin / Koordinator Sekolah,</p>
+      <div class="sign-space"></div>
+      <div class="sign-line">Pengurus JEJAK TARKI</div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Dokumen Pemberkasan Resmi JEJAK TARKI · Yayasan Tarakanita</span>
+    <span>Pembaruan data terakhir: ${escapeHtml(updatedDate)}</span>
+  </div>
+</div>`;
+}
+
+function triggerHtmlPrintIframe(html: string): void {
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow?.document;
+  if (!doc || !iframe.contentWindow) {
+    iframe.remove();
+    return;
+  }
+
+  doc.open();
+  doc.write(html);
+  doc.close();
+
+  const cleanup = () => {
+    window.setTimeout(() => {
+      if (iframe.parentNode) {
+        iframe.parentNode.removeChild(iframe);
+      }
+    }, 1000);
+  };
+
+  iframe.contentWindow.onafterprint = cleanup;
+  window.setTimeout(() => {
+    iframe.contentWindow?.focus();
+    iframe.contentWindow?.print();
+    window.setTimeout(cleanup, 60000);
+  }, 250);
+}
+
+const DOSSIER_PRINT_CSS = `
   @page { size: A4 portrait; margin: 14mm 15mm; }
   * { box-sizing: border-box; }
   body {
@@ -543,6 +652,8 @@ export async function printSingleAlumniDossier(
     font-size: 11px;
     line-height: 1.45;
   }
+  .dossier-page { page-break-after: always; }
+  .dossier-page.last-page { page-break-after: auto; }
   .header {
     display: flex;
     align-items: center;
@@ -659,119 +770,62 @@ export async function printSingleAlumniDossier(
     display: flex;
     justify-content: space-between;
   }
-</style>
+`;
+
+export async function printSingleAlumniDossier(
+  alumni: AlumniRecord,
+  options: { includePrivate?: boolean } = {}
+): Promise<void> {
+  const includePrivate = Boolean(options.includePrivate);
+  const logoData = await getTarkiLogoPngDataUrl(150);
+  const printedDate = new Date().toLocaleDateString('id-ID', { dateStyle: 'long' });
+
+  const bodyMarkup = buildAlumniDossierMarkup(alumni, includePrivate, logoData, printedDate, true);
+  const html = `<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>Lembar Pemberkasan Alumni - ${escapeHtml(alumni.nama_lengkap)}</title>
+<style>${DOSSIER_PRINT_CSS}</style>
 </head>
-<body>
-  <div class="header">
-    ${logoData ? `<img src="${logoData}" alt="Logo Tarakanita" />` : ''}
-    <div class="header-title">
-      <p class="header-kicker">Yayasan Tarakanita · JEJAK TARKI</p>
-      <h1>LEMBAR PEMBERKASAN DATA ALUMNI</h1>
-      <p class="header-sub">${escapeHtml(alumni.unit_sekolah || 'SMA Tarakanita Citra Raya')} · Arsip Resmi Sekolah</p>
-    </div>
-  </div>
-
-  <div class="meta-bar">
-    <span>ID Alumni: <strong>${escapeHtml(alumni.id_alumni)}</strong></span>
-    <span>Status Verifikasi: <strong>${escapeHtml(alumni.status_verifikasi)}</strong></span>
-    <span>Dicetak: <strong>${escapeHtml(printedDate)}</strong></span>
-  </div>
-
-  <div class="identity-banner">
-    <h2>${escapeHtml(alumni.nama_lengkap)}</h2>
-    <p>Sapaan: Kak ${escapeHtml(alumni.nama_panggilan || '-')} · Angkatan ${escapeHtml(alumni.angkatan)} (Lulus ${escapeHtml(alumni.tahun_lulus)}) · Jurusan ${escapeHtml(alumni.jurusan_sma)}</p>
-  </div>
-
-  <div class="section-title">A. IDENTITAS PRIBADI &amp; ASAL SEKOLAH</div>
-  <table>
-    <tr><td class="label">Unit Sekolah Tarakanita</td><td>${escapeHtml(alumni.unit_sekolah || 'SMA Tarakanita Citra Raya')}</td></tr>
-    <tr><td class="label">Nama Lengkap &amp; Panggilan</td><td>${escapeHtml(alumni.nama_lengkap)} (${escapeHtml(alumni.nama_panggilan || '-')})</td></tr>
-    <tr><td class="label">Angkatan &amp; Tahun Lulus</td><td>Angkatan ke-${escapeHtml(alumni.angkatan)} · Tahun Lulus ${escapeHtml(alumni.tahun_lulus)}</td></tr>
-    <tr><td class="label">Jurusan / Peminatan</td><td>${escapeHtml(alumni.jurusan_sma)}</td></tr>
-    <tr><td class="label">Jenis Kelamin</td><td>${escapeHtml(alumni.jenis_kelamin)}</td></tr>
-    <tr><td class="label">Tempat, Tanggal Lahir</td><td>${escapeHtml(ttlText)}</td></tr>
-    <tr><td class="label">Kota &amp; Negara Domisili</td><td>${escapeHtml(alumni.kota_domisili)}, ${escapeHtml(alumni.negara_domisili)}</td></tr>
-    <tr><td class="label">Alamat Lengkap</td><td>${escapeHtml(alamatText)}</td></tr>
-  </table>
-
-  <div class="section-title sky">B. KONTAK &amp; JEJARING DIGITAL</div>
-  <table>
-    <tr><td class="label">Nomor WhatsApp / Telepon</td><td>${escapeHtml(waText)}</td></tr>
-    <tr><td class="label">Email Aktif</td><td>${escapeHtml(emailText)}</td></tr>
-    <tr><td class="label">Pengaturan Privasi</td><td>${escapeHtml(alumni.privasi_kontak)}</td></tr>
-    <tr><td class="label">LinkedIn / Instagram</td><td>${escapeHtml(alumni.linkedin_url || '-')} / ${escapeHtml(alumni.instagram_handle || '-')}</td></tr>
-  </table>
-
-  <div class="section-title">C. DATA TRACER STUDY (STUDI LANJUT &amp; KARIER)</div>
-  <table>
-    <tr><td class="label">Pendidikan Lanjutan</td><td>${escapeHtml(alumni.status_studi)}${alumni.nama_kampus ? ` · ${escapeHtml(alumni.nama_kampus)}` : ''}</td></tr>
-    <tr><td class="label">Fakultas &amp; Program Studi</td><td>${escapeHtml(alumni.fakultas_prodi || '-')}</td></tr>
-    <tr><td class="label">Jalur Masuk PT</td><td>${escapeHtml(alumni.jalur_masuk || '-')}</td></tr>
-    <tr><td class="label">Status Aktivitas</td><td>${escapeHtml(alumni.status_aktivitas)}</td></tr>
-    <tr><td class="label">Bidang Industri &amp; Jabatan</td><td>${escapeHtml(alumni.bidang_industri || '-')} · ${escapeHtml(alumni.jabatan_posisi || '-')}</td></tr>
-    <tr><td class="label">Perusahaan / Instansi</td><td>${escapeHtml(alumni.nama_perusahaan || '-')}</td></tr>
-    <tr><td class="label">Waktu Tunggu Kerja</td><td>${escapeHtml(alumni.waktu_tunggu_kerja || '-')}</td></tr>
-    <tr><td class="label">Kesediaan Jadi Mentor</td><td>${escapeHtml(alumni.bersedia_mentor)}</td></tr>
-  </table>
-
-  <div class="note-box">
-    <strong>D. Kesan &amp; Pesan untuk Sekolah:</strong> “${escapeHtml(alumni.kesan_pesan || '-')}”
-  </div>
-
-  <div class="sign-grid">
-    <div class="sign-box">
-      <p>Alumni / Pemilik Data,</p>
-      <div class="sign-space"></div>
-      <div class="sign-line">${escapeHtml(alumni.nama_lengkap)}</div>
-    </div>
-    <div class="sign-box">
-      <p>Mengetahui, Admin / Koordinator Sekolah,</p>
-      <div class="sign-space"></div>
-      <div class="sign-line">Pengurus JEJAK TARKI</div>
-    </div>
-  </div>
-
-  <div class="footer">
-    <span>Dokumen Pemberkasan Resmi JEJAK TARKI · Yayasan Tarakanita</span>
-    <span>Pembaruan data terakhir: ${escapeHtml(updatedDate)}</span>
-  </div>
-</body>
+<body>${bodyMarkup}</body>
 </html>`;
 
-  const iframe = document.createElement('iframe');
-  iframe.setAttribute('aria-hidden', 'true');
-  iframe.style.position = 'fixed';
-  iframe.style.right = '0';
-  iframe.style.bottom = '0';
-  iframe.style.width = '0';
-  iframe.style.height = '0';
-  iframe.style.border = '0';
-  document.body.appendChild(iframe);
+  triggerHtmlPrintIframe(html);
+}
 
-  const doc = iframe.contentWindow?.document;
-  if (!doc || !iframe.contentWindow) {
-    iframe.remove();
-    return;
-  }
+export async function printMultipleAlumniDossiers(
+  records: AlumniRecord[],
+  options: { includePrivate?: boolean } = {}
+): Promise<void> {
+  if (!records.length) return;
+  const includePrivate = Boolean(options.includePrivate);
+  const logoData = await getTarkiLogoPngDataUrl(150);
+  const printedDate = new Date().toLocaleDateString('id-ID', { dateStyle: 'long' });
 
-  doc.open();
-  doc.write(html);
-  doc.close();
+  const pagesMarkup = records
+    .map((alumni, idx) =>
+      buildAlumniDossierMarkup(
+        alumni,
+        includePrivate,
+        logoData,
+        printedDate,
+        idx === records.length - 1
+      )
+    )
+    .join('\n');
 
-  const cleanup = () => {
-    window.setTimeout(() => {
-      if (iframe.parentNode) {
-        iframe.parentNode.removeChild(iframe);
-      }
-    }, 1000);
-  };
+  const html = `<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>Lembar Pemberkasan Massal (${records.length} Alumni) — JEJAK TARKI</title>
+<style>${DOSSIER_PRINT_CSS}</style>
+</head>
+<body>${pagesMarkup}</body>
+</html>`;
 
-  iframe.contentWindow.onafterprint = cleanup;
-  window.setTimeout(() => {
-    iframe.contentWindow?.focus();
-    iframe.contentWindow?.print();
-    window.setTimeout(cleanup, 60000);
-  }, 250);
+  triggerHtmlPrintIframe(html);
 }
 
 export function exportDatabaseBackupJson(payload: {

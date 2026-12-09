@@ -12,24 +12,35 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ANGKATAN_LIST, TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
 import { AlumniRecord } from '../types/alumni';
 
 interface DirektoriViewProps {
   alumni: AlumniRecord[];
   onSelectAlumni: (record: AlumniRecord) => void;
+  initialUnitFilter?: string;
 }
 
-export function DirektoriView({ alumni, onSelectAlumni }: DirektoriViewProps) {
+export function DirektoriView({
+  alumni,
+  onSelectAlumni,
+  initialUnitFilter,
+}: DirektoriViewProps) {
   const [search, setSearch] = useState('');
-  const [filterSekolah, setFilterSekolah] = useState<string>('ALL');
+  const [filterSekolah, setFilterSekolah] = useState<string>(initialUnitFilter || 'ALL');
   const [filterAngkatan, setFilterAngkatan] = useState<string>('ALL');
   const [filterJurusan, setFilterJurusan] = useState<string>('ALL');
   const [filterKota, setFilterKota] = useState<string>('ALL');
   const [filterIndustri, setFilterIndustri] = useState<string>('ALL');
   const [filterStatus, setFilterStatus] = useState<string>('Terverifikasi');
   const [groupByUnit, setGroupByUnit] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (initialUnitFilter) {
+      setFilterSekolah(initialUnitFilter);
+    }
+  }, [initialUnitFilter]);
 
   const sekolahOptions = useMemo(() => {
     const fromData = alumni.map((a) => a.unit_sekolah).filter(Boolean);

@@ -1,0 +1,248 @@
+import {
+  ArrowRight,
+  BookOpen,
+  Building2,
+  CheckCircle2,
+  Database,
+  FileSpreadsheet,
+  GraduationCap,
+  HeartHandshake,
+  Lock,
+  ShieldCheck,
+  Sparkles,
+  Users,
+} from 'lucide-react';
+import { TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
+import { AppView } from '../types/alumni';
+import { TarkiLogo } from './TarkiLogo';
+
+interface TentangViewProps {
+  onNavigate: (view: AppView) => void;
+  onSelectUnit?: (unit: string) => void;
+  totalAlumni: number;
+  totalInfo: number;
+}
+
+export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }: TentangViewProps) {
+  const pillars = [
+    {
+      title: 'Compassion',
+      desc: 'Kepedulian tulus antarangkatan melalui program mentoring karier, beasiswa alumni, dan bakti sosial bersama.',
+    },
+    {
+      title: 'Celebration',
+      desc: 'Merayakan setiap capaian studi, profesi, dan pengabdian lulusan Tarakanita di kancah nasional maupun global.',
+    },
+    {
+      title: 'Competence',
+      desc: 'Pemetaan jejak studi & karier (Tracer Study) yang akurat untuk penguatan kurikulum serta akreditasi sekolah.',
+    },
+    {
+      title: 'Conviction',
+      desc: 'Menjaga nilai integritas, kejujuran, dan semangat persaudaraan alumni dari Angkatan ke-1 hingga angkatan terbaru.',
+    },
+    {
+      title: 'Creativity & Community',
+      desc: 'Kolaborasi jejaring profesional, wirausaha, dan komunitas lintas 13 unit Sekolah Yayasan Tarakanita.',
+    },
+  ];
+
+  const capabilities = [
+    {
+      icon: Users,
+      title: 'Direktori Alumni 13 Unit Sekolah',
+      desc: 'Filter berdasarkan 13 Unit Sekolah Yayasan Tarakanita (Jakarta, Serpong, Citra Raya, Bengkulu, Lahat, Magelang, Yogyakarta, Surabaya), Angkatan, Kota, dan Profesi.',
+    },
+    {
+      icon: GraduationCap,
+      title: 'Tracer Study Mandiri Anti-Duplikasi',
+      desc: 'Alumni dapat mendaftar atau memperbarui data riwayat kuliah dan karier melalui fitur Cek Status & Muat Data tanpa menimbulkan baris ganda.',
+    },
+    {
+      icon: FileSpreadsheet,
+      title: 'Tabel 10 Baris, Bulk Edit & Print Pemberkasan',
+      desc: 'Tabel dashboard dibatasi 10 baris per halaman dengan pengurutan kolom (sorting), dilengkapi aksi massal Bulk Edit, Hapus, Print Pemberkasan A4, serta ekspor Excel (.xlsx) & PDF Rekap.',
+    },
+    {
+      icon: Database,
+      title: 'Sinkronisasi Database, Kategori & JSON',
+      desc: 'Integrasi fleksibel Mode Lokal maupun Google Sheets & Apps Script v2.9.0 (Kirim/Tarik Data Database, Auto-Kirim 10 Menit), pengelolaan kategori agenda kustom, serta Backup & Restore JSON di header Dashboard.',
+    },
+    {
+      icon: ShieldCheck,
+      title: 'Kontrol Akses Pengurus (RBAC)',
+      desc: 'Pemisahan kewenangan antara Super Admin Sekolah/Yayasan (lintas angkatan) dan Koordinator Angkatan / PIC (khusus angkatan binaannya).',
+    },
+    {
+      icon: Lock,
+      title: 'Perlindungan Privasi Data Pribadi',
+      desc: 'Nomor WhatsApp, email, tanggal lahir, dan alamat lengkap otomatis disamarkan pada Direktori Publik dan hanya terlihat oleh pengurus berwenang.',
+    },
+  ];
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+      {/* Hero Header Card */}
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 lg:p-10 relative overflow-hidden">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+          <div className="space-y-4 max-w-2xl">
+            <div className="inline-flex items-center gap-3">
+              <TarkiLogo size={46} />
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#3E92CC] dark:text-sky-300">
+                  Tentang Aplikasi Resmi
+                </p>
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0A2463] dark:text-sky-100">
+                  JEJAK TARKI
+                </h1>
+              </div>
+            </div>
+
+            <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
+              <strong>JEJAK TARKI</strong> adalah platform resmi pendataan alumni,{' '}
+              <em>Tracer Study</em> pendidikan lanjutan dan karier, serta pusat jejaring lintas angkatan untuk <strong>{TARAKANITA_SCHOOL_UNITS.length} unit Sekolah Yayasan Tarakanita</strong> — mulai dari Angkatan ke-1 hingga lulusan terbaru.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => onNavigate('tracer')}
+                className="min-h-[42px] px-5 py-2.5 rounded-xl bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"
+              >
+                <span>Isi / Perbarui Tracer Study</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('direktori')}
+                className="min-h-[42px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-xs sm:text-sm font-semibold text-[#0A2463] dark:text-sky-100 cursor-pointer transition-colors"
+              >
+                Jelajahi Direktori Alumni
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('panduan')}
+                className="min-h-[42px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#3E92CC] text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <BookOpen className="w-4 h-4 text-[#3E92CC]" />
+                <span>Buku Panduan</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-3 shrink-0 lg:w-64">
+            <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Alumni Tercatat</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#0A2463] dark:text-sky-100 tabular-nums">
+                {totalAlumni}
+              </p>
+            </div>
+            <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Unit Sekolah</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#0A2463] dark:text-sky-100 tabular-nums">
+                {TARAKANITA_SCHOOL_UNITS.length}
+              </p>
+            </div>
+            <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 col-span-2 sm:col-span-1">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Agenda &amp; Kegiatan</p>
+              <p className="mt-1 font-display text-2xl font-bold text-[#0A2463] dark:text-sky-100 tabular-nums">
+                {totalInfo}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Fitur Utama Grid */}
+      <section className="space-y-4">
+        <div>
+          <h2 className="font-display text-xl font-bold text-[#0A2463] dark:text-sky-100 flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-[#F4B400]" />
+            <span>Kapabilitas Utama Platform</span>
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
+            Dirancang untuk melayani kebutuhan alumni, Koordinator Angkatan (PIC), Humas Sekolah, dan Tim Akreditasi Yayasan Tarakanita.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {capabilities.map((cap) => {
+            const Icon = cap.icon;
+            return (
+              <div
+                key={cap.title}
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-2.5"
+              >
+                <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-100 dark:border-sky-800/70 flex items-center justify-center text-[#0A2463] dark:text-sky-300">
+                  <Icon className="w-5 h-5" />
+                </div>
+                <h3 className="font-display text-base font-bold text-[#0A2463] dark:text-sky-100">
+                  {cap.title}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  {cap.desc}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Nilai Spiritualitas Cc5 & Jaringan Unit Sekolah */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
+          <h2 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100 flex items-center gap-2">
+            <HeartHandshake className="w-5 h-5 text-[#3E92CC]" />
+            <span>Berakar pada Nilai Tarakanita (Cc5)</span>
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            Setiap jejaring dan kolaborasi alumni di portal ini dilandasi oleh semangat pendidikan Yayasan Tarakanita agar lulusan tetap terhubung, saling menguatkan, dan berkontribusi nyata bagi sekolah serta masyarakat.
+          </p>
+          <div className="space-y-2.5">
+            {pillars.map((p) => (
+              <div
+                key={p.title}
+                className="p-3.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-start gap-2.5"
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <div className="text-xs sm:text-sm">
+                  <span className="font-bold text-[#0A2463] dark:text-sky-200">{p.title}: </span>
+                  <span className="text-slate-600 dark:text-slate-300">{p.desc}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
+          <h2 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100 flex items-center gap-2">
+            <Building2 className="w-5 h-5 text-[#F4B400]" />
+            <span>Jaringan {TARAKANITA_SCHOOL_UNITS.length} Unit Sekolah Tarakanita</span>
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+            Klik salah satu unit sekolah di bawah ini untuk langsung menelusuri direktori alumninya:
+          </p>
+          <ul className="space-y-2">
+            {TARAKANITA_SCHOOL_UNITS.map((unit, idx) => (
+              <li key={unit}>
+                <button
+                  type="button"
+                  onClick={() => (onSelectUnit ? onSelectUnit(unit) : onNavigate('direktori'))}
+                  className="w-full text-left px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-[#3E92CC] text-xs sm:text-sm font-medium text-[#0A2463] dark:text-sky-100 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-5 h-5 rounded-md bg-sky-100 dark:bg-sky-900/60 text-[#0A2463] dark:text-sky-200 font-mono text-[11px] font-semibold flex items-center justify-center shrink-0 tabular-nums">
+                      {idx + 1}
+                    </span>
+                    <span className="truncate">{unit}</span>
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -67,12 +67,15 @@ export interface AdminUser {
   last_login: string;
 }
 
-export type KategoriInfoReuni =
-  | 'Reuni Akbar'
-  | 'Reuni Angkatan'
-  | 'Bakti Sosial'
-  | 'Jejaring Bisnis & Karir'
-  | 'Info Sekolah';
+export const DEFAULT_AGENDA_CATEGORIES = [
+  'Reuni Akbar',
+  'Reuni Angkatan',
+  'Bakti Sosial',
+  'Jejaring Bisnis & Karir',
+  'Info Sekolah',
+] as const;
+
+export type KategoriInfoReuni = string;
 
 export interface InfoReuni {
   info_id: string;
@@ -89,4 +92,4 @@ export interface InfoReuni {
   gambar?: string;
 }
 
-export type AppView = 'beranda' | 'direktori' | 'tracer' | 'agenda' | 'panduan' | 'dashboard';
+export type AppView = 'beranda' | 'direktori' | 'tracer' | 'agenda' | 'panduan' | 'tentang' | 'dashboard';

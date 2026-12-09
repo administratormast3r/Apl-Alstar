@@ -1,27 +1,26 @@
 import { Calendar, MapPin, MessageCircle, UserCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { getAgendaCategories } from '../services/alumniService';
 import { InfoReuni } from '../types/alumni';
 
 interface AgendaReuniViewProps {
   infoReuni: InfoReuni[];
 }
 
-const KATEGORI_LIST = [
-  'Semua',
-  'Reuni Akbar',
-  'Reuni Angkatan',
-  'Bakti Sosial',
-  'Jejaring Bisnis & Karir',
-  'Info Sekolah',
-] as const;
-
 export function AgendaReuniView({ infoReuni }: AgendaReuniViewProps) {
   const [selectedKategori, setSelectedKategori] = useState<string>('Semua');
 
+  const categories = useMemo(
+    () => ['Semua', ...getAgendaCategories(infoReuni)],
+    [infoReuni]
+  );
+
+  const activeKategori = categories.includes(selectedKategori) ? selectedKategori : 'Semua';
+
   const filtered = useMemo(() => {
-    if (selectedKategori === 'Semua') return infoReuni;
-    return infoReuni.filter((item) => item.kategori === selectedKategori);
-  }, [infoReuni, selectedKategori]);
+    if (activeKategori === 'Semua') return infoReuni;
+    return infoReuni.filter((item) => item.kategori === activeKategori);
+  }, [infoReuni, activeKategori]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 space-y-6">
@@ -37,13 +36,13 @@ export function AgendaReuniView({ infoReuni }: AgendaReuniViewProps) {
 
       {/* Interactive Category Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {KATEGORI_LIST.map((kat) => (
+        {categories.map((kat) => (
           <button
             key={kat}
             type="button"
             onClick={() => setSelectedKategori(kat)}
             className={`min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-              selectedKategori === kat
+              activeKategori === kat
                 ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
                 : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-sky-200'
             }`}
