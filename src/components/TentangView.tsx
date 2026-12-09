@@ -189,6 +189,28 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
         </div>
       </section>
 
+      {/* Informasi Pembuat */}
+      <section className="bg-gradient-to-r from-[#0A2463] to-[#143685] text-white rounded-2xl p-6 sm:p-8 shadow-sm relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div className="absolute right-0 bottom-0 translate-x-6 translate-y-6 w-48 h-48 rounded-full bg-white/5 pointer-events-none blur-xl" />
+        <div className="space-y-2 relative z-10">
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#F4B400] text-[#0A2463]">
+            Pengembang &amp; Pembuat Sistem
+          </span>
+          <h3 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white">
+            Antonius Seno Pratomo, S.Kom.
+          </h3>
+          <p className="text-xs sm:text-sm text-sky-200 max-w-xl leading-relaxed">
+            Inisiator, perancang arsitektur sistem, dan pengembang platform <strong>JEJAK TARKI</strong> (Sistem Pendataan, Tracer Study &amp; Jejaring Alumni Sekolah Yayasan Tarakanita).
+          </p>
+        </div>
+        <div className="shrink-0 relative z-10">
+          <div className="px-4 py-2.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 text-xs font-medium text-white inline-flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-[#F4B400]" />
+            <span>Yayasan Tarakanita</span>
+          </div>
+        </div>
+      </section>
+
       {/* Nilai Spiritualitas Cc5 & Jaringan Unit Sekolah */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
