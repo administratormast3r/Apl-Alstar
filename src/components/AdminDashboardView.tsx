@@ -26,6 +26,7 @@ import {
   Image,
   KeyRound,
   Link2,
+  Loader2,
   LogOut,
   MessageCircle,
   Palette,
@@ -39,6 +40,7 @@ import {
   Upload,
   UserPlus,
   Users,
+  MoreVertical,
   X,
 } from 'lucide-react';
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -68,6 +70,7 @@ import {
   adminDeleteInfoReuni,
   adminSaveInfoReuni,
   adminSaveSettingsPatch,
+  adminSeedSampleAlumniPerSchool,
   adminSetAutoSync,
   adminSetEmailNotif,
   adminUpdateAlumni,
@@ -274,6 +277,7 @@ export function AdminDashboardView({
 
   // Multi-select checkboxes, sorting, pagination & bulk operations
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [openActionDropdownId, setOpenActionDropdownId] = useState<string | null>(null);
   const [batchDeleteConfirmOpen, setBatchDeleteConfirmOpen] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
 
@@ -342,6 +346,7 @@ export function AdminDashboardView({
   const [secondsToNextSync, setSecondsToNextSync] = useState<number>(600);
   const [syncingPush, setSyncingPush] = useState(false);
   const [syncingPull, setSyncingPull] = useState(false);
+  const [seedingSample, setSeedingSample] = useState(false);
   const [lastSyncAt, setLastSyncAtState] = useState<string>(() => getLastSyncAt());
   const [lastSyncBy, setLastSyncByState] = useState<string>(() => getLastSyncBy());
   const syncingPushRef = useRef(false);
@@ -961,6 +966,47 @@ export function AdminDashboardView({
       setError(errMsg);
     } finally {
       setSyncingPull(false);
+    }
+  };
+
+  const handleSeedSampleAlumniPerSchool = async () => {
+    setSeedingSample(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await adminSeedSampleAlumniPerSchool(session, alumniList);
+      if (res.syncedAt) setLastSyncAtState(res.syncedAt);
+      if (res.lastSyncBy) setLastSyncByState(res.lastSyncBy);
+      setNotice(res.message);
+      await loadDashboard();
+      onDataMutated();
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : 'Gagal mengisi contoh data alumni.';
+      const isAuthErr =
+        Boolean(getGasUrl()) &&
+        (errMsg.includes('Sesi lokal tidak berlaku') ||
+          errMsg.includes('Sesi tidak valid') ||
+          errMsg.includes('Tanda tangan sesi tidak valid') ||
+          errMsg.includes('Sesi berakhir'));
+
+      if (isAuthErr && onRequireDatabaseAuth) {
+        try {
+          const authStatus = await checkGasAuthSetup();
+          await onRequireDatabaseAuth({
+            needsAdminSetup: authStatus.hasUsers === false,
+            message:
+              authStatus.hasUsers === false
+                ? 'Database terhubung, namun tab Users kosong. Buat akun Super Admin pertama terlebih dahulu.'
+                : errMsg,
+          });
+        } catch {
+          await onRequireDatabaseAuth({ message: errMsg });
+        }
+        return;
+      }
+      setError(errMsg);
+    } finally {
+      setSeedingSample(false);
     }
   };
 
@@ -2408,45 +2454,109 @@ export function AdminDashboardView({
                                 {item.status_verifikasi}
                               </button>
                             </td>
-                            <td className="py-3.5 px-4 text-right">
-                              <div className="flex items-center justify-end gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => exportSingleAlumniToPdf(item, { includePrivate: true })}
-                                  className="min-h-[34px] px-2.5 py-1 rounded-lg bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
-                                  title="Unduh PDF Data Diri Alumni untuk Pemberkasan"
-                                >
-                                  <FileDown className="w-3 h-3 text-[#F4B400] dark:text-[#0A2463]" />
-                                  <span>PDF Data Diri</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => onSelectAlumni(item)}
-                                  className="min-h-[34px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors"
-                                  title="Buka data lengkap termasuk kontak & TTL"
-                                >
-                                  Detail
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingAlumni(item)}
-                                  className="min-h-[34px] px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#3E92CC] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1 cursor-pointer transition-colors"
-                                >
-                                  <Edit3 className="w-3 h-3" />
-                                  <span>Edit</span>
-                                </button>
+                            <td className="py-3.5 px-4 text-right relative">
+                              <div className="inline-block text-left">
                                 <button
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    handleDeleteAlumni(item);
+                                    setOpenActionDropdownId(
+                                      openActionDropdownId === item.id_alumni ? null : item.id_alumni
+                                    );
                                   }}
-                                  className="min-h-[34px] px-2.5 py-1 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-900/50 text-xs font-semibold text-red-700 dark:text-red-300 inline-flex items-center gap-1 cursor-pointer transition-colors"
-                                  title="Hapus data alumni"
+                                  aria-expanded={openActionDropdownId === item.id_alumni}
+                                  aria-label="Menu Aksi"
+                                  className="min-h-[36px] min-w-[36px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#3E92CC] text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer transition-colors"
+                                  title="Menu Aksi CRUD"
                                 >
-                                  <Trash2 className="w-3 h-3" />
-                                  <span>Hapus</span>
+                                  <span>Action</span>
+                                  <MoreVertical className="w-3.5 h-3.5" />
                                 </button>
+
+                                {openActionDropdownId === item.id_alumni && (
+                                  <>
+                                    <div
+                                      className="fixed inset-0 z-40"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setOpenActionDropdownId(null);
+                                      }}
+                                    />
+                                    <div className="absolute right-4 mt-2 w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-50 py-1.5 text-left text-xs divide-y divide-slate-100 dark:divide-slate-800">
+                                      <div className="px-3 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                        Aksi CRUD Alumni
+                                      </div>
+                                      <div className="py-1">
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setOpenActionDropdownId(null);
+                                            onSelectAlumni(item);
+                                          }}
+                                          className="w-full text-left px-3.5 py-2 hover:bg-sky-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer font-medium"
+                                        >
+                                          <Eye className="w-3.5 h-3.5 text-[#3E92CC]" />
+                                          <span>Detail Lengkap (Read)</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setOpenActionDropdownId(null);
+                                            setEditingAlumni(item);
+                                          }}
+                                          className="w-full text-left px-3.5 py-2 hover:bg-sky-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer font-medium"
+                                        >
+                                          <Edit3 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                                          <span>Ubah Data (Update)</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setOpenActionDropdownId(null);
+                                            void handleToggleVerify(item);
+                                          }}
+                                          className="w-full text-left px-3.5 py-2 hover:bg-sky-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer font-medium"
+                                        >
+                                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                          <span>
+                                            {item.status_verifikasi === 'Terverifikasi'
+                                              ? 'Jadikan Menunggu'
+                                              : 'Verifikasi & Setujui'}
+                                          </span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setOpenActionDropdownId(null);
+                                            void exportSingleAlumniToPdf(item, { includePrivate: true });
+                                          }}
+                                          className="w-full text-left px-3.5 py-2 hover:bg-sky-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer font-medium"
+                                        >
+                                          <FileDown className="w-3.5 h-3.5 text-[#0A2463] dark:text-sky-300" />
+                                          <span>Unduh PDF A4</span>
+                                        </button>
+                                      </div>
+                                      <div className="py-1">
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setOpenActionDropdownId(null);
+                                            handleDeleteAlumni(item);
+                                          }}
+                                          className="w-full text-left px-3.5 py-2 hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600 dark:text-red-400 inline-flex items-center gap-2 cursor-pointer font-medium"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                          <span>Hapus Data (Delete)</span>
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -3018,22 +3128,42 @@ export function AdminDashboardView({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 shrink-0 w-full sm:w-auto">
+                <button
+                  type="button"
+                  disabled={seedingSample}
+                  onClick={handleSeedSampleAlumniPerSchool}
+                  className="min-h-[42px] px-4 py-2 rounded-xl border border-[#3E92CC] bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-[#0A2463] dark:text-sky-100 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-60 whitespace-nowrap"
+                  title="Isi otomatis 2 contoh data alumni untuk masing-masing unit sekolah Tarakanita (total 26 data)"
+                >
+                  {seedingSample ? (
+                    <Loader2 className="w-4 h-4 animate-spin text-[#3E92CC]" />
+                  ) : (
+                    <UserPlus className="w-4 h-4 text-[#3E92CC]" />
+                  )}
+                  <span>
+                    {seedingSample
+                      ? 'Mengisi Contoh Data...'
+                      : 'Isi Contoh Data Alumni (2/Sekolah)'}
+                  </span>
+                </button>
+
                 {openDatabaseUrl && (
                   <a
                     href={openDatabaseUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors"
+                    className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
                   >
                     <ExternalLink className="w-4 h-4" />
                     <span>Buka Database</span>
                   </a>
                 )}
+
                 <button
                   type="button"
                   onClick={onOpenGoogleSheets}
-                  className="min-h-[42px] px-4 py-2 rounded-xl bg-[#F4B400] hover:bg-[#DDA300] text-[#0A2463] text-xs sm:text-sm font-bold inline-flex items-center gap-2 cursor-pointer transition-colors"
+                  className="min-h-[42px] px-4 py-2 rounded-xl bg-[#F4B400] hover:bg-[#DDA300] text-[#0A2463] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
                 >
                   <FileSpreadsheet className="w-4 h-4" />
                   <span>Buka Wizard Koneksi &amp; Template</span>

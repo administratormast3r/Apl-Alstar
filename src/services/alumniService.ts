@@ -3,6 +3,8 @@ import {
   INITIAL_ALUMNI,
   INITIAL_INFO_REUNI,
   INITIAL_USERS,
+  TARAKANITA_SCHOOL_UNITS,
+  createSampleAlumniPerSchool,
 } from '../data/seedData';
 import {
   AdminUser,
@@ -2503,5 +2505,97 @@ export async function restoreDatabaseBackupJson(
     })! Memulihkan ${incomingAlumni.length} data alumni dan ${incomingInfo.length} agenda reuni.${syncNote}`,
   };
 }
+
+export async function adminSeedSampleAlumniPerSchool(
+  session: AuthSession,
+  currentAlumni?: AlumniRecord[]
+): Promise<{
+  addedCount: number;
+  updatedCount: number;
+  schoolCount: number;
+  totalSampleCount: number;
+  syncedToDatabase: boolean;
+  syncedAt?: string;
+  lastSyncBy?: string;
+  message: string;
+}> {
+  const isSuperAdmin = session.user.role === 'Super Admin';
+  const forcedAngkatan = isSuperAdmin ? undefined : Number(session.user.angkatan_pic) || 1;
+  const sampleRecords = createSampleAlumniPerSchool(forcedAngkatan).map(normalizeRecord);
+
+  const storedLocal = loadLocal<AlumniRecord[]>(STORAGE_KEYS.ALUMNI, INITIAL_ALUMNI).map(
+    normalizeRecord
+  );
+  const baseList =
+    currentAlumni && currentAlumni.length > 0
+      ? currentAlumni.map(normalizeRecord)
+      : storedLocal;
+
+  const mergedMap = new Map<string, AlumniRecord>();
+  if (!isSuperAdmin) {
+    storedLocal.forEach((a) => mergedMap.set(a.id_alumni, a));
+  }
+  baseList.forEach((a) => mergedMap.set(a.id_alumni, a));
+
+  let addedCount = 0;
+  let updatedCount = 0;
+
+  sampleRecords.forEach((sample) => {
+    if (mergedMap.has(sample.id_alumni)) {
+      mergedMap.set(sample.id_alumni, sample);
+      updatedCount++;
+      return;
+    }
+
+    const normEmail = sample.email.toLowerCase().trim();
+    const normWa = normalizePhone(sample.no_whatsapp);
+    let existingId: string | undefined;
+    for (const [id, existing] of mergedMap.entries()) {
+      if (
+        (normEmail && existing.email.toLowerCase().trim() === normEmail) ||
+        (normWa.length >= 8 && normalizePhone(existing.no_whatsapp) === normWa)
+      ) {
+        existingId = id;
+        break;
+      }
+    }
+
+    if (existingId) {
+      mergedMap.set(existingId, { ...sample, id_alumni: existingId });
+      updatedCount++;
+    } else {
+      mergedMap.set(sample.id_alumni, sample);
+      addedCount++;
+    }
+  });
+
+  const nextAlumniList = Array.from(mergedMap.values());
+  saveLocal(STORAGE_KEYS.ALUMNI, nextAlumniList);
+
+  const gasUrl = getGasUrl();
+  if (gasUrl) {
+    const syncRes = await syncPushToGas(session, nextAlumniList);
+    return {
+      addedCount,
+      updatedCount,
+      schoolCount: TARAKANITA_SCHOOL_UNITS.length,
+      totalSampleCount: sampleRecords.length,
+      syncedToDatabase: true,
+      syncedAt: syncRes.syncedAt,
+      lastSyncBy: syncRes.lastSyncBy,
+      message: `Berhasil mengisi ${sampleRecords.length} contoh data alumni (2 data × ${TARAKANITA_SCHOOL_UNITS.length} unit sekolah: ${addedCount} baru, ${updatedCount} diperbarui) dan langsung dikirim ke Database Google Sheets!`,
+    };
+  }
+
+  return {
+    addedCount,
+    updatedCount,
+    schoolCount: TARAKANITA_SCHOOL_UNITS.length,
+    totalSampleCount: sampleRecords.length,
+    syncedToDatabase: false,
+    message: `Berhasil mengisi ${sampleRecords.length} contoh data alumni (2 data × ${TARAKANITA_SCHOOL_UNITS.length} unit sekolah: ${addedCount} baru, ${updatedCount} diperbarui) ke penyimpanan lokal!`,
+  };
+}
+
 
 
