@@ -2,10 +2,10 @@
  * JEJAK TARKI — Google Apps Script Backend API (Web App)
  * Jaringan Sekolah Yayasan Tarakanita
  *
- * Versi Script : 2.13.0 (2026-12-08)
+ * Versi Script : 2.17.0 (2026-12-08)
  * Catatan      : File ini SUDAH LENGKAP dan siap ditempel ke Apps Script.
- *                Menyimpan SELURUH data & pengaturan aplikasi ke 5 tab Spreadsheet:
- *                Data_Alumni, Users, Info_Reuni, Kategori_Agenda, dan Pengaturan.
+ *                Menyimpan SELURUH data & pengaturan aplikasi hingga detail terkecil ke 5 tab Spreadsheet:
+ *                Data_Alumni, Users, Info_Reuni, Kategori_Agenda, dan Pengaturan (14 kunci lengkap).
  *
  * CARA MENGHUBUNGKAN DATABASE SPREADSHEET & DEPLOY WEB APP:
  * - Langkah 1: Buka Google Spreadsheet database Anda > klik Extensions > Apps Script, tempel seluruh script ini.
@@ -19,8 +19,10 @@
  * - Opsional (Standalone): Isi konstanta SPREADSHEET_LINK di bawah hanya jika script tidak dibuat dari dalam Sheets.
  */
 
-const CODE_GS_VERSION = '2.15.0';
+const CODE_GS_VERSION = '2.17.0';
 const CODE_GS_RELEASE_DATE = '2026-12-08';
+const DEFAULT_PDF_COLUMNS_GS = 'no,unit_sekolah,nama_lengkap,angkatan,no_whatsapp,email,kota_domisili,status_studi,status_aktivitas,status_verifikasi';
+const DEFAULT_APP_TAGLINE_GS = 'Sistem Pendataan, Tracer Study & Jejaring Alumni Sekolah Yayasan Tarakanita';
 
 // Kosongkan jika script dibuka dari menu Extensions > Apps Script di dalam Google Sheets Anda.
 // Isi hanya jika Anda membuat project Apps Script secara terpisah (standalone):
@@ -287,8 +289,8 @@ function ensureSettingsSeeded_(ss, props) {
     map['app_name'] = 'JEJAK TARKI';
   }
   if (map['app_tagline'] === undefined || map['app_tagline'] === '') {
-    toUpsert.push({ key: 'app_tagline', value: 'Sistem Pendataan, Tracer Study & Jejaring Alumni', keterangan: 'Tagline / subjudul resmi aplikasi' });
-    map['app_tagline'] = 'Sistem Pendataan, Tracer Study & Jejaring Alumni';
+    toUpsert.push({ key: 'app_tagline', value: DEFAULT_APP_TAGLINE_GS, keterangan: 'Tagline / subjudul resmi aplikasi' });
+    map['app_tagline'] = DEFAULT_APP_TAGLINE_GS;
   }
   if (map['app_logo_url'] === undefined) {
     toUpsert.push({ key: 'app_logo_url', value: '', keterangan: 'URL atau Base64 custom logo aplikasi (kosong = logo default)' });
@@ -297,6 +299,23 @@ function ensureSettingsSeeded_(ss, props) {
   if (map['app_banner_url'] === undefined) {
     toUpsert.push({ key: 'app_banner_url', value: '', keterangan: 'URL atau preset banner dashboard / beranda (kosong = banner default)' });
     map['app_banner_url'] = '';
+  }
+  if (map['pdf_export_columns'] === undefined || map['pdf_export_columns'] === '') {
+    toUpsert.push({ key: 'pdf_export_columns', value: DEFAULT_PDF_COLUMNS_GS, keterangan: 'Daftar kolom bawaan ekspor Laporan PDF A4' });
+    map['pdf_export_columns'] = DEFAULT_PDF_COLUMNS_GS;
+  }
+  if (map['gas_web_app_url'] === undefined) {
+    const initGasUrl = props.getProperty('GAS_WEB_APP_URL') || '';
+    toUpsert.push({ key: 'gas_web_app_url', value: initGasUrl, keterangan: 'URL Web App Google Apps Script (/exec) aktif' });
+    map['gas_web_app_url'] = initGasUrl;
+  }
+  if (map['last_sync_at'] === undefined) {
+    toUpsert.push({ key: 'last_sync_at', value: '', keterangan: 'Waktu kirim data terakhir ke database' });
+    map['last_sync_at'] = '';
+  }
+  if (map['last_sync_by'] === undefined) {
+    toUpsert.push({ key: 'last_sync_by', value: '', keterangan: 'Pengurus yang terakhir melakukan sinkronisasi' });
+    map['last_sync_by'] = '';
   }
   if (String(map['code_gs_version'] || '') !== CODE_GS_VERSION) {
     toUpsert.push({ key: 'code_gs_version', value: CODE_GS_VERSION, keterangan: 'Versi backend Google Apps Script JEJAK TARKI' });
@@ -314,10 +333,13 @@ function ensureSettingsSeeded_(ss, props) {
     themeMode: themeStr === 'dark' ? 'dark' : 'light',
     defaultDirektoriView: viewStr === 'list' ? 'list' : 'grouped',
     lastSyncAt: map['last_sync_at'] ? String(map['last_sync_at']) : '',
+    lastSyncBy: map['last_sync_by'] ? String(map['last_sync_by']) : '',
+    gasUrl: map['gas_web_app_url'] ? String(map['gas_web_app_url']) : '',
     appName: String(map['app_name'] || 'JEJAK TARKI'),
-    appTagline: String(map['app_tagline'] || 'Sistem Pendataan, Tracer Study & Jejaring Alumni'),
+    appTagline: String(map['app_tagline'] || DEFAULT_APP_TAGLINE_GS),
     logoUrl: String(map['app_logo_url'] || ''),
-    bannerUrl: String(map['app_banner_url'] || '')
+    bannerUrl: String(map['app_banner_url'] || ''),
+    pdfExportColumns: String(map['pdf_export_columns'] || DEFAULT_PDF_COLUMNS_GS)
   };
 }
 
@@ -555,10 +577,13 @@ function handleGetPublicData_() {
     themeMode: settingsState.themeMode,
     defaultDirektoriView: settingsState.defaultDirektoriView,
     lastSyncAt: settingsState.lastSyncAt,
+    lastSyncBy: settingsState.lastSyncBy,
+    gasUrl: settingsState.gasUrl,
     appName: settingsState.appName,
     appTagline: settingsState.appTagline,
     logoUrl: settingsState.logoUrl,
     bannerUrl: settingsState.bannerUrl,
+    pdfExportColumns: settingsState.pdfExportColumns,
     agendaCategories: catState.allCategories,
     customAgendaCategories: catState.customCategories,
     alumni: publicAlumni,
@@ -926,10 +951,13 @@ function handleGetAdminDashboard_(token) {
     themeMode: settingsState.themeMode,
     defaultDirektoriView: settingsState.defaultDirektoriView,
     lastSyncAt: settingsState.lastSyncAt,
+    lastSyncBy: settingsState.lastSyncBy,
+    gasUrl: settingsState.gasUrl,
     appName: settingsState.appName,
     appTagline: settingsState.appTagline,
     logoUrl: settingsState.logoUrl,
     bannerUrl: settingsState.bannerUrl,
+    pdfExportColumns: settingsState.pdfExportColumns,
     agendaCategories: catState.allCategories,
     customAgendaCategories: catState.customCategories,
     alumni: filteredAlumni,
@@ -1456,7 +1484,12 @@ function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCat
         settingsBatch.push({ key: 'default_direktori_view', value: settingsInput.defaultDirektoriView, keterangan: 'Mode tampilan Direktori Publik (grouped / list)' });
       }
       if (settingsInput.gasUrl && String(settingsInput.gasUrl).trim() !== '') {
-        settingsBatch.push({ key: 'gas_web_app_url', value: String(settingsInput.gasUrl).trim(), keterangan: 'URL Web App Google Apps Script aktif' });
+        const cleanGas = String(settingsInput.gasUrl).trim();
+        props.setProperty('GAS_WEB_APP_URL', cleanGas);
+        settingsBatch.push({ key: 'gas_web_app_url', value: cleanGas, keterangan: 'URL Web App Google Apps Script (/exec) aktif' });
+      }
+      if (settingsInput.spreadsheetUrl && String(settingsInput.spreadsheetUrl).trim() !== '') {
+        settingsBatch.push({ key: 'spreadsheet_url', value: ss.getUrl() || String(settingsInput.spreadsheetUrl).trim(), keterangan: 'Tautan Google Spreadsheet database aktif' });
       }
       if (settingsInput.appName !== undefined) {
         settingsBatch.push({ key: 'app_name', value: String(settingsInput.appName || '').trim(), keterangan: 'Nama resmi aplikasi' });
@@ -1470,6 +1503,14 @@ function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCat
       if (settingsInput.bannerUrl !== undefined) {
         settingsBatch.push({ key: 'app_banner_url', value: String(settingsInput.bannerUrl || '').trim(), keterangan: 'URL atau preset banner dashboard / beranda' });
       }
+      if (settingsInput.pdfExportColumns !== undefined) {
+        const colsVal = Array.isArray(settingsInput.pdfExportColumns)
+          ? settingsInput.pdfExportColumns.join(',')
+          : String(settingsInput.pdfExportColumns || '').trim();
+        if (colsVal) {
+          settingsBatch.push({ key: 'pdf_export_columns', value: colsVal, keterangan: 'Daftar kolom bawaan ekspor Laporan PDF A4' });
+        }
+      }
     }
     upsertSettingsBatch_(ss, settingsBatch);
 
@@ -1477,6 +1518,7 @@ function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCat
       ok: true,
       version: CODE_GS_VERSION,
       lastSyncAt: nowIso,
+      lastSyncBy: session.nama_lengkap + ' (' + session.role + ')',
       syncedCount: updatedCount + addedCount,
       updatedCount: updatedCount,
       addedCount: addedCount,
@@ -1613,6 +1655,17 @@ function handleAdminSetSettings_(token, settings) {
     }
     if (settings.app_banner_url !== undefined) {
       entries.push({ key: 'app_banner_url', value: String(settings.app_banner_url || '').trim(), keterangan: 'URL atau preset banner dashboard / beranda' });
+    }
+    if (settings.gas_web_app_url !== undefined && String(settings.gas_web_app_url).trim() !== '') {
+      const cleanGas = String(settings.gas_web_app_url).trim();
+      props.setProperty('GAS_WEB_APP_URL', cleanGas);
+      entries.push({ key: 'gas_web_app_url', value: cleanGas, keterangan: 'URL Web App Google Apps Script (/exec) aktif' });
+    }
+    if (settings.spreadsheet_url !== undefined && String(settings.spreadsheet_url).trim() !== '') {
+      entries.push({ key: 'spreadsheet_url', value: ss.getUrl() || String(settings.spreadsheet_url).trim(), keterangan: 'Tautan Google Spreadsheet database aktif' });
+    }
+    if (settings.pdf_export_columns !== undefined && String(settings.pdf_export_columns).trim() !== '') {
+      entries.push({ key: 'pdf_export_columns', value: String(settings.pdf_export_columns).trim(), keterangan: 'Daftar kolom bawaan ekspor Laporan PDF A4' });
     }
   }
   if (entries.length > 0) {

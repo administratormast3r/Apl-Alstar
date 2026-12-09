@@ -13,6 +13,7 @@ import { useMemo, useState } from 'react';
 import { TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
 import { AlumniRecord, AppView, InfoReuni } from '../types/alumni';
 import { useBranding, AppLogo, DEFAULT_BANNER_URL } from '../context/BrandingContext';
+import { AlumniDistributionCharts } from './AlumniDistributionCharts';
 
 interface BerandaViewProps {
   alumni: AlumniRecord[];
@@ -223,6 +224,11 @@ export function BerandaView({
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Grafik Recharts Persebaran Alumni berdasarkan Angkatan & Unit Sekolah */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <AlumniDistributionCharts alumni={alumni} onSelectUnit={handleOpenUnit} />
       </section>
 
       {/* Jaringan 13 Unit Sekolah Yayasan Tarakanita */}

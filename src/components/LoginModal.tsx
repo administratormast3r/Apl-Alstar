@@ -16,12 +16,14 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   AuthSession,
   checkGasAuthSetup,
+  fetchPublicData,
   formatSpreadsheetOpenUrl,
   getGasUrl,
   getSpreadsheetUrl,
   loginAdmin,
   setGasUrl,
   setSpreadsheetUrl,
+  setStoredSession,
   setupFirstAdmin,
   testGasConnection,
 } from '../services/alumniService';
@@ -230,6 +232,7 @@ export function LoginModal({
   const handleSaveHiddenGas = async () => {
     setTestingGas(true);
     setError('');
+    setStoredSession(null);
     setGasUrl(gasUrlInput);
     setSpreadsheetUrl(spreadsheetUrlInput);
 
@@ -239,27 +242,35 @@ export function LoginModal({
         setSpreadsheetUrlInput(check.spreadsheetUrl);
         setSpreadsheetUrl(check.spreadsheetUrl);
       }
-      setGasStatus({
-        ok: check.ok,
-        message: check.ok
-          ? `Koneksi tersimpan. ${check.message}`
-          : `Link GS disimpan. ${check.message}`,
-        spreadsheetUrl: check.spreadsheetUrl,
-        spreadsheetName: check.spreadsheetName,
-      });
 
       if (check.ok) {
+        // Otomatis tarik data terbaru dari database saat koneksi berhasil disimpan
+        await fetchPublicData().catch(() => undefined);
+        setGasStatus({
+          ok: true,
+          message: `Koneksi tersimpan & data terbaru ditarik. ${check.message}`,
+          spreadsheetUrl: check.spreadsheetUrl,
+          spreadsheetName: check.spreadsheetName,
+        });
+
         if (check.hasUsers === false) {
           setAuthMode('setup_admin');
           setNoticeBanner(
-            'Database terhubung, namun belum ada akun pengurus di tab Users. Silakan buat akun Super Admin pertama di atas.'
+            'Database terhubung & data terbaru ditarik! Tab Users masih kosong—silakan buat akun Super Admin pertama di atas.'
           );
         } else {
           setAuthMode('login');
           setNoticeBanner(
-            'Database Google Sheets terhubung. Silakan masuk menggunakan akun yang terdaftar di tab Users database.'
+            'Database Google Sheets terhubung & data terbaru otomatis ditarik. Silakan masuk menggunakan akun yang terdaftar di tab Users database.'
           );
         }
+      } else {
+        setGasStatus({
+          ok: false,
+          message: `Link GS disimpan. ${check.message}`,
+          spreadsheetUrl: check.spreadsheetUrl,
+          spreadsheetName: check.spreadsheetName,
+        });
       }
     } else {
       setAuthMode('login');

@@ -28,8 +28,23 @@ const STORAGE_KEYS = {
   THEME_MODE: 'jejak_tarki_theme_v1',
   DIREKTORI_VIEW: 'jejak_tarki_direktori_view_v1',
   LAST_SYNC_AT: 'jejak_tarki_last_sync_at_v1',
+  LAST_SYNC_BY: 'jejak_tarki_last_sync_by_v1',
+  PDF_COLUMNS: 'jejak_tarki_pdf_columns_v1',
   SESSION: 'jejak_tarki_session_v1',
 };
+
+export const DEFAULT_PDF_EXPORT_COLUMNS = [
+  'no',
+  'unit_sekolah',
+  'nama_lengkap',
+  'angkatan',
+  'no_whatsapp',
+  'email',
+  'kota_domisili',
+  'status_studi',
+  'status_aktivitas',
+  'status_verifikasi',
+];
 
 function emitWindowEvent(name: string, detail?: unknown): void {
   if (typeof window === 'undefined') return;
@@ -270,6 +285,47 @@ export function getLastSyncAt(): string {
 
 export function setLastSyncAt(iso: string): void {
   if (iso) localStorage.setItem(STORAGE_KEYS.LAST_SYNC_AT, iso);
+}
+
+export function getLastSyncBy(): string {
+  return localStorage.getItem(STORAGE_KEYS.LAST_SYNC_BY) || '';
+}
+
+export function setLastSyncBy(actor: string): void {
+  if (actor) localStorage.setItem(STORAGE_KEYS.LAST_SYNC_BY, actor);
+}
+
+export function parsePdfColumnsList(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    const cleaned = raw.map((c) => String(c || '').trim()).filter(Boolean);
+    return cleaned.length > 0 ? cleaned : [...DEFAULT_PDF_EXPORT_COLUMNS];
+  }
+  if (typeof raw === 'string' && raw.trim() !== '') {
+    const cleaned = raw
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
+    return cleaned.length > 0 ? cleaned : [...DEFAULT_PDF_EXPORT_COLUMNS];
+  }
+  return [...DEFAULT_PDF_EXPORT_COLUMNS];
+}
+
+export function getPdfExportColumns(): string[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.PDF_COLUMNS);
+    if (!raw) return [...DEFAULT_PDF_EXPORT_COLUMNS];
+    const parsed = JSON.parse(raw);
+    return parsePdfColumnsList(parsed);
+  } catch {
+    return [...DEFAULT_PDF_EXPORT_COLUMNS];
+  }
+}
+
+export function setPdfExportColumnsLocal(columns: string[]): void {
+  const cleaned = columns.map((c) => String(c || '').trim()).filter(Boolean);
+  if (cleaned.length > 0) {
+    localStorage.setItem(STORAGE_KEYS.PDF_COLUMNS, JSON.stringify(cleaned));
+  }
 }
 
 async function resolveGasEndpoint(rawUrl: string): Promise<string> {
@@ -566,13 +622,38 @@ function normalizeRecord(r: AlumniRecord): AlumniRecord {
   const tahunNum = Number(r.tahun_lulus);
   return {
     ...r,
-    unit_sekolah: r.unit_sekolah || 'SMA Tarakanita Citra Raya',
+    id_alumni: String(r.id_alumni || '').trim(),
+    unit_sekolah: String(r.unit_sekolah || 'SMA Tarakanita Citra Raya').trim(),
+    nama_lengkap: String(r.nama_lengkap || '').trim(),
+    nama_panggilan: String(r.nama_panggilan || '').trim(),
+    jenis_kelamin: (r.jenis_kelamin as AlumniRecord['jenis_kelamin']) || 'Laki-laki',
+    tempat_lahir: String(r.tempat_lahir || '').trim(),
+    tanggal_lahir: normalizeDateStr(r.tanggal_lahir),
     angkatan: Number.isFinite(angkatanNum) && angkatanNum > 0 ? angkatanNum : 1,
     tahun_lulus: Number.isFinite(tahunNum) && tahunNum > 0 ? tahunNum : 2005,
+    jurusan_sma: (r.jurusan_sma as AlumniRecord['jurusan_sma']) || 'IPA',
     no_whatsapp: normalizeWaPhone(r.no_whatsapp),
-    tanggal_lahir: normalizeDateStr(r.tanggal_lahir),
     email: String(r.email || '').toLowerCase().trim(),
+    alamat_lengkap: String(r.alamat_lengkap || '').trim(),
+    kota_domisili: String(r.kota_domisili || '').trim(),
+    negara_domisili: String(r.negara_domisili || 'Indonesia').trim(),
+    privasi_kontak: (r.privasi_kontak as AlumniRecord['privasi_kontak']) || 'Hanya Admin Sekolah',
+    linkedin_url: String(r.linkedin_url || '').trim(),
+    instagram_handle: String(r.instagram_handle || '').trim(),
+    foto_url: String(r.foto_url || '').trim(),
+    status_studi: (r.status_studi as AlumniRecord['status_studi']) || 'Tidak Kuliah',
+    nama_kampus: String(r.nama_kampus || '').trim(),
+    fakultas_prodi: String(r.fakultas_prodi || '').trim(),
+    jalur_masuk: (r.jalur_masuk as AlumniRecord['jalur_masuk']) || '-',
+    status_aktivitas: (r.status_aktivitas as AlumniRecord['status_aktivitas']) || 'Bekerja',
+    bidang_industri: String(r.bidang_industri || '').trim(),
+    jabatan_posisi: String(r.jabatan_posisi || '').trim(),
+    nama_perusahaan: String(r.nama_perusahaan || '').trim(),
+    waktu_tunggu_kerja: (r.waktu_tunggu_kerja as AlumniRecord['waktu_tunggu_kerja']) || '-',
+    kesan_pesan: String(r.kesan_pesan || '').trim(),
+    bersedia_mentor: (r.bersedia_mentor as AlumniRecord['bersedia_mentor']) || 'Belum Saat Ini',
     status_verifikasi: r.status_verifikasi || 'Menunggu Verifikasi',
+    updated_at: String(r.updated_at || new Date().toISOString()),
   };
 }
 
@@ -642,15 +723,20 @@ function applyPulledSettingsFromGas(data: {
   themeMode?: string;
   defaultDirektoriView?: string;
   lastSyncAt?: string;
+  lastSyncBy?: string;
   spreadsheetUrl?: string;
+  gasUrl?: string;
+  gas_web_app_url?: string;
   appName?: string;
   appTagline?: string;
   logoUrl?: string;
   bannerUrl?: string;
+  pdfExportColumns?: string | string[];
   app_name?: string;
   app_tagline?: string;
   app_logo_url?: string;
   app_banner_url?: string;
+  pdf_export_columns?: string | string[];
 }): void {
   syncCustomCategoriesFromGas(data.agendaCategories, data.customAgendaCategories);
   if (typeof data.emailNotifEnabled === 'boolean') {
@@ -668,8 +754,19 @@ function applyPulledSettingsFromGas(data: {
   if (data.lastSyncAt) {
     setLastSyncAt(data.lastSyncAt);
   }
-  if (data.spreadsheetUrl && !getSpreadsheetUrl()) {
+  if (data.lastSyncBy) {
+    setLastSyncBy(data.lastSyncBy);
+  }
+  const rawPdfCols = data.pdfExportColumns ?? data.pdf_export_columns;
+  if (rawPdfCols !== undefined && String(rawPdfCols).trim() !== '') {
+    setPdfExportColumnsLocal(parsePdfColumnsList(rawPdfCols));
+  }
+  if (data.spreadsheetUrl && data.spreadsheetUrl !== getSpreadsheetUrl()) {
     setSpreadsheetUrl(data.spreadsheetUrl);
+  }
+  const candidateGasUrl = data.gasUrl || data.gas_web_app_url;
+  if (candidateGasUrl && !getGasUrl()) {
+    setGasUrl(candidateGasUrl);
   }
   const patchBranding: Record<string, string> = {};
   const candidateName = data.appName || data.app_name;
@@ -711,11 +808,14 @@ export async function fetchPublicData(): Promise<{
       themeMode?: string;
       defaultDirektoriView?: string;
       lastSyncAt?: string;
+      lastSyncBy?: string;
       spreadsheetUrl?: string;
+      gasUrl?: string;
       appName?: string;
       appTagline?: string;
       logoUrl?: string;
       bannerUrl?: string;
+      pdfExportColumns?: string | string[];
     }>(gasUrl, {
       action: 'getPublicData',
     });
@@ -996,8 +1096,15 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
   themeMode?: 'light' | 'dark';
   defaultDirektoriView?: 'grouped' | 'list';
   lastSyncAt?: string;
+  lastSyncBy?: string;
   spreadsheetUrl?: string;
   spreadsheetName?: string;
+  gasUrl?: string;
+  appName?: string;
+  appTagline?: string;
+  logoUrl?: string;
+  bannerUrl?: string;
+  pdfExportColumns?: string[];
 }> {
   const gasUrl = getGasUrl();
   if (gasUrl) {
@@ -1012,8 +1119,15 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
       themeMode?: string;
       defaultDirektoriView?: string;
       lastSyncAt?: string;
+      lastSyncBy?: string;
       spreadsheetUrl?: string;
       spreadsheetName?: string;
+      gasUrl?: string;
+      appName?: string;
+      appTagline?: string;
+      logoUrl?: string;
+      bannerUrl?: string;
+      pdfExportColumns?: string | string[];
     }>(gasUrl, session, {
       action: 'getAdminDashboard',
     });
@@ -1043,8 +1157,15 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
             ? 'grouped'
             : undefined,
       lastSyncAt: res.lastSyncAt,
+      lastSyncBy: res.lastSyncBy,
       spreadsheetUrl: res.spreadsheetUrl,
       spreadsheetName: res.spreadsheetName,
+      gasUrl: res.gasUrl,
+      appName: res.appName,
+      appTagline: res.appTagline,
+      logoUrl: res.logoUrl,
+      bannerUrl: res.bannerUrl,
+      pdfExportColumns: res.pdfExportColumns ? parsePdfColumnsList(res.pdfExportColumns) : getPdfExportColumns(),
     };
   }
 
@@ -1066,6 +1187,7 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
       );
 
   const usersList = isSuperAdmin ? allUsers : [];
+  const branding = getStoredBranding();
 
   return {
     alumni: filteredAlumni,
@@ -1077,7 +1199,14 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
     themeMode: getThemeModeLocal(),
     defaultDirektoriView: getDirektoriGroupByUnit() ? 'grouped' : 'list',
     lastSyncAt: getLastSyncAt(),
+    lastSyncBy: getLastSyncBy(),
     spreadsheetUrl: getSpreadsheetUrl(),
+    gasUrl: getGasUrl(),
+    appName: branding.appName,
+    appTagline: branding.appTagline,
+    logoUrl: branding.logoUrl,
+    bannerUrl: branding.bannerUrl,
+    pdfExportColumns: getPdfExportColumns(),
   };
 }
 
@@ -1725,11 +1854,12 @@ export async function syncPushToGas(
   userUpdatedCount?: number;
   message: string;
   syncedAt: string;
+  lastSyncBy: string;
 }> {
   const gasUrl = getGasUrl();
   if (!gasUrl) {
     throw new Error(
-      'Link Google Apps Script (GS) belum diatur. Masukkan Link GS terlebih dahulu di tab Google Sheets & Code.gs.'
+      'Link Google Apps Script (GS) belum diatur. Masukkan Link GS terlebih dahulu di tab Database.'
     );
   }
   const isSuperAdmin = session.user.role === 'Super Admin';
@@ -1775,6 +1905,7 @@ export async function syncPushToGas(
     appTagline: branding.appTagline,
     logoUrl: branding.logoUrl,
     bannerUrl: branding.bannerUrl,
+    pdfExportColumns: getPdfExportColumns().join(','),
   };
 
   const usersToPush = isSuperAdmin
@@ -1792,6 +1923,7 @@ export async function syncPushToGas(
     agendaCategories?: string[];
     customAgendaCategories?: string[];
     lastSyncAt?: string;
+    lastSyncBy?: string;
     message?: string;
   };
   try {
@@ -1809,7 +1941,7 @@ export async function syncPushToGas(
     const msg = err instanceof Error ? err.message : '';
     if (msg.includes('Action POST tidak dikenali')) {
       throw new Error(
-        'Script Code.gs di Google Apps Script Anda masih versi lama dan belum mendukung Kirim Data v2.13.0. Salin Code.gs v2.13.0 dari tab Google Sheets & Code.gs, jalankan setupInitialDatabase(), lalu Deploy > Manage deployments > New version.'
+        'Script Code.gs di Google Apps Script Anda masih versi lama dan belum mendukung Kirim Data v2.17.0. Salin Code.gs v2.17.0 dari tab Database, jalankan setupInitialDatabase(), lalu Deploy > Manage deployments > New version.'
       );
     }
     throw err;
@@ -1825,7 +1957,9 @@ export async function syncPushToGas(
   syncCustomCategoriesFromGas(res.agendaCategories, res.customAgendaCategories);
 
   const syncedAt = res.lastSyncAt || new Date().toISOString();
+  const syncedBy = res.lastSyncBy || `${session.user.nama_lengkap} (${session.user.role})`;
   setLastSyncAt(syncedAt);
+  setLastSyncBy(syncedBy);
   const syncedTotal = res.syncedCount ?? sourceRecords.length;
   const infoTotal = res.infoSyncedCount ?? 0;
   const catTotal = res.categoryCount ?? categoriesToPush.length;
@@ -1839,8 +1973,9 @@ export async function syncPushToGas(
     userUpdatedCount: res.userUpdatedCount,
     message:
       res.message ||
-      `Kirim data ke database berhasil! ${syncedTotal} data alumni, ${infoTotal} agenda reuni, ${catTotal} kategori & seluruh pengaturan aplikasi disinkronkan ke Google Sheets.`,
+      `Kirim semua data ke Database berhasil! ${syncedTotal} data alumni, ${infoTotal} agenda reuni, ${catTotal} kategori & seluruh pengaturan aplikasi disinkronkan ke Google Sheets.`,
     syncedAt,
+    lastSyncBy: syncedBy,
   };
 }
 
@@ -1855,13 +1990,20 @@ export async function syncPullFromGas(session: AuthSession): Promise<{
   defaultDirektoriView?: 'grouped' | 'list';
   spreadsheetUrl?: string;
   spreadsheetName?: string;
+  gasUrl?: string;
+  lastSyncBy?: string;
+  appName?: string;
+  appTagline?: string;
+  logoUrl?: string;
+  bannerUrl?: string;
+  pdfExportColumns?: string[];
   syncedAt: string;
   message: string;
 }> {
   const gasUrl = getGasUrl();
   if (!gasUrl) {
     throw new Error(
-      'Link Google Apps Script (GS) belum diatur. Masukkan Link GS terlebih dahulu di tab Google Sheets & Code.gs.'
+      'Link Google Apps Script (GS) belum diatur. Masukkan Link GS terlebih dahulu di tab Database.'
     );
   }
 
@@ -1876,8 +2018,15 @@ export async function syncPullFromGas(session: AuthSession): Promise<{
     themeMode?: string;
     defaultDirektoriView?: string;
     lastSyncAt?: string;
+    lastSyncBy?: string;
     spreadsheetUrl?: string;
     spreadsheetName?: string;
+    gasUrl?: string;
+    appName?: string;
+    appTagline?: string;
+    logoUrl?: string;
+    bannerUrl?: string;
+    pdfExportColumns?: string | string[];
   };
 
   let res: PullPayload;
@@ -1918,7 +2067,13 @@ export async function syncPullFromGas(session: AuthSession): Promise<{
 
   const syncedAt = res.lastSyncAt || new Date().toISOString();
   setLastSyncAt(syncedAt);
+  if (res.lastSyncBy) {
+    setLastSyncBy(res.lastSyncBy);
+  }
   const syncedCategories = getAgendaCategories(infoReuni);
+  const syncedPdfCols = res.pdfExportColumns
+    ? parsePdfColumnsList(res.pdfExportColumns)
+    : getPdfExportColumns();
 
   return {
     alumni: normalizedAlumni,
@@ -1936,8 +2091,15 @@ export async function syncPullFromGas(session: AuthSession): Promise<{
           : undefined,
     spreadsheetUrl: res.spreadsheetUrl,
     spreadsheetName: res.spreadsheetName,
+    gasUrl: res.gasUrl,
+    lastSyncBy: res.lastSyncBy,
+    appName: res.appName,
+    appTagline: res.appTagline,
+    logoUrl: res.logoUrl,
+    bannerUrl: res.bannerUrl,
+    pdfExportColumns: syncedPdfCols,
     syncedAt,
-    message: `Tarik data dari database berhasil! Memuat ${normalizedAlumni.length} alumni, ${infoReuni.length} agenda, ${syncedCategories.length} kategori${mergedUsers.length > 0 ? `, ${mergedUsers.length} akun pengurus` : ''} & seluruh pengaturan aplikasi.`,
+    message: `Tarik semua data dari Database berhasil! Memuat ${normalizedAlumni.length} alumni, ${infoReuni.length} agenda, ${syncedCategories.length} kategori${mergedUsers.length > 0 ? `, ${mergedUsers.length} akun pengurus` : ''} & seluruh pengaturan branding/aplikasi.`,
   };
 }
 
@@ -1992,16 +2154,20 @@ export async function linkSpreadsheetToGas(
 export interface ParsedBackupPayload {
   alumni: AlumniRecord[];
   infoReuni: InfoReuni[];
+  users?: AdminUser[];
   agendaCategories?: string[];
   settings?: {
     email_notif_enabled?: boolean;
     auto_sync_10m?: boolean;
     theme_mode?: 'light' | 'dark';
     default_direktori_view?: 'grouped' | 'list';
+    pdf_export_columns?: string[];
     app_name?: string;
     app_tagline?: string;
     logo_url?: string;
     banner_url?: string;
+    spreadsheet_url?: string;
+    gas_url?: string;
   };
   metadata?: {
     exported_at?: string;
@@ -2020,6 +2186,7 @@ export function parseDatabaseBackupJson(rawText: string): ParsedBackupPayload {
 
   let alumniRaw: unknown[] = [];
   let infoRaw: unknown[] = [];
+  let usersRaw: unknown[] = [];
   let categoriesRaw: unknown[] = [];
   let settingsRaw: Record<string, unknown> | undefined;
   let metadata: ParsedBackupPayload['metadata'];
@@ -2036,6 +2203,7 @@ export function parseDatabaseBackupJson(rawText: string): ParsedBackupPayload {
       if (Array.isArray(dataObj.alumni)) alumniRaw = dataObj.alumni;
       if (Array.isArray(dataObj.info_reuni)) infoRaw = dataObj.info_reuni;
       else if (Array.isArray(dataObj.infoReuni)) infoRaw = dataObj.infoReuni;
+      if (Array.isArray(dataObj.users)) usersRaw = dataObj.users;
       if (Array.isArray(dataObj.agenda_categories)) categoriesRaw = dataObj.agenda_categories;
       else if (Array.isArray(dataObj.agendaCategories)) categoriesRaw = dataObj.agendaCategories;
       if (dataObj.settings && typeof dataObj.settings === 'object') {
@@ -2045,6 +2213,7 @@ export function parseDatabaseBackupJson(rawText: string): ParsedBackupPayload {
       if (Array.isArray(obj.alumni)) alumniRaw = obj.alumni;
       if (Array.isArray(obj.info_reuni)) infoRaw = obj.info_reuni;
       else if (Array.isArray(obj.infoReuni)) infoRaw = obj.infoReuni;
+      if (Array.isArray(obj.users)) usersRaw = obj.users;
       if (Array.isArray(obj.agenda_categories)) categoriesRaw = obj.agenda_categories;
       else if (Array.isArray(obj.agendaCategories)) categoriesRaw = obj.agendaCategories;
       if (obj.settings && typeof obj.settings === 'object') {
@@ -2075,6 +2244,23 @@ export function parseDatabaseBackupJson(rawText: string): ParsedBackupPayload {
     return Boolean(inf.judul);
   });
 
+  const validUsers = usersRaw
+    .filter((item): item is AdminUser => {
+      if (!item || typeof item !== 'object') return false;
+      const u = item as Partial<AdminUser>;
+      return Boolean(u.email && u.nama_lengkap);
+    })
+    .map((u, i) => ({
+      ...u,
+      user_id: u.user_id || `USR-${String(i + 1).padStart(3, '0')}`,
+      email: String(u.email).toLowerCase().trim(),
+      role: (u.role || 'Koordinator Angkatan') as AdminUser['role'],
+      unit_sekolah: u.unit_sekolah || 'ALL',
+      angkatan_pic: String(u.angkatan_pic || 'ALL'),
+      status_akun: (u.status_akun || 'Aktif') as AdminUser['status_akun'],
+      last_login: u.last_login || '',
+    }));
+
   const validCategories = Array.from(
     new Set(categoriesRaw.map((c) => String(c || '').trim()).filter(Boolean))
   );
@@ -2094,16 +2280,22 @@ export function parseDatabaseBackupJson(rawText: string): ParsedBackupPayload {
         settingsRaw.default_direktori_view === 'list'
           ? { default_direktori_view: settingsRaw.default_direktori_view as 'grouped' | 'list' }
           : {}),
+        ...(settingsRaw.pdf_export_columns !== undefined
+          ? { pdf_export_columns: parsePdfColumnsList(settingsRaw.pdf_export_columns) }
+          : {}),
         ...(settingsRaw.app_name ? { app_name: String(settingsRaw.app_name) } : {}),
         ...(settingsRaw.app_tagline ? { app_tagline: String(settingsRaw.app_tagline) } : {}),
         ...(settingsRaw.logo_url !== undefined ? { logo_url: String(settingsRaw.logo_url) } : {}),
         ...(settingsRaw.banner_url !== undefined ? { banner_url: String(settingsRaw.banner_url) } : {}),
+        ...(settingsRaw.spreadsheet_url ? { spreadsheet_url: String(settingsRaw.spreadsheet_url) } : {}),
+        ...(settingsRaw.gas_url ? { gas_url: String(settingsRaw.gas_url) } : {}),
       }
     : undefined;
 
   if (
     validAlumni.length === 0 &&
     validInfo.length === 0 &&
+    validUsers.length === 0 &&
     validCategories.length === 0 &&
     !parsedSettings
   ) {
@@ -2115,6 +2307,7 @@ export function parseDatabaseBackupJson(rawText: string): ParsedBackupPayload {
   return {
     alumni: validAlumni,
     infoReuni: validInfo,
+    users: validUsers.length > 0 ? validUsers : undefined,
     agendaCategories: validCategories.length > 0 ? validCategories : undefined,
     settings: parsedSettings,
     metadata,
@@ -2143,11 +2336,13 @@ export async function restoreDatabaseBackupJson(
     ? backup.infoReuni
     : backup.infoReuni.filter((i) => i.target_angkatan === `Angkatan ${session.user.angkatan_pic}`);
 
+  const incomingUsers = isSuperAdmin && backup.users ? backup.users : [];
   const incomingCategories = backup.agendaCategories || [];
 
   if (
     incomingAlumni.length === 0 &&
     incomingInfo.length === 0 &&
+    incomingUsers.length === 0 &&
     incomingCategories.length === 0 &&
     !backup.settings
   ) {
@@ -2218,6 +2413,20 @@ export async function restoreDatabaseBackupJson(
   saveLocal(STORAGE_KEYS.ALUMNI, nextAlumni);
   saveLocal(STORAGE_KEYS.INFO, nextInfo);
 
+  let nextUsersForSync: AdminUser[] | undefined;
+  if (isSuperAdmin && incomingUsers.length > 0) {
+    const currentUsers = loadStoredUsersRaw();
+    if (options.mode === 'replace') {
+      nextUsersForSync = incomingUsers;
+    } else {
+      const userMap = new Map<string, AdminUser>();
+      currentUsers.forEach((u) => userMap.set(u.email.toLowerCase().trim(), u));
+      incomingUsers.forEach((u) => userMap.set(u.email.toLowerCase().trim(), u));
+      nextUsersForSync = Array.from(userMap.values());
+    }
+    saveLocal(STORAGE_KEYS.USERS, nextUsersForSync);
+  }
+
   if (incomingCategories.length > 0) {
     if (options.mode === 'replace' && isSuperAdmin) {
       saveCustomAgendaCategoriesLocal(incomingCategories);
@@ -2240,6 +2449,15 @@ export async function restoreDatabaseBackupJson(
       backup.settings.default_direktori_view === 'list'
     ) {
       setDirektoriGroupByUnit(backup.settings.default_direktori_view === 'grouped');
+    }
+    if (backup.settings.pdf_export_columns && backup.settings.pdf_export_columns.length > 0) {
+      setPdfExportColumnsLocal(backup.settings.pdf_export_columns);
+    }
+    if (backup.settings.spreadsheet_url && !getSpreadsheetUrl()) {
+      setSpreadsheetUrl(backup.settings.spreadsheet_url);
+    }
+    if (backup.settings.gas_url && !getGasUrl()) {
+      setGasUrl(backup.settings.gas_url);
     }
     if (
       backup.settings.app_name ||
@@ -2264,7 +2482,8 @@ export async function restoreDatabaseBackupJson(
         session,
         incomingAlumni,
         incomingInfo,
-        incomingCategories.length > 0 ? incomingCategories : getAgendaCategories(nextInfo)
+        incomingCategories.length > 0 ? incomingCategories : getAgendaCategories(nextInfo),
+        nextUsersForSync
       );
       syncedToDatabase = true;
       syncNote = ` (${syncRes.syncedCount} alumni, agenda, kategori & pengaturan ikut dikirim ke Google Sheets)`;

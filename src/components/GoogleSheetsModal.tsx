@@ -16,19 +16,23 @@ import * as XLSX from 'xlsx';
 import { SHEETS_BLUEPRINT, buildCodeGsSource } from '../data/appsScriptBlueprint';
 import {
   AuthSession,
+  fetchPublicData,
   formatSpreadsheetOpenUrl,
   getAutoSyncEnabled,
   getDirektoriGroupByUnit,
   getEmailNotifEnabled,
   getGasUrl,
+  getPdfExportColumns,
   getSpreadsheetUrl,
   getThemeModeLocal,
   linkSpreadsheetToGas,
   resetDemoDatabase,
   setGasUrl,
   setSpreadsheetUrl,
+  syncPullFromGas,
   testGasConnection,
 } from '../services/alumniService';
+import { getStoredBranding } from '../context/BrandingContext';
 import { DEFAULT_AGENDA_CATEGORIES } from '../types/alumni';
 
 interface GoogleSheetsModalProps {
@@ -104,7 +108,6 @@ export function GoogleSheetsModal({
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    const prevGasUrl = getGasUrl();
     setGasUrl(urlInput);
     setSpreadsheetUrl(spreadsheetUrlInput);
 
@@ -115,56 +118,62 @@ export function GoogleSheetsModal({
         setSpreadsheetUrl(check.spreadsheetUrl);
       }
 
-      const nextGasUrl = getGasUrl();
-      const isLocalSession = Boolean(session?.token.startsWith('local-demo-'));
-      const gasUrlChanged = prevGasUrl !== nextGasUrl;
+      if (check.ok) {
+        const isLocalSession = Boolean(session?.token.startsWith('local-demo-'));
+        if (
+          session &&
+          !isLocalSession &&
+          session.user.role === 'Super Admin' &&
+          spreadsheetUrlInput.trim()
+        ) {
+          try {
+            const linkRes = await linkSpreadsheetToGas(session, spreadsheetUrlInput);
+            if (linkRes.spreadsheetUrl) {
+              setSpreadsheetUrlInput(linkRes.spreadsheetUrl);
+            }
+          } catch {
+            // Lanjutkan tarik data & keluar agar login ulang memakai endpoint baru
+          }
+        }
 
-      if (check.ok && session && (isLocalSession || gasUrlChanged) && onRequireDatabaseAuth) {
+        // Otomatis tarik data terbaru dari database saat koneksi berhasil & disimpan
+        try {
+          if (session && !isLocalSession) {
+            await syncPullFromGas(session).catch(() => fetchPublicData());
+          } else {
+            await fetchPublicData();
+          }
+        } catch {
+          // Tetap lanjutkan agar proses pembaruan status & keluar sesi tidak terhambat
+        }
+
+        onConnectionChanged();
         setSaving(false);
-        const needsAdminSetup = check.hasUsers === false;
-        await onRequireDatabaseAuth({
-          needsAdminSetup,
-          message: needsAdminSetup
-            ? 'Koneksi database Google Sheets berhasil! Tab Users masih kosong—silakan buat akun Super Admin pertama untuk masuk.'
-            : 'Koneksi database Google Sheets berhasil! Anda telah keluar dari akun aplikasi—silakan masuk kembali menggunakan akun yang terdaftar di database.',
+
+        if (session && onRequireDatabaseAuth) {
+          const needsAdminSetup = check.hasUsers === false;
+          await onRequireDatabaseAuth({
+            needsAdminSetup,
+            message: needsAdminSetup
+              ? 'Koneksi database Google Sheets berhasil & data terbaru telah ditarik! Tab Users masih kosong—silakan buat akun Super Admin pertama untuk masuk.'
+              : 'Koneksi database Google Sheets berhasil & data terbaru otomatis ditarik! Anda telah keluar dari aplikasi—silakan masuk kembali menggunakan akun yang terdaftar di database.',
+          });
+          return;
+        }
+
+        setTestResult({
+          ...check,
+          message: `${check.message} Data terbaru otomatis ditarik dari database.`,
         });
         return;
       }
 
-      let extraLinkMsg = '';
-      if (
-        check.ok &&
-        session &&
-        !session.token.startsWith('local-demo-') &&
-        session.user.role === 'Super Admin' &&
-        spreadsheetUrlInput.trim()
-      ) {
-        try {
-          const linkRes = await linkSpreadsheetToGas(session, spreadsheetUrlInput);
-          extraLinkMsg = ` ${linkRes.message}`;
-          if (linkRes.spreadsheetUrl) {
-            setSpreadsheetUrlInput(linkRes.spreadsheetUrl);
-          }
-        } catch (err) {
-          extraLinkMsg = ` (Catatan tautan Spreadsheet: ${
-            err instanceof Error ? err.message : 'periksa izin Apps Script'
-          })`;
-        }
-      }
-
       onConnectionChanged();
       setSaving(false);
-      setTestResult(
-        check.ok
-          ? {
-              ...check,
-              message: `${check.message}${extraLinkMsg}`,
-            }
-          : {
-              ok: false,
-              message: `Link GS disimpan, tetapi uji koneksi gagal: ${check.message}`,
-            }
-      );
+      setTestResult({
+        ok: false,
+        message: `Link GS disimpan, tetapi uji koneksi gagal: ${check.message}`,
+      });
       return;
     }
 
@@ -213,7 +222,18 @@ export function GoogleSheetsModal({
           ]);
         });
       } else if (sheet.tabName === 'Pengaturan') {
+        const branding = getStoredBranding();
         rows.push(
+          ['app_name', branding.appName, 'Judul utama aplikasi di header & dokumen', nowIso],
+          ['app_tagline', branding.appTagline, 'Tagline resmi aplikasi di bawah logo', nowIso],
+          ['app_logo_url', branding.logoUrl, 'URL atau data gambar logo aplikasi', nowIso],
+          ['app_banner_url', branding.bannerUrl, 'URL atau data gambar banner utama Beranda', nowIso],
+          [
+            'pdf_export_columns',
+            getPdfExportColumns().join(','),
+            'Daftar kolom bawaan ekspor Laporan PDF A4',
+            nowIso,
+          ],
           [
             'email_notif_enabled',
             getEmailNotifEnabled() ? 'true' : 'false',
@@ -244,7 +264,15 @@ export function GoogleSheetsModal({
             'Tautan Google Spreadsheet database aktif',
             nowIso,
           ],
-          ['code_gs_version', '2.13.0', 'Versi skrip backend Google Apps Script aktif', nowIso]
+          [
+            'gas_web_app_url',
+            urlInput.trim() || getGasUrl(),
+            'Link Web App Google Apps Script (/exec atau shortlink)',
+            nowIso,
+          ],
+          ['code_gs_version', '2.17.0', 'Versi skrip backend Google Apps Script aktif', nowIso],
+          ['last_sync_at', '', 'Waktu sinkronisasi database terakhir (ISO)', nowIso],
+          ['last_sync_by', '', 'Nama pengurus terakhir yang menyinkronkan database', nowIso]
         );
       }
 
@@ -274,10 +302,10 @@ export function GoogleSheetsModal({
                 id="gas-modal-title"
                 className="font-display text-lg sm:text-xl font-bold text-[#0A2463] dark:text-sky-100"
               >
-                Koneksi Google Sheets &amp; Apps Script (Code.gs)
+                Database
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Masukkan <strong>Link Google Spreadsheet</strong> (otomatis disematkan ke <code>Code.gs</code>) dan <strong>Link Web App Apps Script (/exec)</strong>.
+                Pengaturan koneksi Google Spreadsheet &amp; Google Apps Script (<code>Code.gs v2.17.0</code>) untuk sinkronisasi penuh 5 tab.
               </p>
             </div>
           </div>
@@ -529,7 +557,7 @@ export function GoogleSheetsModal({
                 4. Simpan Link GS &amp; Sinkronisasi
               </p>
               <p>
-                Tempel URL Web App <code className="font-mono">/exec</code> (atau shortlink <code className="font-mono">s.id</code>), klik <strong>Uji Koneksi</strong> lalu <strong>Simpan Koneksi</strong>. Gunakan tombol <strong>Kirim Data Ke Database</strong>, <strong>Tarik Data Dari Database</strong> &amp; <strong>Buka Database</strong> di Dashboard.
+                Tempel URL Web App <code className="font-mono">/exec</code> (atau shortlink <code className="font-mono">s.id</code>), klik <strong>Uji Koneksi</strong> lalu <strong>Simpan Koneksi</strong>. Aplikasi otomatis <strong>menarik data terbaru</strong> lalu <strong>keluar dari akun</strong> agar Anda login ulang memakai akun database. Setelah masuk, tombol <strong>Tarik Data Dari Database</strong> di Dashboard hanya menarik data tanpa keluar akun.
               </p>
             </div>
           </div>

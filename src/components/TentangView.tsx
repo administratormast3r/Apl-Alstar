@@ -51,8 +51,8 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
   const capabilities = [
     {
       icon: Users,
-      title: 'Direktori Alumni 13 Unit Sekolah',
-      desc: 'Filter berdasarkan 13 Unit Sekolah Yayasan Tarakanita (Jakarta, Serpong, Citra Raya, Bengkulu, Lahat, Magelang, Yogyakarta, Surabaya), Angkatan, Kota, dan Profesi.',
+      title: 'Direktori 13 Unit & Grafik Persebaran Recharts',
+      desc: 'Menyajikan grafik interaktif Recharts persebaran alumni per Angkatan dan 13 Unit Sekolah Yayasan Tarakanita pada Beranda & Dashboard, serta filter berdasarkan Unit Sekolah, Angkatan, Kota, dan Profesi.',
     },
     {
       icon: GraduationCap,
@@ -66,13 +66,13 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
     },
     {
       icon: Database,
-      title: 'Sinkronisasi 5 Tab Database & Kustomisasi Tampilan',
-      desc: 'Integrasi fleksibel Mode Lokal maupun Google Sheets & Apps Script v2.14.0 (5 tab: Data_Alumni, Users + unit sekolah, Info_Reuni + gambar/unit, Kategori_Agenda, Pengaturan). Menyimpan seluruh data & pengaturan visual: logo kustom, nama & tagline, gambar banner dashboard, tema terang/gelap, notifikasi email, auto-sync 10 menit, serta Backup & Restore JSON lengkap.',
+      title: 'Menu Database 5 Tab & Sinkronisasi Penuh (v2.17.0)',
+      desc: 'Integrasi fleksibel Mode Lokal maupun menu Database dengan Google Sheets & Apps Script Code.gs v2.17.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 12 kolom, Kategori_Agenda 5 kolom, Pengaturan 14 kunci). Mendukung Kirim & Tarik Data dua arah untuk seluruh data hingga detail terkecil: logo, nama & tagline, gambar banner, preferensi kolom PDF A4, tema terang/gelap, mode direktori, notifikasi email, auto-sync 10 menit, tautan URL database, audit sync, serta Backup & Restore JSON lengkap.',
     },
     {
       icon: ShieldCheck,
       title: 'Kontrol Akses Pengurus & Setup Admin Database',
-      desc: 'Pemisahan kewenangan Super Admin dan Koordinator Angkatan (PIC). Setelah terhubung ke Google Sheets, sesi otomatis keluar untuk login memakai akun database (atau diarahkan membuat Super Admin pertama bila tab Users masih kosong).',
+      desc: 'Pemisahan kewenangan Super Admin dan Koordinator Angkatan (PIC). Ketika koneksi database berhasil disimpan lewat Simpan Link GS, aplikasi otomatis menarik data terbaru lalu keluar dari akun agar login memakai akun database (atau diarahkan membuat Super Admin pertama bila tab Users masih kosong). Sedangkan tombol Tarik Data Dari Database menarik pembaruan data tanpa keluar akun.',
     },
     {
       icon: Lock,

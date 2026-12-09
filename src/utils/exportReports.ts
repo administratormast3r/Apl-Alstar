@@ -2,7 +2,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { getTarkiLogoPngDataUrl } from '../components/TarkiLogo';
-import { AlumniRecord, InfoReuni } from '../types/alumni';
+import { AdminUser, AlumniRecord, InfoReuni } from '../types/alumni';
 
 export function exportAlumniToExcel(records: AlumniRecord[], filterLabel: string): void {
   // 1. Sheet Utama: Rekap Data Alumni Lengkap (Semua Data untuk Pelaporan & Arsip Sekolah)
@@ -516,16 +516,20 @@ export async function exportSingleAlumniToPdf(
 export function exportDatabaseBackupJson(payload: {
   alumni: AlumniRecord[];
   infoReuni: InfoReuni[];
+  users?: AdminUser[];
   agendaCategories?: string[];
   settings?: {
     email_notif_enabled: boolean;
     auto_sync_10m: boolean;
     theme_mode?: 'light' | 'dark';
     default_direktori_view?: 'grouped' | 'list';
+    pdf_export_columns?: string[];
     app_name?: string;
     app_tagline?: string;
     logo_url?: string;
     banner_url?: string;
+    spreadsheet_url?: string;
+    gas_url?: string;
   };
   source: 'google_sheets' | 'local_demo';
   exportedBy: string;
@@ -534,7 +538,7 @@ export function exportDatabaseBackupJson(payload: {
   const now = new Date();
   const backupPayload = {
     app: 'JEJAK TARKI — Jejaring & Tracer Study Alumni Yayasan Tarakanita',
-    backup_version: '1.1',
+    backup_version: '1.3',
     exported_at: now.toISOString(),
     exported_by: payload.exportedBy,
     data_source: payload.source,
@@ -545,11 +549,13 @@ export function exportDatabaseBackupJson(payload: {
       menunggu_verifikasi: payload.alumni.filter((a) => a.status_verifikasi === 'Menunggu Verifikasi')
         .length,
       total_agenda_reuni: payload.infoReuni.length,
+      ...(payload.users ? { total_pengguna_admin: payload.users.length } : {}),
       ...(payload.agendaCategories ? { total_kategori_agenda: payload.agendaCategories.length } : {}),
     },
     data: {
       alumni: payload.alumni,
       info_reuni: payload.infoReuni,
+      ...(payload.users ? { users: payload.users } : {}),
       ...(payload.agendaCategories ? { agenda_categories: payload.agendaCategories } : {}),
       ...(payload.settings ? { settings: payload.settings } : {}),
     },

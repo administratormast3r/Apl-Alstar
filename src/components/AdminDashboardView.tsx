@@ -53,6 +53,7 @@ import {
   DEFAULT_LOGO_URL,
   useBranding,
 } from '../context/BrandingContext';
+import { AlumniDistributionCharts } from './AlumniDistributionCharts';
 import { TarkiLogo } from './TarkiLogo';
 import {
   AuthSession,
@@ -72,6 +73,7 @@ import {
   adminUpdateAlumni,
   checkGasAuthSetup,
   fetchAdminDashboard,
+  fetchPublicData,
   formatSpreadsheetOpenUrl,
   getAgendaCategories,
   getAutoSyncEnabled,
@@ -80,6 +82,8 @@ import {
   getEmailNotifEnabled,
   getGasUrl,
   getLastSyncAt,
+  getLastSyncBy,
+  getPdfExportColumns,
   getSpreadsheetUrl,
   getStoredSession,
   getThemeModeLocal,
@@ -89,6 +93,8 @@ import {
   resetDemoDatabase,
   restoreDatabaseBackupJson,
   setGasUrl,
+  setLastSyncBy,
+  setPdfExportColumnsLocal,
   setSpreadsheetUrl,
   setStoredSession,
   superAdminDeleteUser,
@@ -337,6 +343,7 @@ export function AdminDashboardView({
   const [syncingPush, setSyncingPush] = useState(false);
   const [syncingPull, setSyncingPull] = useState(false);
   const [lastSyncAt, setLastSyncAtState] = useState<string>(() => getLastSyncAt());
+  const [lastSyncBy, setLastSyncByState] = useState<string>(() => getLastSyncBy());
   const syncingPushRef = useRef(false);
 
   const completeCodeGs = useMemo(
@@ -364,6 +371,16 @@ export function AdminDashboardView({
       }
       if (typeof data.autoSyncEnabled === 'boolean') {
         setAutoSyncState(data.autoSyncEnabled);
+      }
+      if (data.lastSyncAt) {
+        setLastSyncAtState(data.lastSyncAt);
+      }
+      if (data.lastSyncBy) {
+        setLastSyncByState(data.lastSyncBy);
+        setLastSyncBy(data.lastSyncBy);
+      }
+      if (data.pdfExportColumns && data.pdfExportColumns.length > 0) {
+        setSelectedPdfColumns(data.pdfExportColumns);
       }
       if (data.spreadsheetUrl) {
         setDetectedSpreadsheetUrl(data.spreadsheetUrl);
@@ -715,7 +732,6 @@ export function AdminDashboardView({
     e.preventDefault();
     setError('');
     setNotice('');
-    const prevGasUrl = getGasUrl();
     setGasUrl(gasUrlInput);
     setSpreadsheetUrl(spreadsheetUrlInput);
     setGasConnected(Boolean(gasUrlInput.trim()));
@@ -731,43 +747,54 @@ export function AdminDashboardView({
         }
       }
       setGasCheckInfo(check);
-      setTestingGas(false);
 
-      const nextGasUrl = getGasUrl();
-      const isLocalSession = session.token.startsWith('local-demo-');
-      const gasUrlChanged = prevGasUrl !== nextGasUrl;
+      if (check.ok) {
+        const isLocalSession = session.token.startsWith('local-demo-');
+        if (!isLocalSession && isSuperAdmin && spreadsheetUrlInput.trim()) {
+          try {
+            const linkRes = await linkSpreadsheetToGas(session, spreadsheetUrlInput);
+            if (linkRes.spreadsheetUrl) {
+              setDetectedSpreadsheetUrl(linkRes.spreadsheetUrl);
+              setSpreadsheetUrlInput(linkRes.spreadsheetUrl);
+            }
+          } catch {
+            // Lanjutkan proses tarik data & login ulang jika token sesi lama berbeda dengan endpoint baru
+          }
+        }
 
-      if (check.ok && (isLocalSession || gasUrlChanged) && onRequireDatabaseAuth) {
+        // Otomatis tarik data terbaru dari database sebelum keluar aplikasi
+        try {
+          if (!isLocalSession) {
+            await syncPullFromGas(session).catch(() => fetchPublicData());
+          } else {
+            await fetchPublicData();
+          }
+          onDataMutated();
+        } catch {
+          // Abaikan error tarik data minor agar proses keluar & login ulang tetap berjalan
+        }
+
+        setTestingGas(false);
         const needsAdminSetup = check.hasUsers === false;
-        await onRequireDatabaseAuth({
-          needsAdminSetup,
-          message: needsAdminSetup
-            ? 'Koneksi database Google Sheets berhasil! Tab Users masih kosong—silakan buat akun Super Admin pertama untuk masuk.'
-            : 'Koneksi database Google Sheets berhasil! Anda telah keluar dari akun aplikasi—silakan masuk kembali menggunakan akun yang terdaftar di database.',
-        });
+        const authMessage = needsAdminSetup
+          ? 'Koneksi database berhasil & data terbaru telah ditarik! Tab Users masih kosong—silakan buat akun Super Admin pertama untuk masuk.'
+          : 'Koneksi database berhasil & data terbaru otomatis ditarik! Anda telah keluar dari aplikasi—silakan masuk kembali menggunakan akun yang terdaftar di database.';
+
+        if (onRequireDatabaseAuth) {
+          await onRequireDatabaseAuth({
+            needsAdminSetup,
+            message: authMessage,
+          });
+        } else {
+          setStoredSession(null);
+          onLogout();
+        }
         return;
       }
 
-      let linkedMsg = '';
-      if (check.ok && !isLocalSession && isSuperAdmin && spreadsheetUrlInput.trim()) {
-        try {
-          const linkRes = await linkSpreadsheetToGas(session, spreadsheetUrlInput);
-          linkedMsg = ` ${linkRes.message}`;
-          if (linkRes.spreadsheetUrl) {
-            setDetectedSpreadsheetUrl(linkRes.spreadsheetUrl);
-            setSpreadsheetUrlInput(linkRes.spreadsheetUrl);
-          }
-        } catch (err) {
-          linkedMsg = ` (Tautan Spreadsheet belum tersimpan di script: ${
-            err instanceof Error ? err.message : 'periksa izin script'
-          })`;
-        }
-      }
-
+      setTestingGas(false);
       setNotice(
-        check.ok
-          ? `Database & Google Apps Script berhasil terhubung!${linkedMsg}`
-          : 'Link Google Apps Script disimpan. Periksa hasil uji koneksi di bawah lalu pastikan deployment Web App aktif.'
+        'Link Google Apps Script disimpan. Periksa hasil uji koneksi di bawah lalu pastikan deployment Web App aktif.'
       );
       await loadDashboard();
       onDataMutated();
@@ -811,7 +838,7 @@ export function AdminDashboardView({
       if (!getGasUrl()) {
         if (!isAuto) {
           setError(
-            'Link Google Apps Script (GS) belum diatur. Silakan isi Link GS di tab Google Sheets & Code.gs.'
+            'Link Google Apps Script (GS) belum diatur. Silakan isi Link GS di tab Database.'
           );
         }
         return;
@@ -828,6 +855,7 @@ export function AdminDashboardView({
           isSuperAdmin ? usersList : undefined
         );
         setLastSyncAtState(res.syncedAt);
+        setLastSyncByState(res.lastSyncBy);
         setSecondsToNextSync(600);
         setNotice(isAuto ? `[Auto-Sync 10 Menit] ${res.message}` : res.message);
         if (!isAuto) {
@@ -872,7 +900,7 @@ export function AdminDashboardView({
   const handleSyncPull = async () => {
     if (!getGasUrl()) {
       setError(
-        'Link Google Apps Script (GS) belum diatur. Silakan isi Link GS di tab Google Sheets & Code.gs.'
+        'Link Google Apps Script (GS) belum diatur. Silakan isi Link GS di tab Database.'
       );
       return;
     }
@@ -890,6 +918,9 @@ export function AdminDashboardView({
       if (typeof res.autoSyncEnabled === 'boolean') {
         setAutoSyncState(res.autoSyncEnabled);
       }
+      if (res.pdfExportColumns && res.pdfExportColumns.length > 0) {
+        setSelectedPdfColumns(res.pdfExportColumns);
+      }
       if (res.spreadsheetUrl) {
         setDetectedSpreadsheetUrl(res.spreadsheetUrl);
         if (!spreadsheetUrlInput.trim()) {
@@ -897,6 +928,9 @@ export function AdminDashboardView({
         }
       }
       setLastSyncAtState(res.syncedAt);
+      if (res.lastSyncBy) {
+        setLastSyncByState(res.lastSyncBy);
+      }
       setSecondsToNextSync(600);
       setNotice(res.message);
       onDataMutated();
@@ -975,15 +1009,19 @@ export function AdminDashboardView({
       alumni: alumniList,
       infoReuni: infoList,
       agendaCategories: categoriesSnapshot,
+      users: isSuperAdmin ? usersList : undefined,
       settings: {
         email_notif_enabled: emailNotifEnabled,
         auto_sync_10m: autoSyncEnabled,
         theme_mode: getThemeModeLocal(),
         default_direktori_view: getDirektoriGroupByUnit() ? 'grouped' : 'list',
+        pdf_export_columns: selectedPdfColumns,
         app_name: appName,
         app_tagline: appTagline,
         logo_url: logoUrl,
         banner_url: bannerUrl,
+        spreadsheet_url: getSpreadsheetUrl(),
+        gas_url: getGasUrl(),
       },
       source: getGasUrl() ? 'google_sheets' : 'local_demo',
       exportedBy: `${session.user.nama_lengkap} (${session.user.role})`,
@@ -992,7 +1030,7 @@ export function AdminDashboardView({
         : `Angkatan ${session.user.angkatan_pic}`,
     });
     setNotice(
-      `Backup database manual berhasil diunduh ke arsip lokal (${fileName}) berisi ${alumniList.length} alumni, ${infoList.length} agenda, kategori kustom & pengaturan aplikasi.`
+      `Backup database manual berhasil diunduh ke arsip lokal (${fileName}) berisi ${alumniList.length} alumni, ${infoList.length} agenda${isSuperAdmin ? `, ${usersList.length} akun pengguna` : ''}, kategori kustom, branding & pengaturan database.`
     );
   };
 
@@ -1121,18 +1159,9 @@ export function AdminDashboardView({
   const [pdfColumnModalOpen, setPdfColumnModalOpen] = useState(false);
   const [pdfTargetRecords, setPdfTargetRecords] = useState<AlumniRecord[]>([]);
   const [pdfTargetLabel, setPdfTargetLabel] = useState('');
-  const [selectedPdfColumns, setSelectedPdfColumns] = useState<string[]>([
-    'no',
-    'unit_sekolah',
-    'nama_lengkap',
-    'angkatan',
-    'no_whatsapp',
-    'email',
-    'kota_domisili',
-    'status_studi',
-    'status_aktivitas',
-    'status_verifikasi',
-  ]);
+  const [selectedPdfColumns, setSelectedPdfColumns] = useState<string[]>(() =>
+    getPdfExportColumns()
+  );
 
   const handleBulkExportPdf = () => {
     if (selectedRecords.length === 0) return;
@@ -1149,8 +1178,10 @@ export function AdminDashboardView({
 
   const handleConfirmPdfExport = async () => {
     setPdfColumnModalOpen(false);
+    setPdfExportColumnsLocal(selectedPdfColumns);
+    void adminSaveSettingsPatch({ pdf_export_columns: selectedPdfColumns.join(',') });
     await exportAlumniToPdf(pdfTargetRecords, pdfTargetLabel, selectedPdfColumns);
-    setNotice(`Laporan PDF A4 (${pdfTargetRecords.length} alumni) berhasil diunduh.`);
+    setNotice(`Laporan PDF A4 (${pdfTargetRecords.length} alumni) berhasil diunduh & preferensi kolom disimpan.`);
   };
 
   const handleOpenBatchEditModal = () => {
@@ -1565,7 +1596,7 @@ export function AdminDashboardView({
             disabled={syncingPull || !gasConnected}
             onClick={handleSyncPull}
             className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-100 inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            title="Tarik (pull) data terbaru dari Database Google Sheets ke aplikasi"
+            title="Tarik (pull) data terbaru dari Database Google Sheets ke aplikasi tanpa keluar akun"
           >
             <CloudDownload className="w-4 h-4 text-[#3E92CC]" />
             <span>{syncingPull ? 'Menarik dari Database...' : 'Tarik Data Dari Database'}</span>
@@ -1595,6 +1626,7 @@ export function AdminDashboardView({
                 hour: '2-digit',
                 minute: '2-digit',
               })}
+              {lastSyncBy ? ` · oleh ${lastSyncBy}` : ''}
             </span>
           )}
         </div>
@@ -1641,7 +1673,7 @@ export function AdminDashboardView({
               Mode Simulasi Lokal Aktif — Google Apps Script (GS) Belum Terhubung
             </p>
             <p className="text-xs text-amber-800 dark:text-amber-200/90 mt-0.5">
-              Anda sudah bisa mengakses seluruh menu Admin. Masukkan <strong>Link Web App GS</strong> &amp; <strong>Link Google Spreadsheet</strong> di tab <em>Google Sheets &amp; Code.gs</em> untuk mengaktifkan tombol Kirim Data Ke Database &amp; Tarik Data Dari Database.
+              Anda sudah bisa mengakses seluruh menu Admin. Masukkan <strong>Link Web App GS</strong> &amp; <strong>Link Google Spreadsheet</strong> di tab <em>Database</em> untuk mengaktifkan tombol Kirim Data Ke Database &amp; Tarik Data Dari Database.
             </p>
           </div>
           <button
@@ -1717,7 +1749,7 @@ export function AdminDashboardView({
               : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-white'
           }`}
         >
-          Google Sheets &amp; Code.gs
+          Database
         </button>
         <button
           type="button"
@@ -2007,6 +2039,13 @@ export function AdminDashboardView({
               </p>
             </div>
           </div>
+
+          {/* Visualisasi Recharts Persebaran Alumni */}
+          <AlumniDistributionCharts
+            alumni={alumniList}
+            compact
+            onSelectUnit={(unit) => setFilterSekolah(unit)}
+          />
 
           {/* Filters & Export Toolbar */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
@@ -2967,14 +3006,14 @@ export function AdminDashboardView({
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
-                      Koneksi Google Apps Script (GS)
+                      Database
                     </h2>
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                       Eksklusif Khusus Pengurus / Admin
                     </span>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
-                    Masukkan <strong>Link Web App Google Apps Script</strong> (/exec atau shortlink s.id / bit.ly) untuk menghubungkan dashboard dengan Google Sheets Anda.
+                    Masukkan <strong>Link Google Spreadsheet</strong> &amp; <strong>Link Web App Apps Script (/exec)</strong> untuk menyinkronkan seluruh data &amp; pengaturan terkecil melalui <code>Code.gs v2.17.0</code>.
                   </p>
                 </div>
               </div>
@@ -3079,6 +3118,9 @@ export function AdminDashboardView({
                     Reset Simulasi
                   </button>
                 </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                  Saat koneksi berhasil dan tombol <strong>Simpan Link GS</strong> ditekan, aplikasi otomatis <strong>menarik data terbaru</strong> dari database lalu <strong>keluar dari akun</strong> agar Anda login ulang menggunakan akun database. Gunakan tombol <strong>Tarik Data Dari Database</strong> di atas jika ingin menarik pembaruan data tanpa keluar.
+                </p>
               </div>
             </form>
 
@@ -3286,7 +3328,7 @@ export function AdminDashboardView({
                   Google Apps Script (<span className="font-mono">Code.gs</span>) Lengkap
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  Skrip <span className="font-mono font-semibold">v2.13.0</span> di bawah sudah <strong>lengkap &amp; siap pakai</strong> untuk 5 tab Google Sheets (<code>Data_Alumni</code>, <code>Users</code>, <code>Info_Reuni</code>, <code>Kategori_Agenda</code>, <code>Pengaturan</code>), sinkronisasi penuh dua arah Push/Pull hingga seluruh pengaturan terkecil (tema, tampilan direktori, notifikasi, auto-sync, unit sekolah PIC, dan gambar agenda).
+                  Skrip <span className="font-mono font-semibold">v2.17.0</span> di bawah sudah <strong>lengkap &amp; siap pakai</strong> untuk 5 tab Google Sheets (<code>Data_Alumni</code> 32 kolom, <code>Users</code> 10 kolom, <code>Info_Reuni</code> 12 kolom, <code>Kategori_Agenda</code> 5 kolom, <code>Pengaturan</code> 14 kunci), sinkronisasi penuh dua arah <strong>Kirim &amp; Tarik Data</strong> hingga seluruh detail terkecil: logo, nama &amp; tagline aplikasi, gambar banner, preferensi kolom PDF, tema, mode direktori, notifikasi, auto-sync, URL tautan database, unit sekolah PIC, dan gambar agenda.
                 </p>
               </div>
               <button
