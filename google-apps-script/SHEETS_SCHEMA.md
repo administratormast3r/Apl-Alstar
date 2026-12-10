@@ -98,11 +98,11 @@ Menyimpan daftar kategori agenda standar maupun kategori tambahan (**Kustom**) b
 ---
 
 ## 5. Tab `Pengaturan`
-Menyimpan seluruh pengaturan aplikasi hingga detail terkecil (**24 kunci lengkap**: branding logo, nama, tagline, pembuat aplikasi `app_creator`, gambar banner, preferensi kolom PDF A4, notifikasi, tema, tampilan direktori, status minimize panel alat Data Alumni, `Struktur 5 Tab Google Sheets` per bagian & per tab maupun kartu `Code.gs`, mode tampilan & pengurutan kolom Data Alumni per Unit Sekolah & Akun PIC, koneksi database, dan jejak sinkronisasi) agar tersinkronisasi dua arah di database Google Sheets (selain `PropertiesService`).
+ Menyimpan seluruh pengaturan aplikasi hingga detail terkecil (**28 kunci lengkap**: identitas & branding logo, nama, tagline, pembuat aplikasi `app_creator`, gambar banner, preferensi kolom PDF A4, notifikasi, tema, tampilan direktori, status minimize panel alat Data Alumni, `Struktur 5 Tab Google Sheets` per bagian & per tab maupun kartu `Code.gs`, mode tampilan grup/daftar, mode tata letak Tabel/Grid Kartu pada seluruh tabel, pengurutan, koneksi database, dan jejak sinkronisasi) agar tersinkronisasi dua arah di database Google Sheets (selain `PropertiesService`).
 
 | Kolom | Nama Header | Tipe Data | Contoh Isi | Keterangan |
 |---|---|---|---|---|
-| A | `setting_key` | String (PK) | `app_name` | 24 kunci pengaturan (`app_name`, `app_tagline`, `app_creator`, `app_logo_url`, `app_banner_url`, `pdf_export_columns`, `email_notif_enabled`, `auto_sync_10m`, `theme_mode`, `default_direktori_view`, `alumni_tools_minimized`, `sheets_blueprint_minimized`, `code_gs_minimized`, `minimized_sheet_tabs`, `alumni_view_mode`, `alumni_sort_key`, `alumni_sort_dir`, `users_sort_key`, `users_sort_dir`, `spreadsheet_url`, `gas_web_app_url`, `code_gs_version`, `last_sync_at`, `last_sync_by`) |
-| B | `setting_value` | String | `JEJAK TARKI` | Nilai pengaturan aktif |
+| A | `setting_key` | String (PK) | `app_name` | 28 kunci pengaturan (`app_name`, `app_tagline`, `app_creator`, `app_logo_url`, `app_banner_url`, `pdf_export_columns`, `email_notif_enabled`, `auto_sync_10m`, `theme_mode`, `default_direktori_view`, `alumni_tools_minimized`, `sheets_blueprint_minimized`, `code_gs_minimized`, `minimized_sheet_tabs`, `alumni_view_mode`, `alumni_layout_mode`, `alumni_sort_key`, `alumni_sort_dir`, `users_view_mode`, `users_layout_mode`, `users_sort_key`, `users_sort_dir`, `blueprint_layout_mode`, `spreadsheet_url`, `gas_web_app_url`, `code_gs_version`, `last_sync_at`, `last_sync_by`) |
+| B | `setting_value` | String | `JEJAK TARKI` | Nilai pengaturan aktif (gambar terkompresi <= 49.500 karakter) |
 | C | `keterangan` | String | `Nama resmi aplikasi yang tampil di navbar & dokumen` | Penjelasan singkat |
 | D | `updated_at` | ISO Timestamp | `2026-12-09T10:00:00Z` | Waktu pembaruan terakhir |

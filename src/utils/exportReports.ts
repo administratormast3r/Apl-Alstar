@@ -530,10 +530,14 @@ export function exportDatabaseBackupJson(payload: {
     alumni_tools_minimized?: boolean;
     minimized_sheet_tabs?: string[];
     alumni_view_mode?: 'grouped' | 'table';
+    alumni_layout_mode?: 'table' | 'card';
     alumni_sort_key?: string;
     alumni_sort_dir?: 'asc' | 'desc';
     users_sort_key?: string;
     users_sort_dir?: 'asc' | 'desc';
+    users_view_mode?: 'grouped' | 'table';
+    users_layout_mode?: 'table' | 'card';
+    blueprint_layout_mode?: 'table' | 'card';
     app_name?: string;
     app_tagline?: string;
     app_creator?: string;

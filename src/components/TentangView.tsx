@@ -61,18 +61,18 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
     },
     {
       icon: FileSpreadsheet,
-      title: 'Data Alumni per Unit Sekolah, Edit 32 Kolom, Pilih Koordinator & Ekspor PDF',
-      desc: 'Tab Data Alumni dilengkapi bilah Pengelompokan & Filter Cepat per Unit Sekolah (mode Kelompok Unit Sekolah dengan tombol Pilih Unit vs Tabel Daftar, serta pengurutan bawaan unit_sekolah), batas 10 baris per halaman, tombol Edit langsung (form lengkap 32 kolom) di sebelah dropdown Action CRUD, penanda status akun ("Sudah Punya Akun"), serta pemilih selektif "Pilih Koordinator / Generate Akun" berbasis Unit Sekolah (bawaan angkatan ALL) yang otomatis melewati alumni yang sudah punya akun.',
+      title: 'Data Alumni: Tampilan Grid Kartu / Tabel, Tombol Aksi 3×2 & Pilih Koordinator',
+      desc: 'Tab Data Alumni dilengkapi pilihan tampilan fleksibel [Tabel | Grid Kartu], bilah Pengelompokan & Filter Cepat per Unit Sekolah, batas 10 baris per halaman, susunan tombol aksi 3×2 langsung yang rapi dan praktis (Detail, Ubah, Verif, PDF, +PIC, Hapus) tanpa dropdown bertumpuk, proteksi otomatis record alumni akun aktif pengguna (tombol Hapus terkunci & badge "(Sesi Anda · Dilindungi)"), penanda status akun, serta pembuat akun koordinator otomatis berbasis sekolah asal.',
     },
     {
       icon: Database,
-      title: 'Menu Database 5 Tab (Minimize) & Sinkronisasi Penuh (v2.27.0)',
-      desc: 'Eksklusif untuk Super Admin: integrasi Mode Lokal maupun menu Database dengan Google Sheets & Code.gs v2.27.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom + status persetujuan, Kategori_Agenda 6 kolom + status persetujuan, Pengaturan 24 kunci). Panel alat Data Alumni (dengan Filter Data Alumni & bilah Unit Sekolah tetap tampil), Struktur 5 Tab Google Sheets, maupun kartu Code.gs Lengkap dapat di-minimize/tampilkan sesuai kebutuhan, serta mendukung Kirim & Tarik Data dua arah untuk seluruh detail terkecil: branding, app_creator, banner, kolom PDF A4, tema, mode direktori, mode tampilan & urutan Data Alumni per Unit Sekolah (alumni_view_mode), status minimize panel Data Alumni, 5 tab & Code.gs, urutan Akun PIC, notifikasi (termasuk notifikasi status antarmuka yang otomatis menutup setelah 10 detik di semua pengguna), auto-sync, URL database, sekolah asal Koordinator, usulan & persetujuan agenda, tombol Isi Contoh Data (2/Sekolah), serta Backup & Restore JSON.',
+      title: 'Menu Database 5 Tab & Sinkronisasi Penuh (v2.28.0 - 28 Kunci)',
+      desc: 'Eksklusif untuk Super Admin: integrasi database dengan Google Sheets & Code.gs v2.28.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, Pengaturan 28 kunci). Seluruh preferensi tata letak (alumni_layout_mode, users_layout_mode, blueprint_layout_mode) dan berkas gambar (logo, banner, foto alumni, gambar agenda) tersimpan aman dengan kompresi otomatis (<= 42.000 karakter). Tautan cepat "Isi Contoh Data" dan "Unduh Template" terintegrasi langsung pada area Link Spreadsheet.',
     },
     {
       icon: ShieldCheck,
-      title: 'Scoping Sekolah Asal Koordinator Alumni (<Nama Sekolah>), Filter & Bulk Akun, serta Tukar Pengguna',
-      desc: 'Peran Koordinator tampil sesuai sekolah asalnya menjadi Koordinator Alumni <Nama Sekolah> (contoh: Koordinator Alumni SMA Tarakanita Citra Raya). Saat login dengan akun koordinator, tabel Data Alumni menampilkan seluruh data alumni dari sekolah asal koordinator lintas semua angkatan, dan Antrean Konfirmasi hanya menampilkan serta mengonfirmasi alumni yang berasal dari sekolah asal koordinator tersebut (sekolah lain disembunyikan). Koordinator dapat memfilter, mengedit (kolom Unit Sekolah terkunci sesuai sekolah asal), mengekspor, mengusulkan pengumuman & kategori agenda dengan persetujuan Super Admin, serta melihat notifikasi status yang menutup otomatis dalam 10 detik; tanpa akses ke Database, Pengaturan Tampilan, Backup/Restore JSON, ataupun Kirim/Tarik Data. Di Manajemen Akun PIC (khusus Super Admin), tersedia Filter Bar, seleksi massal dengan Bulk Edit & Hapus Terpilih, badge peran lengkap per sekolah, serta tombol Login untuk bertukar pengguna langsung.',
+      title: 'Scoping Sekolah Asal Koordinator, Proteksi Sesi Pengguna Aktif & Tukar Pengguna',
+      desc: 'Peran Koordinator tampil sesuai sekolah asalnya menjadi Koordinator Alumni <Nama Sekolah> (contoh: Koordinator Alumni SMA Tarakanita Citra Raya) dengan cakupan penuh seluruh angkatan sekolah asal. Di tab Manajemen Akun PIC dan Data Alumni, akun yang sedang aktif digunakan otomatis dilindungi dari penghapusan massal maupun satuan (bertanda "(Sesi Anda)" atau "(Sesi Anda · Dilindungi)" dengan tombol Hapus dinonaktifkan/Terkunci), serta tombol Login untuk bertukar pengguna langsung.',
     },
     {
       icon: Lock,

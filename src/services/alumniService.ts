@@ -45,8 +45,12 @@ const STORAGE_KEYS = {
   ALUMNI_SORT_KEY: 'jejak_tarki_alumni_sort_key_v1',
   ALUMNI_SORT_DIR: 'jejak_tarki_alumni_sort_dir_v1',
   ALUMNI_VIEW_MODE: 'jejak_tarki_alumni_view_mode_v1',
+  ALUMNI_LAYOUT_MODE: 'jejak_tarki_alumni_layout_mode_v1',
   USERS_SORT_KEY: 'jejak_tarki_users_sort_key_v1',
   USERS_SORT_DIR: 'jejak_tarki_users_sort_dir_v1',
+  USERS_VIEW_MODE: 'jejak_tarki_users_view_mode_v1',
+  USERS_LAYOUT_MODE: 'jejak_tarki_users_layout_mode_v1',
+  BLUEPRINT_LAYOUT_MODE: 'jejak_tarki_blueprint_layout_mode_v1',
   SESSION: 'jejak_tarki_session_v1',
 };
 
@@ -749,6 +753,76 @@ export function setUsersSortLocal(key: StoredUserSortKey, dir: 'asc' | 'desc'): 
   }
 }
 
+export type StoredTableLayoutMode = 'table' | 'card';
+
+export function normalizeTableLayoutMode(raw: unknown): StoredTableLayoutMode {
+  return String(raw || '').trim() === 'card' ? 'card' : 'table';
+}
+
+export function getAlumniLayoutModeLocal(): StoredTableLayoutMode {
+  try {
+    return normalizeTableLayoutMode(localStorage.getItem(STORAGE_KEYS.ALUMNI_LAYOUT_MODE));
+  } catch {
+    return 'table';
+  }
+}
+
+export function setAlumniLayoutModeLocal(mode: StoredTableLayoutMode): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.ALUMNI_LAYOUT_MODE, normalizeTableLayoutMode(mode));
+  } catch {
+    // ignore
+  }
+}
+
+export function getUsersViewModeLocal(): StoredAlumniViewMode {
+  try {
+    return normalizeAlumniViewMode(localStorage.getItem(STORAGE_KEYS.USERS_VIEW_MODE));
+  } catch {
+    return 'grouped';
+  }
+}
+
+export function setUsersViewModeLocal(mode: StoredAlumniViewMode): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.USERS_VIEW_MODE, normalizeAlumniViewMode(mode));
+  } catch {
+    // ignore
+  }
+}
+
+export function getUsersLayoutModeLocal(): StoredTableLayoutMode {
+  try {
+    return normalizeTableLayoutMode(localStorage.getItem(STORAGE_KEYS.USERS_LAYOUT_MODE));
+  } catch {
+    return 'table';
+  }
+}
+
+export function setUsersLayoutModeLocal(mode: StoredTableLayoutMode): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.USERS_LAYOUT_MODE, normalizeTableLayoutMode(mode));
+  } catch {
+    // ignore
+  }
+}
+
+export function getBlueprintLayoutModeLocal(): StoredTableLayoutMode {
+  try {
+    return normalizeTableLayoutMode(localStorage.getItem(STORAGE_KEYS.BLUEPRINT_LAYOUT_MODE));
+  } catch {
+    return 'table';
+  }
+}
+
+export function setBlueprintLayoutModeLocal(mode: StoredTableLayoutMode): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.BLUEPRINT_LAYOUT_MODE, normalizeTableLayoutMode(mode));
+  } catch {
+    // ignore
+  }
+}
+
 async function resolveGasEndpoint(rawUrl: string): Promise<string> {
   const normalized = normalizeConnectionUrl(rawUrl);
   if (!normalized) return '';
@@ -1271,8 +1345,12 @@ function applyPulledSettingsFromGas(data: {
   alumniSortKey?: string;
   alumniSortDir?: string;
   alumniViewMode?: string;
+  alumniLayoutMode?: string;
   usersSortKey?: string;
   usersSortDir?: string;
+  usersViewMode?: string;
+  usersLayoutMode?: string;
+  blueprintLayoutMode?: string;
   lastSyncAt?: string;
   lastSyncBy?: string;
   spreadsheetUrl?: string;
@@ -1297,8 +1375,12 @@ function applyPulledSettingsFromGas(data: {
   alumni_sort_key?: string;
   alumni_sort_dir?: string;
   alumni_view_mode?: string;
+  alumni_layout_mode?: string;
   users_sort_key?: string;
   users_sort_dir?: string;
+  users_view_mode?: string;
+  users_layout_mode?: string;
+  blueprint_layout_mode?: string;
 }): void {
   syncCategoryItemsFromGas(data.agendaCategories, data.customAgendaCategories, data.agendaCategoryItems);
   if (typeof data.emailNotifEnabled === 'boolean') {
@@ -1344,6 +1426,10 @@ function applyPulledSettingsFromGas(data: {
   if (rawAlumniViewMode === 'grouped' || rawAlumniViewMode === 'table') {
     setAlumniViewModeLocal(rawAlumniViewMode);
   }
+  const rawAlumniLayoutMode = data.alumniLayoutMode ?? data.alumni_layout_mode;
+  if (rawAlumniLayoutMode === 'table' || rawAlumniLayoutMode === 'card') {
+    setAlumniLayoutModeLocal(rawAlumniLayoutMode);
+  }
   const rawUsersSortKey = data.usersSortKey ?? data.users_sort_key;
   const rawUsersSortDir = data.usersSortDir ?? data.users_sort_dir;
   if (rawUsersSortKey !== undefined || rawUsersSortDir !== undefined) {
@@ -1352,6 +1438,18 @@ function applyPulledSettingsFromGas(data: {
       rawUsersSortKey !== undefined ? normalizeUserSortKey(rawUsersSortKey) : curUserSort.key,
       rawUsersSortDir === 'desc' ? 'desc' : rawUsersSortDir === 'asc' ? 'asc' : curUserSort.dir
     );
+  }
+  const rawUsersViewMode = data.usersViewMode ?? data.users_view_mode;
+  if (rawUsersViewMode === 'grouped' || rawUsersViewMode === 'table') {
+    setUsersViewModeLocal(rawUsersViewMode);
+  }
+  const rawUsersLayoutMode = data.usersLayoutMode ?? data.users_layout_mode;
+  if (rawUsersLayoutMode === 'table' || rawUsersLayoutMode === 'card') {
+    setUsersLayoutModeLocal(rawUsersLayoutMode);
+  }
+  const rawBlueprintLayoutMode = data.blueprintLayoutMode ?? data.blueprint_layout_mode;
+  if (rawBlueprintLayoutMode === 'table' || rawBlueprintLayoutMode === 'card') {
+    setBlueprintLayoutModeLocal(rawBlueprintLayoutMode);
   }
   if (data.lastSyncAt) {
     setLastSyncAt(data.lastSyncAt);
@@ -1419,8 +1517,12 @@ export async function fetchPublicData(): Promise<{
       alumniSortKey?: string;
       alumniSortDir?: string;
       alumniViewMode?: string;
+      alumniLayoutMode?: string;
       usersSortKey?: string;
       usersSortDir?: string;
+      usersViewMode?: string;
+      usersLayoutMode?: string;
+      blueprintLayoutMode?: string;
       lastSyncAt?: string;
       lastSyncBy?: string;
       spreadsheetUrl?: string;
@@ -1731,8 +1833,12 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
   alumniSortKey?: StoredAlumniSortKey;
   alumniSortDir?: 'asc' | 'desc';
   alumniViewMode?: StoredAlumniViewMode;
+  alumniLayoutMode?: StoredTableLayoutMode;
   usersSortKey?: StoredUserSortKey;
   usersSortDir?: 'asc' | 'desc';
+  usersViewMode?: StoredAlumniViewMode;
+  usersLayoutMode?: StoredTableLayoutMode;
+  blueprintLayoutMode?: StoredTableLayoutMode;
   lastSyncAt?: string;
   lastSyncBy?: string;
   spreadsheetUrl?: string;
@@ -1767,8 +1873,12 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
       alumniSortKey?: string;
       alumniSortDir?: string;
       alumniViewMode?: string;
+      alumniLayoutMode?: string;
       usersSortKey?: string;
       usersSortDir?: string;
+      usersViewMode?: string;
+      usersLayoutMode?: string;
+      blueprintLayoutMode?: string;
       lastSyncAt?: string;
       lastSyncBy?: string;
       spreadsheetUrl?: string;
@@ -1857,8 +1967,12 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
       alumniSortKey: getAlumniSortLocal().key,
       alumniSortDir: getAlumniSortLocal().dir,
       alumniViewMode: getAlumniViewModeLocal(),
+      alumniLayoutMode: getAlumniLayoutModeLocal(),
       usersSortKey: getUsersSortLocal().key,
       usersSortDir: getUsersSortLocal().dir,
+      usersViewMode: getUsersViewModeLocal(),
+      usersLayoutMode: getUsersLayoutModeLocal(),
+      blueprintLayoutMode: getBlueprintLayoutModeLocal(),
       lastSyncAt: res.lastSyncAt,
       lastSyncBy: res.lastSyncBy,
       spreadsheetUrl: res.spreadsheetUrl,
@@ -1917,8 +2031,12 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
     alumniSortKey: localSort.key,
     alumniSortDir: localSort.dir,
     alumniViewMode: getAlumniViewModeLocal(),
+    alumniLayoutMode: getAlumniLayoutModeLocal(),
     usersSortKey: localUserSort.key,
     usersSortDir: localUserSort.dir,
+    usersViewMode: getUsersViewModeLocal(),
+    usersLayoutMode: getUsersLayoutModeLocal(),
+    blueprintLayoutMode: getBlueprintLayoutModeLocal(),
     lastSyncAt: getLastSyncAt(),
     lastSyncBy: getLastSyncBy(),
     spreadsheetUrl: getSpreadsheetUrl(),
@@ -2257,6 +2375,14 @@ export async function adminDeleteAlumni(session: AuthSession, idAlumni: string):
   ) {
     throw new Error('Akses ditolak: Anda hanya berwenang menghapus data alumni dari sekolah asal Anda.');
   }
+  const item = list[idx];
+  if (
+    item.email &&
+    session.user.email &&
+    item.email.toLowerCase().trim() === session.user.email.toLowerCase().trim()
+  ) {
+    throw new Error('Data alumni tertaut dengan akun aktif Anda saat ini sehingga otomatis dilindungi dari penghapusan.');
+  }
   list.splice(idx, 1);
   saveLocal(STORAGE_KEYS.ALUMNI, list);
 }
@@ -2550,6 +2676,13 @@ export async function adminBatchDeleteAlumni(
       !isAlumniInUserScope(item, session.user)
     ) {
       return true;
+    }
+    if (
+      item.email &&
+      session.user.email &&
+      item.email.toLowerCase().trim() === session.user.email.toLowerCase().trim()
+    ) {
+      return true; // Lindungi akun aktif
     }
     deletedCount++;
     return false;
@@ -2892,19 +3025,28 @@ export async function adminSetAutoSync(
 }
 
 export async function adminSaveSettingsPatch(
-  patch: Record<string, string | boolean>
-): Promise<void> {
+  patch: Record<string, string | boolean>,
+  options?: { throwOnError?: boolean }
+): Promise<{ savedToDb: boolean }> {
   const gasUrl = getGasUrl();
   const session = getStoredSession();
-  if (!gasUrl || !session || session.token.startsWith('local-demo-')) return;
-  if (session.user.role !== 'Super Admin') return;
+  if (!gasUrl || !session || session.token.startsWith('local-demo-')) {
+    return { savedToDb: false };
+  }
+  if (session.user.role !== 'Super Admin') {
+    return { savedToDb: false };
+  }
   try {
     await callGasPostWithSession(gasUrl, session, {
       action: 'adminSetSettings',
       settings: patch,
     });
-  } catch {
-    // Abaikan error silent agar UI tema/tampilan tetap responsif
+    return { savedToDb: true };
+  } catch (err) {
+    if (options?.throwOnError) {
+      throw err;
+    }
+    return { savedToDb: false };
   }
 }
 
@@ -2986,8 +3128,12 @@ export async function syncPushToGas(
     alumniSortKey: localSort.key,
     alumniSortDir: localSort.dir,
     alumniViewMode: getAlumniViewModeLocal(),
+    alumniLayoutMode: getAlumniLayoutModeLocal(),
     usersSortKey: localUserSort.key,
     usersSortDir: localUserSort.dir,
+    usersViewMode: getUsersViewModeLocal(),
+    usersLayoutMode: getUsersLayoutModeLocal(),
+    blueprintLayoutMode: getBlueprintLayoutModeLocal(),
     spreadsheetUrl: getSpreadsheetUrl(),
     gasUrl,
     appName: branding.appName,
@@ -3033,7 +3179,7 @@ export async function syncPushToGas(
     const msg = err instanceof Error ? err.message : '';
     if (msg.includes('Action POST tidak dikenali')) {
       throw new Error(
-        'Script Code.gs di Google Apps Script Anda masih versi lama dan belum mendukung Kirim Data v2.27.0. Salin Code.gs v2.27.0 dari tab Database, jalankan setupInitialDatabase(), lalu Deploy > Manage deployments > New version.'
+        'Script Code.gs di Google Apps Script Anda masih versi lama dan belum mendukung Kirim Data v2.28.0. Salin Code.gs v2.28.0 dari tab Database, jalankan setupInitialDatabase(), lalu Deploy > Manage deployments > New version.'
       );
     }
     throw err;
@@ -3089,8 +3235,12 @@ export async function syncPullFromGas(session: AuthSession): Promise<{
   alumniSortKey?: StoredAlumniSortKey;
   alumniSortDir?: 'asc' | 'desc';
   alumniViewMode?: StoredAlumniViewMode;
+  alumniLayoutMode?: StoredTableLayoutMode;
   usersSortKey?: StoredUserSortKey;
   usersSortDir?: 'asc' | 'desc';
+  usersViewMode?: StoredAlumniViewMode;
+  usersLayoutMode?: StoredTableLayoutMode;
+  blueprintLayoutMode?: StoredTableLayoutMode;
   spreadsheetUrl?: string;
   spreadsheetName?: string;
   gasUrl?: string;
@@ -3133,8 +3283,12 @@ export async function syncPullFromGas(session: AuthSession): Promise<{
     alumniSortKey?: string;
     alumniSortDir?: string;
     alumniViewMode?: string;
+    alumniLayoutMode?: string;
     usersSortKey?: string;
     usersSortDir?: string;
+    usersViewMode?: string;
+    usersLayoutMode?: string;
+    blueprintLayoutMode?: string;
     lastSyncAt?: string;
     lastSyncBy?: string;
     spreadsheetUrl?: string;
@@ -3218,8 +3372,12 @@ export async function syncPullFromGas(session: AuthSession): Promise<{
     alumniSortKey: syncedSort.key,
     alumniSortDir: syncedSort.dir,
     alumniViewMode: getAlumniViewModeLocal(),
+    alumniLayoutMode: getAlumniLayoutModeLocal(),
     usersSortKey: syncedUserSort.key,
     usersSortDir: syncedUserSort.dir,
+    usersViewMode: getUsersViewModeLocal(),
+    usersLayoutMode: getUsersLayoutModeLocal(),
+    blueprintLayoutMode: getBlueprintLayoutModeLocal(),
     spreadsheetUrl: res.spreadsheetUrl,
     spreadsheetName: res.spreadsheetName,
     gasUrl: res.gasUrl,
@@ -3302,8 +3460,12 @@ export interface ParsedBackupPayload {
     alumni_sort_key?: StoredAlumniSortKey;
     alumni_sort_dir?: 'asc' | 'desc';
     alumni_view_mode?: StoredAlumniViewMode;
+    alumni_layout_mode?: StoredTableLayoutMode;
     users_sort_key?: StoredUserSortKey;
     users_sort_dir?: 'asc' | 'desc';
+    users_view_mode?: StoredAlumniViewMode;
+    users_layout_mode?: StoredTableLayoutMode;
+    blueprint_layout_mode?: StoredTableLayoutMode;
     app_name?: string;
     app_tagline?: string;
     app_creator?: string;
@@ -3480,11 +3642,23 @@ export function parseDatabaseBackupJson(rawText: string): ParsedBackupPayload {
         ...(settingsRaw.alumni_view_mode === 'grouped' || settingsRaw.alumni_view_mode === 'table'
           ? { alumni_view_mode: normalizeAlumniViewMode(settingsRaw.alumni_view_mode) }
           : {}),
+        ...(settingsRaw.alumni_layout_mode === 'table' || settingsRaw.alumni_layout_mode === 'card'
+          ? { alumni_layout_mode: normalizeTableLayoutMode(settingsRaw.alumni_layout_mode) }
+          : {}),
         ...(settingsRaw.users_sort_key
           ? { users_sort_key: normalizeUserSortKey(settingsRaw.users_sort_key) }
           : {}),
         ...(settingsRaw.users_sort_dir === 'desc' || settingsRaw.users_sort_dir === 'asc'
           ? { users_sort_dir: settingsRaw.users_sort_dir as 'asc' | 'desc' }
+          : {}),
+        ...(settingsRaw.users_view_mode === 'grouped' || settingsRaw.users_view_mode === 'table'
+          ? { users_view_mode: normalizeAlumniViewMode(settingsRaw.users_view_mode) }
+          : {}),
+        ...(settingsRaw.users_layout_mode === 'table' || settingsRaw.users_layout_mode === 'card'
+          ? { users_layout_mode: normalizeTableLayoutMode(settingsRaw.users_layout_mode) }
+          : {}),
+        ...(settingsRaw.blueprint_layout_mode === 'table' || settingsRaw.blueprint_layout_mode === 'card'
+          ? { blueprint_layout_mode: normalizeTableLayoutMode(settingsRaw.blueprint_layout_mode) }
           : {}),
         ...(settingsRaw.app_name ? { app_name: String(settingsRaw.app_name) } : {}),
         ...(settingsRaw.app_tagline ? { app_tagline: String(settingsRaw.app_tagline) } : {}),
@@ -3680,12 +3854,24 @@ export async function restoreDatabaseBackupJson(
     if (backup.settings.alumni_view_mode) {
       setAlumniViewModeLocal(backup.settings.alumni_view_mode);
     }
+    if (backup.settings.alumni_layout_mode) {
+      setAlumniLayoutModeLocal(backup.settings.alumni_layout_mode);
+    }
     if (backup.settings.users_sort_key || backup.settings.users_sort_dir) {
       const curUserSort = getUsersSortLocal();
       setUsersSortLocal(
         backup.settings.users_sort_key || curUserSort.key,
         backup.settings.users_sort_dir || curUserSort.dir
       );
+    }
+    if (backup.settings.users_view_mode) {
+      setUsersViewModeLocal(backup.settings.users_view_mode);
+    }
+    if (backup.settings.users_layout_mode) {
+      setUsersLayoutModeLocal(backup.settings.users_layout_mode);
+    }
+    if (backup.settings.blueprint_layout_mode) {
+      setBlueprintLayoutModeLocal(backup.settings.blueprint_layout_mode);
     }
     if (backup.settings.spreadsheet_url && !getSpreadsheetUrl()) {
       setSpreadsheetUrl(backup.settings.spreadsheet_url);

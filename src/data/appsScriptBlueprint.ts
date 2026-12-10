@@ -103,10 +103,10 @@ export const SHEETS_BLUEPRINT: {
   {
     tabName: 'Pengaturan',
     description:
-      'Menyimpan seluruh konfigurasi aplikasi hingga detail terkecil (24 kunci): identitas & branding (app_name, app_tagline, app_creator, app_logo_url, app_banner_url), preferensi ekspor kolom PDF A4 (pdf_export_columns), notifikasi email, auto-kirim 10 menit, tema tampilan (theme_mode), tampilan direktori (default_direktori_view), status minimize panel Code.gs, Struktur 5 Tab & Panel Alat Data Alumni (sheets_blueprint_minimized, code_gs_minimized, alumni_tools_minimized, minimized_sheet_tabs), mode tampilan & pengurutan default tabel alumni per Unit Sekolah serta akun pengguna (alumni_view_mode, alumni_sort_key, alumni_sort_dir, users_sort_key, users_sort_dir), tautan Web App & Spreadsheet, versi script, serta audit sinkronisasi (last_sync_at & last_sync_by).',
+      'Menyimpan seluruh konfigurasi aplikasi hingga detail terkecil (28 kunci): identitas & branding (app_name, app_tagline, app_creator, app_logo_url, app_banner_url), preferensi ekspor kolom PDF A4 (pdf_export_columns), notifikasi email, auto-kirim 10 menit, tema tampilan (theme_mode), tampilan direktori (default_direktori_view), status minimize panel Code.gs, Struktur 5 Tab & Panel Alat Data Alumni (sheets_blueprint_minimized, code_gs_minimized, alumni_tools_minimized, minimized_sheet_tabs), mode tampilan grup/daftar, mode tata letak Tabel/Grid Kartu pada seluruh tabel (alumni_view_mode, alumni_layout_mode, alumni_sort_key, alumni_sort_dir, users_view_mode, users_layout_mode, users_sort_key, users_sort_dir, blueprint_layout_mode), tautan Web App & Spreadsheet, versi script, serta audit sinkronisasi (last_sync_at & last_sync_by).',
     columns: [
-      { col: 'A', name: 'setting_key', type: 'String (PK)', example: 'app_name', note: '24 kunci: app_name, app_tagline, app_creator, app_logo_url, app_banner_url, pdf_export_columns, email_notif_enabled, auto_sync_10m, theme_mode, default_direktori_view, sheets_blueprint_minimized, code_gs_minimized, alumni_tools_minimized, minimized_sheet_tabs, alumni_view_mode, alumni_sort_key, alumni_sort_dir, users_sort_key, users_sort_dir, spreadsheet_url, gas_web_app_url, code_gs_version, last_sync_at, last_sync_by' },
-      { col: 'B', name: 'setting_value', type: 'String', example: 'JEJAK TARKI', note: 'Nilai pengaturan aktif' },
+      { col: 'A', name: 'setting_key', type: 'String (PK)', example: 'app_name', note: '28 kunci: app_name, app_tagline, app_creator, app_logo_url, app_banner_url, pdf_export_columns, email_notif_enabled, auto_sync_10m, theme_mode, default_direktori_view, sheets_blueprint_minimized, code_gs_minimized, alumni_tools_minimized, minimized_sheet_tabs, alumni_view_mode, alumni_layout_mode, alumni_sort_key, alumni_sort_dir, users_view_mode, users_layout_mode, users_sort_key, users_sort_dir, blueprint_layout_mode, spreadsheet_url, gas_web_app_url, code_gs_version, last_sync_at, last_sync_by' },
+      { col: 'B', name: 'setting_value', type: 'String', example: 'JEJAK TARKI', note: 'Nilai pengaturan aktif (gambar terkompresi <= 49.500 karakter)' },
       { col: 'C', name: 'keterangan', type: 'String', example: 'Nama resmi aplikasi', note: 'Deskripsi pengaturan' },
       { col: 'D', name: 'updated_at', type: 'ISO Date', example: '2026-12-09T10:00:00Z', note: 'Waktu pembaruan' },
     ],
@@ -135,11 +135,11 @@ export function buildCodeGsSource(customSpreadsheetLink?: string): string {
  * JEJAK TARKI — Google Apps Script Backend API (Web App)
  * Jaringan Sekolah Yayasan Tarakanita
  *
- * Versi Script : 2.27.0 (2026-12-09)
+ * Versi Script : 2.28.0 (2026-12-09)
  * Catatan      : File ini SUDAH LENGKAP dan siap ditempel ke Apps Script.
  *                Menyimpan SELURUH data & pengaturan aplikasi hingga detail terkecil ke 5 tab Spreadsheet:
  *                Data_Alumni, Users, Info_Reuni (13 kolom + status_persetujuan), Kategori_Agenda (6 kolom + status_persetujuan),
- *                dan Pengaturan (24 kunci lengkap termasuk mode tampilan & pengurutan tabel per Unit Sekolah serta status minimize panel & tab), serta fitur Tukar Pengguna (Login) khusus Super Admin.
+ *                dan Pengaturan (28 kunci lengkap termasuk logo, banner, mode tampilan grup/daftar, mode tata letak Tabel/Grid Kartu pada semua tabel, pengurutan, serta status minimize panel & tab), serta fitur Tukar Pengguna (Login) khusus Super Admin.
  *
  * CARA MENGHUBUNGKAN DATABASE SPREADSHEET & DEPLOY WEB APP:
  * - Langkah 1: Buka Google Spreadsheet database Anda > klik Extensions > Apps Script, tempel seluruh script ini.
@@ -153,7 +153,7 @@ export function buildCodeGsSource(customSpreadsheetLink?: string): string {
  * - Opsional (Standalone): Isi konstanta SPREADSHEET_LINK di bawah hanya jika script tidak dibuat dari dalam Sheets.
  */
 
-const CODE_GS_VERSION = '2.27.0';
+const CODE_GS_VERSION = '2.28.0';
 const CODE_GS_RELEASE_DATE = '2026-12-09';
 const DEFAULT_PDF_COLUMNS_GS = 'no,unit_sekolah,nama_lengkap,angkatan,no_whatsapp,email,kota_domisili,status_studi,status_aktivitas,status_verifikasi';
 const DEFAULT_APP_TAGLINE_GS = 'Sistem Pendataan, Tracer Study & Jejaring Alumni Sekolah Yayasan Tarakanita';
@@ -511,10 +511,14 @@ function upsertSettingsBatch_(ss, entries) {
     const item = entries[e];
     if (!item || !item.key) continue;
     const key = String(item.key).trim();
+    const valStr = String(item.value !== undefined && item.value !== null ? item.value : '');
+    if (valStr.length > 49500) {
+      throw new Error('Ukuran nilai pengaturan "' + key + '" melebihi batas sel Google Sheets (49.500 karakter). Gunakan gambar lebih kecil atau link URL eksternal.');
+    }
     const existingIdx = indexByKey[key];
     const rec = {
       setting_key: key,
-      setting_value: String(item.value !== undefined && item.value !== null ? item.value : ''),
+      setting_value: valStr,
       keterangan: item.keterangan || (existingIdx !== undefined ? (matrix[existingIdx].keterangan || '') : ''),
       updated_at: nowIso
     };
@@ -616,6 +620,10 @@ function ensureSettingsSeeded_(ss, props) {
     toUpsert.push({ key: 'alumni_view_mode', value: 'grouped', keterangan: 'Mode tampilan tabel Data Alumni per Unit Sekolah (grouped / table)' });
     map['alumni_view_mode'] = 'grouped';
   }
+  if (map['alumni_layout_mode'] === undefined || map['alumni_layout_mode'] === '') {
+    toUpsert.push({ key: 'alumni_layout_mode', value: 'table', keterangan: 'Mode tata letak Data Alumni (table / card)' });
+    map['alumni_layout_mode'] = 'table';
+  }
   if (map['alumni_sort_key'] === undefined || map['alumni_sort_key'] === '') {
     toUpsert.push({ key: 'alumni_sort_key', value: 'unit_sekolah', keterangan: 'Kolom pengurutan default tabel Data Alumni' });
     map['alumni_sort_key'] = 'unit_sekolah';
@@ -624,6 +632,14 @@ function ensureSettingsSeeded_(ss, props) {
     toUpsert.push({ key: 'alumni_sort_dir', value: 'asc', keterangan: 'Arah pengurutan default tabel Data Alumni (asc / desc)' });
     map['alumni_sort_dir'] = 'asc';
   }
+  if (map['users_view_mode'] === undefined || map['users_view_mode'] === '') {
+    toUpsert.push({ key: 'users_view_mode', value: 'grouped', keterangan: 'Mode tampilan tabel Akun Pengguna per Unit Sekolah (grouped / table)' });
+    map['users_view_mode'] = 'grouped';
+  }
+  if (map['users_layout_mode'] === undefined || map['users_layout_mode'] === '') {
+    toUpsert.push({ key: 'users_layout_mode', value: 'table', keterangan: 'Mode tata letak Akun Pengguna (table / card)' });
+    map['users_layout_mode'] = 'table';
+  }
   if (map['users_sort_key'] === undefined || map['users_sort_key'] === '') {
     toUpsert.push({ key: 'users_sort_key', value: 'role', keterangan: 'Kolom pengurutan default tabel Akun Pengguna' });
     map['users_sort_key'] = 'role';
@@ -631,6 +647,10 @@ function ensureSettingsSeeded_(ss, props) {
   if (map['users_sort_dir'] === undefined || map['users_sort_dir'] === '') {
     toUpsert.push({ key: 'users_sort_dir', value: 'asc', keterangan: 'Arah pengurutan default tabel Akun Pengguna (asc / desc)' });
     map['users_sort_dir'] = 'asc';
+  }
+  if (map['blueprint_layout_mode'] === undefined || map['blueprint_layout_mode'] === '') {
+    toUpsert.push({ key: 'blueprint_layout_mode', value: 'table', keterangan: 'Mode tata letak tabel Struktur 5 Tab Google Sheets (table / card)' });
+    map['blueprint_layout_mode'] = 'table';
   }
   if (map['gas_web_app_url'] === undefined) {
     const initGasUrl = props.getProperty('GAS_WEB_APP_URL') || '';
@@ -656,8 +676,12 @@ function ensureSettingsSeeded_(ss, props) {
   const themeStr = String(map['theme_mode'] || 'light').toLowerCase().trim();
   const viewStr = String(map['default_direktori_view'] || 'grouped').toLowerCase().trim();
   const alumniViewStr = String(map['alumni_view_mode'] || 'grouped').toLowerCase().trim();
+  const alumniLayoutStr = String(map['alumni_layout_mode'] || 'table').toLowerCase().trim();
   const sortDirStr = String(map['alumni_sort_dir'] || 'asc').toLowerCase().trim();
+  const usersViewStr = String(map['users_view_mode'] || 'grouped').toLowerCase().trim();
+  const usersLayoutStr = String(map['users_layout_mode'] || 'table').toLowerCase().trim();
   const userSortDirStr = String(map['users_sort_dir'] || 'asc').toLowerCase().trim();
+  const blueprintLayoutStr = String(map['blueprint_layout_mode'] || 'table').toLowerCase().trim();
   return {
     emailNotifEnabled: parseBoolSetting_(map['email_notif_enabled'], true),
     autoSyncEnabled: parseBoolSetting_(map['auto_sync_10m'], true),
@@ -668,10 +692,14 @@ function ensureSettingsSeeded_(ss, props) {
     alumniToolsMinimized: parseBoolSetting_(map['alumni_tools_minimized'], true),
     minimizedSheetTabs: String(map['minimized_sheet_tabs'] || ''),
     alumniViewMode: alumniViewStr === 'table' ? 'table' : 'grouped',
+    alumniLayoutMode: alumniLayoutStr === 'card' ? 'card' : 'table',
     alumniSortKey: String(map['alumni_sort_key'] || 'unit_sekolah'),
     alumniSortDir: sortDirStr === 'desc' ? 'desc' : 'asc',
+    usersViewMode: usersViewStr === 'table' ? 'table' : 'grouped',
+    usersLayoutMode: usersLayoutStr === 'card' ? 'card' : 'table',
     usersSortKey: String(map['users_sort_key'] || 'role'),
     usersSortDir: userSortDirStr === 'desc' ? 'desc' : 'asc',
+    blueprintLayoutMode: blueprintLayoutStr === 'card' ? 'card' : 'table',
     lastSyncAt: map['last_sync_at'] ? String(map['last_sync_at']) : '',
     lastSyncBy: map['last_sync_by'] ? String(map['last_sync_by']) : '',
     gasUrl: map['gas_web_app_url'] ? String(map['gas_web_app_url']) : '',
@@ -949,10 +977,14 @@ function handleGetPublicData_() {
     alumniToolsMinimized: settingsState.alumniToolsMinimized,
     minimizedSheetTabs: settingsState.minimizedSheetTabs,
     alumniViewMode: settingsState.alumniViewMode,
+    alumniLayoutMode: settingsState.alumniLayoutMode,
     alumniSortKey: settingsState.alumniSortKey,
     alumniSortDir: settingsState.alumniSortDir,
+    usersViewMode: settingsState.usersViewMode,
+    usersLayoutMode: settingsState.usersLayoutMode,
     usersSortKey: settingsState.usersSortKey,
     usersSortDir: settingsState.usersSortDir,
+    blueprintLayoutMode: settingsState.blueprintLayoutMode,
     lastSyncAt: settingsState.lastSyncAt,
     lastSyncBy: settingsState.lastSyncBy,
     gasUrl: settingsState.gasUrl,
@@ -1343,10 +1375,14 @@ function handleGetAdminDashboard_(token) {
     alumniToolsMinimized: settingsState.alumniToolsMinimized,
     minimizedSheetTabs: settingsState.minimizedSheetTabs,
     alumniViewMode: settingsState.alumniViewMode,
+    alumniLayoutMode: settingsState.alumniLayoutMode,
     alumniSortKey: settingsState.alumniSortKey,
     alumniSortDir: settingsState.alumniSortDir,
+    usersViewMode: settingsState.usersViewMode,
+    usersLayoutMode: settingsState.usersLayoutMode,
     usersSortKey: settingsState.usersSortKey,
     usersSortDir: settingsState.usersSortDir,
+    blueprintLayoutMode: settingsState.blueprintLayoutMode,
     lastSyncAt: settingsState.lastSyncAt,
     lastSyncBy: settingsState.lastSyncBy,
     gasUrl: settingsState.gasUrl,
@@ -1651,6 +1687,13 @@ function handleAdminDeleteAlumni_(token, idAlumni) {
       : 'sekolah asal Anda';
     return { ok: false, error: 'Akses ditolak: Anda hanya berwenang menghapus data alumni ' + scopeLabel };
   }
+  if (
+    existing.email &&
+    session.email &&
+    String(existing.email).toLowerCase().trim() === String(session.email).toLowerCase().trim()
+  ) {
+    return { ok: false, error: 'Data alumni tertaut dengan akun aktif Anda saat ini sehingga otomatis dilindungi dari penghapusan.' };
+  }
 
   sheet.deleteRow(idx + 2);
   return { ok: true };
@@ -1674,6 +1717,13 @@ function handleAdminBatchDeleteAlumni_(token, idAlumnis) {
     if (toDeleteMap[r.id_alumni]) {
       if (!isAlumniInScope_(r, session)) {
         continue;
+      }
+      if (
+        r.email &&
+        session.email &&
+        String(r.email).toLowerCase().trim() === String(session.email).toLowerCase().trim()
+      ) {
+        continue; // Lindungi akun aktif
       }
       sheet.deleteRow(i + 2);
       deletedCount++;
@@ -2036,17 +2086,29 @@ function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCat
       if (settingsInput.alumniViewMode === 'grouped' || settingsInput.alumniViewMode === 'table') {
         settingsBatch.push({ key: 'alumni_view_mode', value: settingsInput.alumniViewMode, keterangan: 'Mode tampilan tabel Data Alumni per Unit Sekolah (grouped / table)' });
       }
+      if (settingsInput.alumniLayoutMode === 'table' || settingsInput.alumniLayoutMode === 'card') {
+        settingsBatch.push({ key: 'alumni_layout_mode', value: settingsInput.alumniLayoutMode, keterangan: 'Mode tata letak Data Alumni (table / card)' });
+      }
       if (settingsInput.alumniSortKey !== undefined && String(settingsInput.alumniSortKey).trim() !== '') {
         settingsBatch.push({ key: 'alumni_sort_key', value: String(settingsInput.alumniSortKey).trim(), keterangan: 'Kolom pengurutan default tabel Data Alumni' });
       }
       if (settingsInput.alumniSortDir === 'asc' || settingsInput.alumniSortDir === 'desc') {
         settingsBatch.push({ key: 'alumni_sort_dir', value: settingsInput.alumniSortDir, keterangan: 'Arah pengurutan default tabel Data Alumni (asc / desc)' });
       }
+      if (settingsInput.usersViewMode === 'grouped' || settingsInput.usersViewMode === 'table') {
+        settingsBatch.push({ key: 'users_view_mode', value: settingsInput.usersViewMode, keterangan: 'Mode tampilan tabel Akun Pengguna per Unit Sekolah (grouped / table)' });
+      }
+      if (settingsInput.usersLayoutMode === 'table' || settingsInput.usersLayoutMode === 'card') {
+        settingsBatch.push({ key: 'users_layout_mode', value: settingsInput.usersLayoutMode, keterangan: 'Mode tata letak Akun Pengguna (table / card)' });
+      }
       if (settingsInput.usersSortKey !== undefined && String(settingsInput.usersSortKey).trim() !== '') {
         settingsBatch.push({ key: 'users_sort_key', value: String(settingsInput.usersSortKey).trim(), keterangan: 'Kolom pengurutan default tabel Akun Pengguna' });
       }
       if (settingsInput.usersSortDir === 'asc' || settingsInput.usersSortDir === 'desc') {
         settingsBatch.push({ key: 'users_sort_dir', value: settingsInput.usersSortDir, keterangan: 'Arah pengurutan default tabel Akun Pengguna (asc / desc)' });
+      }
+      if (settingsInput.blueprintLayoutMode === 'table' || settingsInput.blueprintLayoutMode === 'card') {
+        settingsBatch.push({ key: 'blueprint_layout_mode', value: settingsInput.blueprintLayoutMode, keterangan: 'Mode tata letak tabel Struktur 5 Tab Google Sheets (table / card)' });
       }
     }
     upsertSettingsBatch_(ss, settingsBatch);
@@ -2307,17 +2369,29 @@ function handleAdminSetSettings_(token, settings) {
     if (settings.alumni_view_mode === 'grouped' || settings.alumni_view_mode === 'table') {
       entries.push({ key: 'alumni_view_mode', value: settings.alumni_view_mode, keterangan: 'Mode tampilan tabel Data Alumni per Unit Sekolah (grouped / table)' });
     }
+    if (settings.alumni_layout_mode === 'table' || settings.alumni_layout_mode === 'card') {
+      entries.push({ key: 'alumni_layout_mode', value: settings.alumni_layout_mode, keterangan: 'Mode tata letak Data Alumni (table / card)' });
+    }
     if (settings.alumni_sort_key !== undefined && String(settings.alumni_sort_key).trim() !== '') {
       entries.push({ key: 'alumni_sort_key', value: String(settings.alumni_sort_key).trim(), keterangan: 'Kolom pengurutan default tabel Data Alumni' });
     }
     if (settings.alumni_sort_dir === 'asc' || settings.alumni_sort_dir === 'desc') {
       entries.push({ key: 'alumni_sort_dir', value: settings.alumni_sort_dir, keterangan: 'Arah pengurutan default tabel Data Alumni (asc / desc)' });
     }
+    if (settings.users_view_mode === 'grouped' || settings.users_view_mode === 'table') {
+      entries.push({ key: 'users_view_mode', value: settings.users_view_mode, keterangan: 'Mode tampilan tabel Akun Pengguna per Unit Sekolah (grouped / table)' });
+    }
+    if (settings.users_layout_mode === 'table' || settings.users_layout_mode === 'card') {
+      entries.push({ key: 'users_layout_mode', value: settings.users_layout_mode, keterangan: 'Mode tata letak Akun Pengguna (table / card)' });
+    }
     if (settings.users_sort_key !== undefined && String(settings.users_sort_key).trim() !== '') {
       entries.push({ key: 'users_sort_key', value: String(settings.users_sort_key).trim(), keterangan: 'Kolom pengurutan default tabel Akun Pengguna' });
     }
     if (settings.users_sort_dir === 'asc' || settings.users_sort_dir === 'desc') {
       entries.push({ key: 'users_sort_dir', value: settings.users_sort_dir, keterangan: 'Arah pengurutan default tabel Akun Pengguna (asc / desc)' });
+    }
+    if (settings.blueprint_layout_mode === 'table' || settings.blueprint_layout_mode === 'card') {
+      entries.push({ key: 'blueprint_layout_mode', value: settings.blueprint_layout_mode, keterangan: 'Mode tata letak tabel Struktur 5 Tab Google Sheets (table / card)' });
     }
   }
   if (entries.length > 0) {

@@ -1,7 +1,198 @@
 import * as XLSX from 'xlsx';
+import { getStoredBranding } from '../context/BrandingContext';
+import { SHEETS_BLUEPRINT } from '../data/appsScriptBlueprint';
 import { TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
-import { AlumniRecord } from '../types/alumni';
-import { normalizePhone } from '../services/alumniService';
+import {
+  getAlumniLayoutModeLocal,
+  getAlumniSortLocal,
+  getAlumniToolsMinimizedLocal,
+  getAlumniViewModeLocal,
+  getAutoSyncEnabled,
+  getBlueprintLayoutModeLocal,
+  getCodeGsMinimizedLocal,
+  getDirektoriGroupByUnit,
+  getEmailNotifEnabled,
+  getGasUrl,
+  getMinimizedSheetTabsLocal,
+  getPdfExportColumns,
+  getSheetsBlueprintMinimizedLocal,
+  getSpreadsheetUrl,
+  getThemeModeLocal,
+  getUsersLayoutModeLocal,
+  getUsersSortLocal,
+  getUsersViewModeLocal,
+  normalizePhone,
+} from '../services/alumniService';
+import { AlumniRecord, DEFAULT_AGENDA_CATEGORIES } from '../types/alumni';
+
+export function downloadDatabaseTemplateXlsx(
+  spreadsheetUrlOverride?: string,
+  gasUrlOverride?: string
+): void {
+  const wb = XLSX.utils.book_new();
+  const nowIso = new Date().toISOString();
+
+  SHEETS_BLUEPRINT.forEach((sheet) => {
+    const headers = sheet.columns.map((c) => c.name);
+    const rows: (string | number)[][] = [headers];
+
+    if (sheet.tabName === 'Kategori_Agenda') {
+      DEFAULT_AGENDA_CATEGORIES.forEach((cat, idx) => {
+        rows.push([
+          `CAT-STD-${String(idx + 1).padStart(2, '0')}`,
+          cat,
+          'Standar',
+          'Sistem',
+          nowIso,
+          'Disetujui',
+        ]);
+      });
+    } else if (sheet.tabName === 'Pengaturan') {
+      const branding = getStoredBranding();
+      const minTabsList = Object.entries(getMinimizedSheetTabsLocal())
+        .filter(([, v]) => Boolean(v))
+        .map(([k]) => k)
+        .join(',');
+      const alumniSort = getAlumniSortLocal();
+      const usersSort = getUsersSortLocal();
+      rows.push(
+        ['app_name', branding.appName, 'Judul utama aplikasi di header & dokumen', nowIso],
+        ['app_tagline', branding.appTagline, 'Tagline resmi aplikasi di bawah logo', nowIso],
+        ['app_creator', branding.appCreator, 'Nama pembuat / pengembang resmi aplikasi', nowIso],
+        ['app_logo_url', branding.logoUrl, 'URL atau data gambar logo aplikasi', nowIso],
+        ['app_banner_url', branding.bannerUrl, 'URL atau data gambar banner utama Beranda', nowIso],
+        [
+          'pdf_export_columns',
+          getPdfExportColumns().join(','),
+          'Daftar kolom bawaan ekspor Laporan PDF A4',
+          nowIso,
+        ],
+        [
+          'email_notif_enabled',
+          getEmailNotifEnabled() ? 'true' : 'false',
+          'Notifikasi email otomatis saat alumni baru mendaftar',
+          nowIso,
+        ],
+        [
+          'auto_sync_10m',
+          getAutoSyncEnabled() ? 'true' : 'false',
+          'Auto-Kirim data ke database setiap 10 menit pada Dashboard Admin',
+          nowIso,
+        ],
+        [
+          'theme_mode',
+          getThemeModeLocal(),
+          'Tema tampilan default aplikasi (light / dark)',
+          nowIso,
+        ],
+        [
+          'default_direktori_view',
+          getDirektoriGroupByUnit() ? 'grouped' : 'list',
+          'Mode tampilan Direktori Publik (grouped / list)',
+          nowIso,
+        ],
+        [
+          'sheets_blueprint_minimized',
+          getSheetsBlueprintMinimizedLocal() ? 'true' : 'false',
+          'Status minimize bagian Struktur 5 Tab Google Sheets di tab Database',
+          nowIso,
+        ],
+        [
+          'code_gs_minimized',
+          getCodeGsMinimizedLocal() ? 'true' : 'false',
+          'Status minimize panel Google Apps Script (Code.gs) Lengkap di tab Database',
+          nowIso,
+        ],
+        [
+          'alumni_tools_minimized',
+          getAlumniToolsMinimizedLocal() ? 'true' : 'false',
+          'Status minimize panel Ekspor, Upload Massal & Koordinator di tab Data Alumni',
+          nowIso,
+        ],
+        [
+          'minimized_sheet_tabs',
+          minTabsList,
+          'Daftar nama tab pada Struktur 5 Tab Google Sheets yang diminimize',
+          nowIso,
+        ],
+        [
+          'alumni_sort_key',
+          alumniSort.key,
+          'Kolom pengurutan default tabel Data Alumni',
+          nowIso,
+        ],
+        [
+          'alumni_sort_dir',
+          alumniSort.dir,
+          'Arah pengurutan default tabel Data Alumni (asc / desc)',
+          nowIso,
+        ],
+        [
+          'alumni_view_mode',
+          getAlumniViewModeLocal(),
+          'Mode pengelompokan Data Alumni (grouped per Unit Sekolah / table)',
+          nowIso,
+        ],
+        [
+          'alumni_layout_mode',
+          getAlumniLayoutModeLocal(),
+          'Bentuk tampilan Data Alumni (table / card)',
+          nowIso,
+        ],
+        [
+          'users_sort_key',
+          usersSort.key,
+          'Kolom pengurutan default tabel Akun Pengguna',
+          nowIso,
+        ],
+        [
+          'users_sort_dir',
+          usersSort.dir,
+          'Arah pengurutan default tabel Akun Pengguna (asc / desc)',
+          nowIso,
+        ],
+        [
+          'users_view_mode',
+          getUsersViewModeLocal(),
+          'Mode pengelompokan Manajemen Akun PIC (grouped per Unit Sekolah / table)',
+          nowIso,
+        ],
+        [
+          'users_layout_mode',
+          getUsersLayoutModeLocal(),
+          'Bentuk tampilan Manajemen Akun PIC (table / card)',
+          nowIso,
+        ],
+        [
+          'blueprint_layout_mode',
+          getBlueprintLayoutModeLocal(),
+          'Bentuk tampilan tabel Struktur 5 Tab Google Sheets (table / card)',
+          nowIso,
+        ],
+        [
+          'spreadsheet_url',
+          (spreadsheetUrlOverride || '').trim() || getSpreadsheetUrl(),
+          'Tautan Google Spreadsheet database aktif',
+          nowIso,
+        ],
+        [
+          'gas_web_app_url',
+          (gasUrlOverride || '').trim() || getGasUrl(),
+          'Link Web App Google Apps Script (/exec atau shortlink)',
+          nowIso,
+        ],
+        ['code_gs_version', '2.28.0', 'Versi skrip backend Google Apps Script aktif', nowIso],
+        ['last_sync_at', '', 'Waktu sinkronisasi database terakhir (ISO)', nowIso],
+        ['last_sync_by', '', 'Nama pengurus terakhir yang menyinkronkan database', nowIso]
+      );
+    }
+
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    XLSX.utils.book_append_sheet(wb, ws, sheet.tabName);
+  });
+
+  XLSX.writeFile(wb, 'Database_Alumni_Sekolah_Tarakanita.xlsx');
+}
 
 export function downloadExcelTemplate(): void {
   const wb = XLSX.utils.book_new();

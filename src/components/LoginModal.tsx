@@ -630,17 +630,7 @@ export function LoginModal({
                 >
                   Mode Lokal
                 </button>
-                {openDbUrl && (
-                  <a
-                    href={openDbUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-h-[34px] px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold inline-flex items-center gap-1 ml-auto"
-                  >
-                    <ExternalLink className="w-3 h-3" />
-                    <span>Buka Database</span>
-                  </a>
-                )}
+
               </div>
 
               {gasStatus && (
