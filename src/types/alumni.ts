@@ -53,7 +53,13 @@ export interface AlumniRecord {
   updated_at: string;
 }
 
-export type UserRole = 'Super Admin' | 'Koordinator Angkatan';
+export type UserRole = 'Super Admin' | 'Koordinator Alumni Sekolah';
+
+export function normalizeUserRole(role?: string): UserRole {
+  const clean = String(role || '').trim();
+  if (clean === 'Super Admin') return 'Super Admin';
+  return 'Koordinator Alumni Sekolah';
+}
 
 export interface AdminUser {
   user_id: string;

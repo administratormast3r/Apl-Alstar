@@ -196,7 +196,7 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
                   <span className="w-4 h-4 rounded-full bg-amber-600 text-white text-[10px] flex items-center justify-center font-mono">2</span>
                   <span>Konfirmasi Admin</span>
                 </p>
-                <p className="text-[11px] text-amber-800 dark:text-amber-300">Humas / Koordinator Angkatan akan memverifikasi data Anda.</p>
+                <p className="text-[11px] text-amber-800 dark:text-amber-300">Humas / Koordinator Alumni Sekolah akan memverifikasi data Anda.</p>
               </div>
 
               <div className="p-3 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 space-y-1">
@@ -244,10 +244,10 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
       <div className="p-4 rounded-2xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-xs sm:text-sm text-amber-950 dark:text-amber-100 flex items-start gap-3">
         <Sparkles className="w-5 h-5 text-[#F4B400] shrink-0 mt-0.5" />
         <div>
-          <p className="font-semibold text-[#0A2463] dark:text-amber-200">Proses Konfirmasi oleh Admin Sekolah &amp; PIC Angkatan</p>
+          <p className="font-semibold text-[#0A2463] dark:text-amber-200">Proses Konfirmasi oleh Admin Sekolah &amp; Koordinator Alumni Sekolah</p>
           <p className="mt-0.5 text-slate-700 dark:text-amber-100/80 text-xs leading-relaxed">
             Data yang Anda kirim akan disimpan ke Google Spreadsheet dan berstatus <strong>Menunggu Verifikasi</strong>.
-            Admin Sekolah (Humas/IT) atau Koordinator Angkatan terkait akan memeriksa dan mengonfirmasi keabsahan data sebelum dipublikasikan secara resmi ke Direktori Alumni.
+            Admin Sekolah (Humas/IT) atau Koordinator Alumni Sekolah terkait akan memeriksa dan mengonfirmasi keabsahan data sebelum dipublikasikan secara resmi ke Direktori Alumni.
           </p>
         </div>
       </div>
@@ -511,7 +511,7 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
                 type="text"
                 value={form.alamat_lengkap}
                 onChange={(e) => setForm({ ...form, alamat_lengkap: e.target.value })}
-                placeholder="Alamat domisili (hanya terlihat oleh Admin Sekolah & Koordinator Angkatan)"
+                placeholder="Alamat domisili (hanya terlihat oleh Admin Sekolah & Koordinator Alumni Sekolah)"
                 className="w-full min-h-[44px] px-3.5 text-sm bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC]"
               />
             </div>

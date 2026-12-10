@@ -8,6 +8,7 @@ interface NavbarProps {
   onNavigate: (view: AppView) => void;
   isLoggedIn: boolean;
   onOpenLogin: () => void;
+  currentUser?: { nama_lengkap: string; role: string; unit_sekolah?: string; angkatan_pic?: string } | null;
 }
 
 export function Navbar({
@@ -15,6 +16,7 @@ export function Navbar({
   onNavigate,
   isLoggedIn,
   onOpenLogin,
+  currentUser,
 }: NavbarProps) {
   const { isDark, toggleTheme } = useTheme();
   const { appName } = useBranding();
@@ -126,6 +128,19 @@ export function Navbar({
               <HelpCircle className="w-4 h-4 text-[#3E92CC]" />
               <span>Panduan</span>
             </button>
+            {isLoggedIn && currentUser && (
+              <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-xs shrink-0">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                <div className="text-left leading-tight">
+                  <p className="font-bold text-[#0A2463] dark:text-sky-100 truncate max-w-[140px]">
+                    {currentUser.nama_lengkap}
+                  </p>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[140px]">
+                    {currentUser.role} {currentUser.unit_sekolah && currentUser.unit_sekolah !== 'ALL' ? `· ${currentUser.unit_sekolah}` : ''}
+                  </p>
+                </div>
+              </div>
+            )}
             <button
               type="button"
               onClick={handlePrimaryAction}

@@ -21,6 +21,7 @@ import {
   fetchPublicData,
   getGasUrl,
   getStoredSession,
+  isAlumniInUserScope,
   setStoredSession,
 } from './services/alumniService';
 import { AlumniRecord, AppView, InfoReuni } from './types/alumni';
@@ -106,6 +107,7 @@ export default function App() {
         onNavigate={handleNavigate}
         isLoggedIn={Boolean(session)}
         onOpenLogin={() => setLoginOpen(true)}
+        currentUser={session?.user ?? null}
       />
 
       <main className="flex-1">
@@ -240,16 +242,12 @@ export default function App() {
           activeView === 'dashboard' &&
           Boolean(
             session &&
-              (session.user.role === 'Super Admin' ||
-                String(selectedAlumni?.angkatan) === String(session.user.angkatan_pic))
+              selectedAlumni &&
+              isAlumniInUserScope(selectedAlumni, session.user)
           )
         }
         onConfirmStatus={async (rec) => {
-          if (
-            session &&
-            (session.user.role === 'Super Admin' ||
-              String(rec.angkatan) === String(session.user.angkatan_pic))
-          ) {
+          if (session && isAlumniInUserScope(rec, session.user)) {
             await adminConfirmAlumni(session, rec.id_alumni);
             await loadPublic();
           }

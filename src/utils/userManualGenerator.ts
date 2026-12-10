@@ -61,37 +61,37 @@ export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
   },
   {
     roleId: 'koordinator',
-    title: 'Buku Panduan Koordinator Angkatan (PIC)',
-    subtitle: 'Panduan verifikasi alumni khusus unit sekolah & angkatan, tombol Edit langsung (32 kolom), dropdown Action CRUD & kelola agenda',
-    targetAudience: 'Koordinator / Penanggung Jawab (PIC) per Unit Sekolah Tarakanita & Angkatan',
+    title: 'Buku Panduan Koordinator Alumni Sekolah (PIC)',
+    subtitle: 'Panduan verifikasi & pengelolaan alumni per unit sekolah (seluruh angkatan di unit penugasan tanpa melihat angkatan berapa), tombol Edit 32 kolom, Action CRUD & kelola agenda',
+    targetAudience: 'Koordinator Alumni Sekolah / Penanggung Jawab (PIC) per Unit Sekolah Yayasan Tarakanita',
     accessSummary: [
-      'Login melalui tombol "Masuk Pengurus" menggunakan email & kata sandi Koordinator Angkatan (atau ditinjau melalui fitur tukar pengguna Login oleh Super Admin). Pada header atas tersedia tombol "Segarkan" dan "Keluar" (Backup/Restore JSON, tab Database, Pengaturan Tampilan, dan Manajemen Akun PIC tidak ditampilkan).',
-      'Hak akses data dibatasi ketat per Unit Sekolah dan Angkatan (Unit Sekolah Scoping): hanya melihat, mengedit (dengan kolom Angkatan & Tahun Lulus terkunci), mengekspor, dan mengonfirmasi pendaftar alumni baru dari unit sekolah yang sama dan angkatan binaannya sendiri (contoh: Koordinator SMA Tarakanita Gading Serpong Angkatan 10 hanya dapat mengonfirmasi dan mengelola alumni SMA Tarakanita Gading Serpong Angkatan 10; unit sekolah dan angkatan lain otomatis disembunyikan).',
-      'Memantau grafik Recharts & tabel Data Alumni (maksimal 10 data per halaman), tombol "Edit" langsung (form lengkap 32 kolom) di sebelah dropdown "Action" CRUD, Bulk Edit / Ekspor PDF terpilih, serta Impor/Ekspor Excel untuk alumni pada unit sekolah & angkatannya.',
+      'Login melalui tombol "Masuk Pengurus" menggunakan email & kata sandi Koordinator Alumni Sekolah (atau ditinjau melalui fitur tukar pengguna Login oleh Super Admin). Pada header atas tersedia tombol "Segarkan" dan "Keluar" (Backup/Restore JSON, tab Database, Pengaturan Tampilan, dan Manajemen Akun PIC tidak ditampilkan).',
+      'Hak akses data didasarkan ketat pada Unit Sekolah (Unit Sekolah Scoping) tanpa melihat nomor angkatan berapa: Koordinator Alumni Sekolah dapat melihat, memfilter, mengedit (kolom Unit Sekolah terkunci sesuai unit penugasan, sementara seluruh angkatan pada unit tersebut dapat dikelola), mengekspor, dan mengonfirmasi seluruh pendaftar alumni baru dari unit sekolah yang sama (contoh: Koordinator SMA Tarakanita Gading Serpong melihat & mengonfirmasi seluruh angkatan SMA Tarakanita Gading Serpong; seluruh unit sekolah lain otomatis disembunyikan).',
+      'Memantau grafik Recharts & tabel Data Alumni (maksimal 10 data per halaman), kotak "Filter Data Alumni" yang selalu tampil walau panel Ekspor/Upload di-minimize, tombol "Edit" langsung (form lengkap 32 kolom) di sebelah dropdown "Action" CRUD, Bulk Edit / Ekspor PDF terpilih, serta Impor/Ekspor Excel untuk alumni pada unit sekolah penugasannya.',
       'Mengusulkan Pengumuman Reuni dan Kategori Agenda baru pada tab "Kelola Agenda" — seluruh usulan Koordinator berstatus "Menunggu Persetujuan" hingga disetujui Super Admin sebelum tampil di Beranda & Agenda publik.',
       'Pada bilah sinkronisasi hanya tampil informasi status "Auto-Kirim Database 10 Menit" beserta waktu sinkron terakhir (tombol Kirim Data, Tarik Data, ubah Auto-Kirim/Notif Email, dan tombol tukar pengguna hanya tersedia di akun Super Admin).',
     ],
     chapters: [
       {
-        title: '1. Antrean Konfirmasi Khusus Unit Sekolah & Angkatan, Info Auto-Kirim & Usulan Agenda',
-        caption: 'Tangkapan Layar: Dashboard Koordinator — Info Auto-Kirim, Segarkan/Keluar & Konfirmasi Unit Sekolah Sendiri',
+        title: '1. Antrean Konfirmasi Khusus Unit Sekolah, Info Auto-Kirim & Usulan Agenda',
+        caption: 'Tangkapan Layar: Dashboard Koordinator — Info Auto-Kirim, Segarkan/Keluar & Konfirmasi Per Unit Sekolah',
         screenshotId: 'koordinator',
         steps: [
-          'Klik "Masuk Pengurus", masukkan kredensial Koordinator Angkatan Anda. Header dashboard menampilkan tombol "Segarkan" dan "Keluar", sementara bilah status hanya menampilkan informasi status "Auto-Kirim Database" (tanpa tombol Kirim/Tarik Data).',
-          'Tab "Antrean Konfirmasi" secara otomatis menyaring dan hanya menampilkan pendaftar alumni baru dari unit sekolah dan angkatan Anda (contoh: alumni SMA Tarakanita Gading Serpong untuk koordinator unit tersebut; unit sekolah lain otomatis disembunyikan). Klik "Konfirmasi & Setujui" atau "Konfirmasi Semua" untuk memverifikasi rekan alumni Anda.',
-          'Pada tab "Kelola Agenda", Anda dapat mengusulkan pengumuman reuni khusus unit sekolah / angkatan Anda dan mengusulkan kategori agenda baru. Usulan akan berstatus "Menunggu Persetujuan Admin" dan baru terbit ke Beranda/Agenda publik setelah disetujui Super Admin.',
-          'Menu "Database" dan "Pengaturan Tampilan" tidak ditampilkan pada akun Koordinator Angkatan agar konfigurasi sistem dan spreadsheet tetap aman dikelola Super Admin.',
+          'Klik "Masuk Pengurus", masukkan kredensial Koordinator Alumni Sekolah Anda. Header dashboard menampilkan tombol "Segarkan" dan "Keluar", sementara bilah status hanya menampilkan informasi status "Auto-Kirim Database" (tanpa tombol Kirim/Tarik Data).',
+          'Tab "Antrean Konfirmasi" secara otomatis menyaring dan hanya menampilkan pendaftar alumni baru lintas angkatan dari unit sekolah Anda (contoh: khusus alumni SMA Tarakanita Gading Serpong bila Anda Koordinator unit tersebut; unit sekolah lain otomatis disembunyikan). Klik "Konfirmasi & Setujui" atau "Konfirmasi Semua" untuk memverifikasi alumni unit Anda.',
+          'Pada tab "Kelola Agenda", Anda dapat mengusulkan pengumuman reuni khusus unit sekolah Anda dan mengusulkan kategori agenda baru. Usulan akan berstatus "Menunggu Persetujuan Admin" dan baru terbit ke Beranda/Agenda publik setelah disetujui Super Admin.',
+          'Menu "Database", "Manajemen Akun PIC", dan "Pengaturan Tampilan" tidak ditampilkan pada akun Koordinator agar konfigurasi sistem dan spreadsheet tetap aman dikelola Super Admin.',
         ],
       },
       {
-        title: '2. Data Alumni Khusus Unit Sekolah, Tombol Edit Langsung (32 Kolom) & Ekspor',
-        caption: 'Tangkapan Layar: Tab Data Alumni Koordinator — Cakupan Unit Sekolah & Angkatan, Tombol Edit, Dropdown Action CRUD & Ekspor',
+        title: '2. Data Alumni Khusus Unit Sekolah (Semua Angkatan), Mode Kelompok Unit & Ekspor',
+        caption: 'Tangkapan Layar: Tab Data Alumni Koordinator — Cakupan Unit Sekolah (Semua Angkatan), Kelompok Unit, Tombol Edit & Ekspor',
         screenshotId: 'admin',
         steps: [
-          'Tab "Data Alumni" hanya menampilkan alumni, KPI, serta grafik Recharts untuk unit sekolah dan angkatan Koordinator yang sedang login. Kolom filter unit sekolah lain dan angkatan lain disembunyikan secara otomatis.',
-          'Klik tombol "Edit" tepat di sebelah dropdown "Action" pada kolom Aksi (atau pilih "Ubah Data (Update)" di dalam dropdown "Action") untuk membuka formulir Edit Data Alumni lengkap 32 kolom (identitas, kontak, pendidikan, karier, dan mentor — kolom Angkatan & Tahun Lulus tetap terkunci sesuai angkatan Anda).',
-          'Centang beberapa baris alumni untuk melakukan "Bulk Edit", "Ekspor ke PDF", atau "Hapus Terpilih" dalam lingkup unit sekolah Anda sendiri.',
-          'Gunakan tombol "Unduh Excel (.xlsx)", "Unduh Template Excel", "Upload File Excel" (otomatis memfilter hanya unit sekolah & angkatan Koordinator), dan "Cetak PDF" untuk laporan keikutsertaan unit sekolah Anda.',
+          'Tab "Data Alumni" menampilkan banner cakupan Unit Sekolah Anda beserta seluruh angkatan alumni, KPI, serta grafik Recharts khusus untuk unit sekolah Koordinator yang sedang login. Unit sekolah lain disembunyikan secara otomatis, dan kotak "Filter Data Alumni" bersama bilah pengelompokan unit tetap tampil meskipun panel Ekspor/Upload di-minimize.',
+          'Anda dapat beralih antara mode "Kelompok Unit Sekolah" dan "Tabel Daftar", serta mengklik header Unit Sekolah atau kolom lain untuk mengurutkan (tersimpan otomatis). Klik tombol "Edit" tepat di sebelah dropdown "Action" pada kolom Aksi untuk membuka formulir Edit Data Alumni lengkap 32 kolom (kolom Unit Sekolah terkunci sesuai unit penugasan Anda, sedangkan seluruh angkatan unit tersebut dapat dikelola).',
+          'Centang beberapa baris alumni (atau gunakan tombol "Pilih Unit") untuk melakukan "Bulk Edit", "Ekspor ke PDF", atau "Hapus Terpilih" dalam lingkup unit sekolah Anda sendiri.',
+          'Gunakan tombol "Unduh Excel (.xlsx)", "Unduh Template Excel", "Upload File Excel" (otomatis menyaring hanya data dalam cakupan unit sekolah Anda), dan "Cetak PDF" untuk laporan sekolah.',
         ],
       },
     ],
@@ -99,48 +99,48 @@ export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
   {
     roleId: 'super_admin',
     title: 'Buku Panduan Super Admin Sekolah & Yayasan',
-    subtitle: 'Filter & Bulk Manajemen Akun, Tukar Pengguna (Login), Edit 32 Kolom, Minimize 5 Tab & Code.gs v2.22.0 (19 Kunci)',
+    subtitle: 'Data Alumni Per Unit Sekolah, Filter & Bulk Akun, Tukar Pengguna (Login), Minimize Panel/5 Tab & Code.gs v2.25.0 (24 Kunci)',
     targetAudience: 'Tim Humas, IT Sekolah, & Pengurus Pusat Yayasan Tarakanita',
     accessSummary: [
-      'Akses penuh lintas 13 Unit Sekolah & Angkatan 1–22: mengonfirmasi semua antrean alumni, menyetujui/menolak usulan Pengumuman & Kategori Agenda dari Koordinator Angkatan, serta mengatur Manajemen Akun PIC, Database, Pengaturan Tampilan, dan Backup/Restore JSON.',
-      'Di tab Manajemen Akun PIC, tersedia Filter Bar lengkap (pencarian nama/email/unit, filter Peran, filter Unit Sekolah, filter Status Akun, dan tombol Reset Filter), checkbox seleksi massal dengan Bulk Action Bar ("Bulk Edit" dan "Hapus Terpilih" dengan proteksi akun aktif & minimal 1 Super Admin), badge visual Unit Sekolah & Cakupan Angkatan yang terpisah rapi, serta tombol "Login" pada tiap baris akun aktif untuk bertukar pengguna secara otomatis ke akun Koordinator Angkatan atau Admin lain tanpa memasukkan ulang sandi.',
-      'Di halaman Data Alumni, tersedia tombol "Edit" langsung (form 32 kolom lengkap) di samping dropdown "Action" CRUD, penanda badge "Sudah Punya Akun", serta pemilih selektif "Pilih Koordinator / Generate Akun" yang otomatis melewati alumni yang sudah punya akun.',
-      'Mengontrol tombol "Kirim Data Ke Database", "Tarik Data Dari Database", toggle "Auto-Kirim 10 Menit", sakelar "Notifikasi Email Alumni Baru", serta fitur Minimize/Tampilkan pada panel "Struktur 5 Tab Google Sheets".',
-      'Sinkronisasi penuh tab "Database" & Code.gs v2.22.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom incl. last_login, Info_Reuni 13 kolom + status_persetujuan, Kategori_Agenda 6 kolom + status_persetujuan, Pengaturan 19 kunci termasuk app_creator Antonius Seno Pratomo, S.Kom., status minimize 5 tab & urutan tabel) plus "Isi Contoh Data (2/Sekolah)". Port lokal: 9630.',
+      'Akses penuh lintas 13 Unit Sekolah & Angkatan 1–22: mengonfirmasi semua antrean alumni dari seluruh sekolah, menyetujui/menolak usulan Pengumuman & Kategori Agenda dari Koordinator, serta mengatur Manajemen Akun PIC, Database, Pengaturan Tampilan, dan Backup/Restore JSON.',
+      'Di tab Manajemen Akun PIC, tersedia Filter Bar lengkap (pencarian nama/email/unit, filter Peran, filter Unit Sekolah termasuk "Semua Unit (ALL)" maupun per sekolah, filter Status Akun, dan tombol Reset Filter), pengurutan kolom tersimpan ke database, opsi bawaan "ALL (Semua Angkatan)" untuk Koordinator Alumni Sekolah, checkbox seleksi massal dengan Bulk Action Bar ("Bulk Edit" dan "Hapus Terpilih"), badge visual Unit Sekolah & Cakupan Angkatan yang terpisah rapi, serta tombol "Login" pada tiap baris akun aktif untuk bertukar pengguna langsung.',
+      'Di halaman Data Alumni, tersedia bilah "Pengelompokan & Filter Cepat per Unit Sekolah" (chip ringkasan tiap sekolah, mode "Kelompok Unit Sekolah" dengan tombol "Pilih Unit" vs "Tabel Daftar", dan urutan bawaan per Unit Sekolah yang tersimpan ke database). Panel "Ekspor / Upload Excel / Pilih Koordinator" dapat di-minimize sambil tetap menyisakan "Filter Data Alumni", tombol "Edit" langsung (32 kolom), badge "Sudah Punya Akun", serta pemilih selektif "Pilih Koordinator / Generate Akun" berbasis Unit Sekolah yang otomatis melewati alumni yang sudah punya akun.',
+      'Mengontrol tombol "Kirim Data Ke Database", "Tarik Data Dari Database", toggle "Auto-Kirim 10 Menit", sakelar "Notifikasi Email Alumni Baru", serta tombol "Minimize" / "Tampilkan" pada panel alat Data Alumni, "Struktur 5 Tab Google Sheets", dan kartu "Google Apps Script (Code.gs) Lengkap".',
+      'Sinkronisasi penuh tab "Database" & Code.gs v2.25.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom incl. last_login, Info_Reuni 13 kolom + status_persetujuan, Kategori_Agenda 6 kolom + status_persetujuan, Pengaturan 24 kunci termasuk app_creator, alumni_view_mode, status minimize panel Data Alumni, 5 tab & Code.gs, serta urutan tabel Alumni & Users) plus "Isi Contoh Data (2/Sekolah)". Port lokal: 3000.',
     ],
     chapters: [
       {
-        title: '1. Tombol Edit 32 Kolom, Pilih Koordinator, Dropdown CRUD & Ekspor Excel/PDF',
-        caption: 'Tangkapan Layar: Konsol Super Admin — Tombol Edit Langsung, Dropdown Action CRUD, Pilih Koordinator & Tabel 10 Baris',
+        title: '1. Kelompok Unit Sekolah Data Alumni, Edit 32 Kolom, Pilih Koordinator & Ekspor Excel/PDF',
+        caption: 'Tangkapan Layar: Konsol Super Admin — Kelompok Unit Sekolah, Tombol Edit Langsung, Dropdown CRUD & Tabel 10 Baris',
         screenshotId: 'admin',
         steps: [
-          'Masuk sebagai Super Admin melalui "Masuk Pengurus". Pada tab "Data Alumni", alumni yang sudah memiliki akun Koordinator/Admin ditandai badge "Sudah Punya Akun".',
-          'Klik tombol "Edit" di sebelah dropdown "Action" pada baris alumni (atau pilih "Ubah Data (Update)" di dropdown "Action") untuk mengubah seluruh 32 kolom Data Alumni (identitas, domisili, privasi, studi lanjut, karier, hingga status verifikasi), atau klik "Pilih Koordinator / Generate Akun" untuk membuat akun PIC secara selektif (alumni yang sudah punya akun otomatis dilewati).',
-          'Gunakan tombol "Antrean Konfirmasi" untuk menyetujui pendaftar dari semua unit sekolah dan angkatan, dan buka tab "Kelola Agenda" untuk menekan tombol "Setujui" atau "Tolak" pada usulan pengumuman & kategori baru dari Koordinator Angkatan.',
+          'Masuk sebagai Super Admin melalui "Masuk Pengurus". Pada tab "Data Alumni", gunakan bilah "Pengelompokan & Filter Cepat per Unit Sekolah" untuk langsung memfilter unit sekolah lewat chip ringkasan, memilih mode "Kelompok Unit Sekolah" atau "Tabel Daftar", serta mengklik "Pilih Unit" pada header grup sekolah tertentu.',
+          'Alumni yang sudah memiliki akun Koordinator/Admin ditandai badge "Sudah Punya Akun", dan panel alat Ekspor/Upload dapat di-minimize dengan kotak Filter tetap terlihat. Klik tombol "Edit" di sebelah dropdown "Action" pada baris alumni untuk mengubah seluruh 32 kolom Data Alumni, atau klik "Pilih Koordinator / Generate Akun" untuk mengangkat Koordinator per Unit Sekolah secara selektif (angkatan otomatis ALL; alumni yang sudah punya akun dilewati).',
+          'Gunakan tombol "Antrean Konfirmasi" untuk menyetujui pendaftar dari semua unit sekolah dan angkatan, dan buka tab "Kelola Agenda" untuk menekan tombol "Setujui" atau "Tolak" pada usulan pengumuman & kategori baru dari Koordinator.',
           'Gunakan "Backup JSON" & "Restore JSON" di header atas, "Bulk Edit", "Ekspor ke PDF", serta "Unduh Excel (.xlsx)" / "Cetak PDF" untuk pengarsipan sekolah dan yayasan.',
         ],
       },
       {
-        title: '2. Antrean Semua Angkatan, Filter & Bulk Akun PIC, Persetujuan Agenda & Login Tersembunyi',
+        title: '2. Antrean Semua Unit Sekolah, Filter & Bulk Akun PIC, Persetujuan Agenda & Login Tersembunyi',
         caption: 'Tangkapan Layar: Dashboard Super Admin — Filter Bar Akun Pengguna, Bulk Edit Akun, dan Antrean Seluruh Unit',
         screenshotId: 'koordinator',
         steps: [
           'Gunakan tab "Antrean Konfirmasi" untuk memverifikasi pendaftar baru lintas 13 unit sekolah & semua angkatan, atau tekan "Konfirmasi Semua".',
-          'Buka tab "Manajemen Akun PIC": gunakan Filter Bar untuk menyaring akun berdasarkan kata kunci, Peran, Unit Sekolah, atau Status Akun. Centang beberapa akun untuk memunculkan Bilah Tindakan Massal ("Bulk Edit" peran/unit/angkatan/status dan "Hapus Terpilih").',
-          'Pada setiap baris akun, kolom Unit Sekolah dan Cakupan Angkatan kini tampil jelas dalam badge visual tersendiri, dilengkapi tombol aksi 2x2 rapi (Login, Edit, Reset Sandi, dan Hapus). Klik tombol "Login" untuk bertukar pengguna langsung ke akun Koordinator Angkatan yang bersangkutan.',
+          'Buka tab "Manajemen Akun PIC": gunakan Filter Bar untuk menyaring akun berdasarkan kata kunci, Peran, Unit Sekolah ("Semua Unit (ALL)" atau spesifik per sekolah), atau Status Akun, serta klik header kolom untuk mengurutkan (tersimpan otomatis). Centang beberapa akun untuk memunculkan Bilah Tindakan Massal ("Bulk Edit" peran/unit/angkatan/status dan "Hapus Terpilih").',
+          'Pada setiap baris akun, kolom Unit Sekolah dan Cakupan Angkatan tampil jelas dalam badge visual tersendiri (Unit Sekolah diutamakan dan bawaan angkatan ALL untuk Koordinator Unit), dilengkapi tombol aksi 2x2 rapi (Login, Edit, Reset Sandi, dan Hapus).',
           'Pada tab "Kelola Agenda", setiap usulan pengumuman atau kategori kustom baru dari Koordinator ditandai "Menunggu Persetujuan Admin" — klik "Setujui" agar tampil di Beranda & Agenda Reuni publik, atau "Tolak" bila perlu revisi.',
           'Tip Keamanan Login: Halaman Login tidak menampilkan kredensial admin kepada publik. Khusus pengurus/IT yang ingin mengatur Link Google Script sebelum login, klik logo JEJAK TARKI sebanyak 3 kali atau tekan Alt+G — saat disimpan, data terbaru otomatis ditarik.',
         ],
       },
       {
-        title: '3. Tab Database, Minimize Struktur 5 Tab, Code.gs v2.22.0 (19 Kunci) & Port 9630',
-        caption: 'Tangkapan Layar: Tab Database (Code.gs v2.22.0) — Minimize Struktur 5 Tab, Isi Contoh Data 2/Sekolah & Sinkronisasi Penuh',
+        title: '3. Tab Database, Minimize Panel/5 Tab & Code.gs v2.25.0 (24 Kunci) & Port 3000',
+        caption: 'Tangkapan Layar: Tab Database (Code.gs v2.25.0) — Minimize Struktur 5 Tab & Code.gs, Isi Contoh Data 2/Sekolah & Sinkronisasi Penuh',
         screenshotId: 'sync',
         steps: [
-          'Tab "Database" dan "Pengaturan Tampilan" hanya dapat diakses oleh Super Admin. Pada tab "Database" tersedia susunan tombol 2×2 termasuk "Isi Contoh Data Alumni (2/Sekolah)" serta kontrol "Minimize Bagian Ini" / "Minimize Semua Tab" dan tombol "Minimize" / "Tampilkan" pada setiap kartu "Struktur 5 Tab Google Sheets" agar tampilan lebih ringkas.',
-          'Seluruh 5 tab (Data_Alumni 32 kolom, Users 10 kolom incl. last_login, Info_Reuni 13 kolom termasuk status_persetujuan, Kategori_Agenda 6 kolom termasuk status_persetujuan, dan Pengaturan 19 kunci termasuk app_creator, status minimize 5 tab, dan urutan tabel) dikirim dan ditarik secara utuh lewat Code.gs v2.22.0.',
-          'Isi kolom "Link / ID Google Spreadsheet" agar otomatis disisipkan ke SPREADSHEET_LINK di Code.gs v2.22.0, tempelkan ke Extensions -> Apps Script, jalankan setupInitialDatabase(), deploy Web App (Anyone), lalu klik "Simpan Link GS" (otomatis tarik data & keluar akun) atau "Tarik Data Dari Database" (tarik data tanpa keluar).',
-          'Untuk pengembangan atau penayangan lokal di komputer sekolah, seluruh layanan aplikasi (Vite & Express server) dikonfigurasi pada port lokal 9630 (http://localhost:9630).',
+          'Tab "Database" dan "Pengaturan Tampilan" hanya dapat diakses oleh Super Admin. Pada tab "Database" tersedia susunan tombol 2×2 termasuk "Isi Contoh Data Alumni (2/Sekolah)", kontrol "Minimize Bagian Ini" / "Minimize Semua Tab" pada "Struktur 5 Tab Google Sheets", serta tombol "Minimize" / "Tampilkan" pada kartu "Google Apps Script (Code.gs) Lengkap".',
+          'Seluruh 5 tab (Data_Alumni 32 kolom, Users 10 kolom incl. last_login, Info_Reuni 13 kolom termasuk status_persetujuan, Kategori_Agenda 6 kolom termasuk status_persetujuan, dan Pengaturan 24 kunci termasuk app_creator, alumni_view_mode, status minimize panel Data Alumni, 5 tab & Code.gs, serta urutan tabel Alumni & Users) dikirim dan ditarik secara utuh lewat Code.gs v2.25.0.',
+          'Isi kolom "Link / ID Google Spreadsheet" agar otomatis disisipkan ke SPREADSHEET_LINK di Code.gs v2.25.0, tempelkan ke Extensions -> Apps Script, jalankan setupInitialDatabase(), deploy Web App (Anyone), lalu klik "Simpan Link GS" (otomatis tarik data & keluar akun) atau "Tarik Data Dari Database" (tarik data tanpa keluar).',
+          'Untuk pengembangan atau penayangan lokal di komputer sekolah, seluruh layanan aplikasi (Vite & Express server) berjalan pada port lokal 3000 (http://localhost:3000).',
         ],
       },
     ],
@@ -421,7 +421,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
   } else if (screenId === 'koordinator') {
     ctx.fillStyle = '#0A2463';
     ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('Dashboard Koordinator Angkatan · Info Auto-Kirim & Antrean Terbatas', 28, 88);
+    ctx.fillText('Dashboard Koordinator Unit · Info Auto-Kirim & Antrean Per Unit', 28, 88);
 
     // Info-only Sync Bar (Koordinator cannot push/pull/toggle; header has only Segarkan & Keluar)
     drawRoundedRect(ctx, 28, 100, 904, 44, 10, '#FFFFFF', '#BAE6FD');
@@ -444,7 +444,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     ctx.fillText('Keluar', 857, 126);
 
     // Tabs (No Database or Pengaturan Tampilan for Koordinator)
-    const tabs = ['Antrean Konfirmasi (2 Baru)', 'Data Alumni (1 Angkatan)', 'Kelola Agenda (Butuh Acc)'];
+    const tabs = ['Antrean Konfirmasi (2 Baru)', 'Data Alumni (Per Unit)', 'Kelola Agenda (Butuh Acc)'];
     let tx = 28;
     tabs.forEach((t, idx) => {
       drawRoundedRect(ctx, tx, 154, 240, 30, 8, idx === 0 ? '#0A2463' : '#FFFFFF', '#CBD5E1');
@@ -458,10 +458,10 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     drawRoundedRect(ctx, 28, 194, 904, 52, 12, '#FFFFFF', '#E2E8F0');
     ctx.fillStyle = '#0A2463';
     ctx.font = 'bold 14px sans-serif';
-    ctx.fillText('Antrean Verifikasi Pendaftaran Alumni Baru', 46, 217);
+    ctx.fillText('Antrean Verifikasi Pendaftaran Alumni Baru (Khusus Unit Sekolah)', 46, 217);
     ctx.fillStyle = '#64748B';
     ctx.font = '11px sans-serif';
-    ctx.fillText('Periksa keabsahan data sebelum diterbitkan ke Direktori Publik.', 46, 234);
+    ctx.fillText('Koordinator hanya melihat & mengonfirmasi alumni dari unit sekolah yang sama.', 46, 234);
     drawRoundedRect(ctx, 735, 204, 180, 32, 8, '#F4B400');
     ctx.fillStyle = '#0A2463';
     ctx.font = 'bold 12px sans-serif';
@@ -477,7 +477,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
       },
       {
         name: 'Natasha Kirana Putri',
-        unit: 'SMA Tarakanita Gading Serpong · Akt 22 (2026)',
+        unit: 'SMA Tarakanita Citra Raya · Akt 22 (2026)',
         study: 'S1 · UPH (Fakultas Kedokteran)',
         wa: 'WA: 081355667788 · natasha.kirana@alumni-tarki.id',
       },
@@ -609,8 +609,8 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     drawCheckbox(ctx, 42, 281, false);
     ctx.fillStyle = '#0A2463';
     ctx.font = 'bold 11px sans-serif';
-    ctx.fillText('Nama & Kontak ↑', 70, 292);
-    ctx.fillText('Unit Sekolah ↕', 340, 292);
+    ctx.fillText('Nama & Kontak ↕', 70, 292);
+    ctx.fillText('Unit Sekolah ↑ / Angkatan', 340, 292);
     ctx.fillText('Studi / Karier ↕', 555, 292);
     ctx.fillStyle = '#475569';
     ctx.fillText('Aksi (Edit & Action)', 770, 292);
@@ -672,10 +672,10 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     drawRoundedRect(ctx, 846, 477, 32, 26, 6, '#FFFFFF', '#CBD5E1');
     ctx.fillText('›', 859, 494);
   } else {
-    // Dedicated Screenshot: 'sync' — Tab Database, Minimize 5 Tab, Isi Contoh Data (2/Sekolah) & Code.gs v2.21.0
+    // Dedicated Screenshot: 'sync' — Tab Database, Minimize Panel/5 Tab & Code.gs, Isi Contoh Data (2/Sekolah) & Code.gs v2.24.0
     ctx.fillStyle = '#0A2463';
     ctx.font = 'bold 19px sans-serif';
-    ctx.fillText('Tab Database · Minimize 5 Tab, Sinkron 19 Kunci & Code.gs v2.21.0', 28, 88);
+    ctx.fillText('Tab Database · Minimize 5 Tab & Code.gs, Sinkron 24 Kunci & Code.gs v2.24.0', 28, 88);
 
     // Sync & Sample Seed Control Card
     drawRoundedRect(ctx, 28, 102, 904, 106, 12, '#FFFFFF', '#BAE6FD');
@@ -706,7 +706,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
 
     ctx.fillStyle = '#64748B';
     ctx.font = '10.5px sans-serif';
-    ctx.fillText('Sinkron terakhir: 09 Des 2026 · 5 tab (Struktur dapat di-Minimize) + Pengaturan 19 kunci lengkap.', 46, 192);
+    ctx.fillText('Sinkron terakhir: 09 Des 2026 · Panel/5 tab & Code.gs dapat di-Minimize + Pengaturan 24 kunci lengkap.', 46, 192);
 
     // Link Spreadsheet & Link Web App GS Configuration Card
     drawRoundedRect(ctx, 28, 220, 904, 294, 12, '#FFFFFF', '#E2E8F0');
@@ -746,15 +746,15 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText('Simpan Link GS', 798, 359);
 
-    // Blueprint Code.gs v2.21.0 preview footer
+    // Blueprint Code.gs v2.24.0 preview footer
     drawRoundedRect(ctx, 46, 386, 868, 114, 10, '#0F172A');
     ctx.fillStyle = '#38BDF8';
     ctx.font = 'bold 11px monospace';
-    ctx.fillText("google-apps-script/Code.gs (v2.21.0) · const SPREADSHEET_LINK = 'https://docs.google.com/...';", 62, 412);
+    ctx.fillText("google-apps-script/Code.gs (v2.24.0) · const SPREADSHEET_LINK = 'https://docs.google.com/...';", 62, 412);
     ctx.fillStyle = '#CBD5E1';
     ctx.font = '10.5px monospace';
-    ctx.fillText('Sinkron 5 Tab (Minimize/Tampilkan): Data_Alumni (32) + Users (10) + Info_Reuni (13) + Kategori (6) + Pengaturan (19).', 62, 438);
-    ctx.fillText('Simpan Link GS: Auto-Tarik & Keluar · Tarik Data: Tarik Tanpa Keluar · Port Lokal: 9630.', 62, 458);
+    ctx.fillText('Sinkron 5 Tab (Minimize/Tampilkan): Data_Alumni (32) + Users (10) + Info_Reuni (13) + Kategori (6) + Pengaturan (24).', 62, 438);
+    ctx.fillText('Simpan Link GS: Auto-Tarik & Keluar · Tarik Data: Tarik Tanpa Keluar · Port Lokal: 3000.', 62, 458);
     ctx.fillStyle = '#FBBF24';
     ctx.fillText('Tip: Pengaturan Database sebelum login tersedia tersembunyi di Login (klik logo 3x atau Alt+G).', 62, 482);
   }

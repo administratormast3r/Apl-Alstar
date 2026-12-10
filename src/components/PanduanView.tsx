@@ -70,13 +70,13 @@ export function PanduanView({ session }: PanduanViewProps) {
     },
     {
       id: 'koordinator',
-      label: 'Koordinator Angkatan (PIC)',
-      shortDesc: 'Khusus Unit Sekolah & Angkatan, Edit 32 Kolom, Konfirmasi, Usul Agenda (Butuh Acc) & Segarkan/Keluar',
+      label: 'Koordinator Unit / PIC',
+      shortDesc: 'Data Alumni & Konfirmasi Khusus Unit Sekolah (Semua Angkatan), Kelompok Unit, Edit 32 Kolom, Usul Agenda & Segarkan/Keluar',
     },
     {
       id: 'super_admin',
       label: 'Super Admin Sekolah / Yayasan',
-      shortDesc: 'Filter & Bulk Akun, Tukar Pengguna (Login), Edit 32 Kolom, Minimize 5 Tab, Code.gs v2.22.0 & Port 9630',
+      shortDesc: 'Data Alumni Per Unit Sekolah, Filter & Bulk Akun, Tukar Pengguna (Login), Minimize Panel/5 Tab & Code.gs v2.24.0 (24 Kunci)',
     },
   ];
 

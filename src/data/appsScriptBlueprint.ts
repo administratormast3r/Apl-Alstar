@@ -103,9 +103,9 @@ export const SHEETS_BLUEPRINT: {
   {
     tabName: 'Pengaturan',
     description:
-      'Menyimpan seluruh konfigurasi aplikasi hingga detail terkecil (19 kunci): identitas & branding (app_name, app_tagline, app_creator, app_logo_url, app_banner_url), preferensi ekspor kolom PDF A4 (pdf_export_columns), notifikasi email, auto-kirim 10 menit, tema tampilan (theme_mode), tampilan direktori (default_direktori_view), status minimize struktur 5 tab & masing-masing tab (sheets_blueprint_minimized, minimized_sheet_tabs), pengurutan default tabel alumni (alumni_sort_key, alumni_sort_dir), tautan Web App & Spreadsheet, versi script, serta audit sinkronisasi (last_sync_at & last_sync_by).',
+      'Menyimpan seluruh konfigurasi aplikasi hingga detail terkecil (24 kunci): identitas & branding (app_name, app_tagline, app_creator, app_logo_url, app_banner_url), preferensi ekspor kolom PDF A4 (pdf_export_columns), notifikasi email, auto-kirim 10 menit, tema tampilan (theme_mode), tampilan direktori (default_direktori_view), status minimize panel Code.gs, Struktur 5 Tab & Panel Alat Data Alumni (sheets_blueprint_minimized, code_gs_minimized, alumni_tools_minimized, minimized_sheet_tabs), mode tampilan & pengurutan default tabel alumni per Unit Sekolah serta akun pengguna (alumni_view_mode, alumni_sort_key, alumni_sort_dir, users_sort_key, users_sort_dir), tautan Web App & Spreadsheet, versi script, serta audit sinkronisasi (last_sync_at & last_sync_by).',
     columns: [
-      { col: 'A', name: 'setting_key', type: 'String (PK)', example: 'app_name', note: '19 kunci: app_name, app_tagline, app_creator, app_logo_url, app_banner_url, pdf_export_columns, email_notif_enabled, auto_sync_10m, theme_mode, default_direktori_view, sheets_blueprint_minimized, minimized_sheet_tabs, alumni_sort_key, alumni_sort_dir, spreadsheet_url, gas_web_app_url, code_gs_version, last_sync_at, last_sync_by' },
+      { col: 'A', name: 'setting_key', type: 'String (PK)', example: 'app_name', note: '24 kunci: app_name, app_tagline, app_creator, app_logo_url, app_banner_url, pdf_export_columns, email_notif_enabled, auto_sync_10m, theme_mode, default_direktori_view, sheets_blueprint_minimized, code_gs_minimized, alumni_tools_minimized, minimized_sheet_tabs, alumni_view_mode, alumni_sort_key, alumni_sort_dir, users_sort_key, users_sort_dir, spreadsheet_url, gas_web_app_url, code_gs_version, last_sync_at, last_sync_by' },
       { col: 'B', name: 'setting_value', type: 'String', example: 'JEJAK TARKI', note: 'Nilai pengaturan aktif' },
       { col: 'C', name: 'keterangan', type: 'String', example: 'Nama resmi aplikasi', note: 'Deskripsi pengaturan' },
       { col: 'D', name: 'updated_at', type: 'ISO Date', example: '2026-12-09T10:00:00Z', note: 'Waktu pembaruan' },
@@ -135,11 +135,11 @@ export function buildCodeGsSource(customSpreadsheetLink?: string): string {
  * JEJAK TARKI — Google Apps Script Backend API (Web App)
  * Jaringan Sekolah Yayasan Tarakanita
  *
- * Versi Script : 2.21.0 (2026-12-09)
+ * Versi Script : 2.24.0 (2026-12-09)
  * Catatan      : File ini SUDAH LENGKAP dan siap ditempel ke Apps Script.
  *                Menyimpan SELURUH data & pengaturan aplikasi hingga detail terkecil ke 5 tab Spreadsheet:
  *                Data_Alumni, Users, Info_Reuni (13 kolom + status_persetujuan), Kategori_Agenda (6 kolom + status_persetujuan),
- *                dan Pengaturan (19 kunci lengkap termasuk status minimize tab & pengurutan tabel), serta fitur Tukar Pengguna (Login) khusus Super Admin.
+ *                dan Pengaturan (24 kunci lengkap termasuk mode tampilan & pengurutan tabel per Unit Sekolah serta status minimize panel & tab), serta fitur Tukar Pengguna (Login) khusus Super Admin.
  *
  * CARA MENGHUBUNGKAN DATABASE SPREADSHEET & DEPLOY WEB APP:
  * - Langkah 1: Buka Google Spreadsheet database Anda > klik Extensions > Apps Script, tempel seluruh script ini.
@@ -153,7 +153,7 @@ export function buildCodeGsSource(customSpreadsheetLink?: string): string {
  * - Opsional (Standalone): Isi konstanta SPREADSHEET_LINK di bawah hanya jika script tidak dibuat dari dalam Sheets.
  */
 
-const CODE_GS_VERSION = '2.21.0';
+const CODE_GS_VERSION = '2.24.0';
 const CODE_GS_RELEASE_DATE = '2026-12-09';
 const DEFAULT_PDF_COLUMNS_GS = 'no,unit_sekolah,nama_lengkap,angkatan,no_whatsapp,email,kota_domisili,status_studi,status_aktivitas,status_verifikasi';
 const DEFAULT_APP_TAGLINE_GS = 'Sistem Pendataan, Tracer Study & Jejaring Alumni Sekolah Yayasan Tarakanita';
@@ -224,6 +224,46 @@ function normalizeApprovalStatus_(val) {
   const raw = String(val || '').trim();
   if (raw === 'Menunggu Persetujuan' || raw === 'Ditolak' || raw === 'Disetujui') return raw;
   return 'Disetujui';
+}
+
+function isGlobalUnitScope_(unit) {
+  const clean = String(unit || '').trim().toLowerCase();
+  return !clean || clean === 'all' || clean === 'semua sekolah tarakanita';
+}
+
+function isAlumniInScope_(alumni, session) {
+  if (!session || session.role === 'Super Admin') return true;
+  const picUnit = String(session.unit_sekolah || '').trim();
+  const picAngkatan = String(session.angkatan_pic || '').trim();
+  if (!isGlobalUnitScope_(picUnit)) {
+    return String(alumni.unit_sekolah || '').trim().toLowerCase() === picUnit.toLowerCase();
+  }
+  const matchAngkatan = !picAngkatan || picAngkatan.toUpperCase() === 'ALL' || String(alumni.angkatan || '').trim() === picAngkatan;
+  return matchAngkatan;
+}
+
+function isInfoInScope_(info, session, includePublicApproved) {
+  if (!session || session.role === 'Super Admin') return true;
+  const picUnit = String(session.unit_sekolah || '').trim();
+  const picAngkatan = String(session.angkatan_pic || '').trim();
+  const infoUnit = String((info && info.unit_sekolah) || '').trim();
+  const infoTarget = String((info && info.target_angkatan) || '').trim();
+  const isApproved = normalizeApprovalStatus_(info && info.status_persetujuan) === 'Disetujui';
+
+  const hasUnitScope = !isGlobalUnitScope_(picUnit);
+  const unitMatch = !hasUnitScope || infoUnit.toLowerCase() === picUnit.toLowerCase();
+  const angkatanMatch = hasUnitScope || !picAngkatan || picAngkatan.toUpperCase() === 'ALL' || infoTarget === 'Angkatan ' + picAngkatan;
+  if (unitMatch && angkatanMatch) return true;
+
+  if (
+    includePublicApproved &&
+    isApproved &&
+    (!infoTarget || infoTarget === 'Semua Angkatan') &&
+    (isGlobalUnitScope_(infoUnit) || unitMatch)
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function buildAccountDirectory_(usersList) {
@@ -542,17 +582,37 @@ function ensureSettingsSeeded_(ss, props) {
     toUpsert.push({ key: 'sheets_blueprint_minimized', value: 'false', keterangan: 'Status minimize bagian Struktur 5 Tab Google Sheets di tab Database' });
     map['sheets_blueprint_minimized'] = 'false';
   }
+  if (map['code_gs_minimized'] === undefined) {
+    toUpsert.push({ key: 'code_gs_minimized', value: 'false', keterangan: 'Status minimize panel Google Apps Script (Code.gs) Lengkap di tab Database' });
+    map['code_gs_minimized'] = 'false';
+  }
+  if (map['alumni_tools_minimized'] === undefined) {
+    toUpsert.push({ key: 'alumni_tools_minimized', value: 'true', keterangan: 'Status minimize panel Ekspor, Upload Massal & Koordinator di tab Data Alumni' });
+    map['alumni_tools_minimized'] = 'true';
+  }
   if (map['minimized_sheet_tabs'] === undefined) {
     toUpsert.push({ key: 'minimized_sheet_tabs', value: '', keterangan: 'Daftar nama tab pada Struktur 5 Tab Google Sheets yang diminimize' });
     map['minimized_sheet_tabs'] = '';
   }
+  if (map['alumni_view_mode'] === undefined || map['alumni_view_mode'] === '') {
+    toUpsert.push({ key: 'alumni_view_mode', value: 'grouped', keterangan: 'Mode tampilan tabel Data Alumni per Unit Sekolah (grouped / table)' });
+    map['alumni_view_mode'] = 'grouped';
+  }
   if (map['alumni_sort_key'] === undefined || map['alumni_sort_key'] === '') {
-    toUpsert.push({ key: 'alumni_sort_key', value: 'angkatan', keterangan: 'Kolom pengurutan default tabel Data Alumni' });
-    map['alumni_sort_key'] = 'angkatan';
+    toUpsert.push({ key: 'alumni_sort_key', value: 'unit_sekolah', keterangan: 'Kolom pengurutan default tabel Data Alumni' });
+    map['alumni_sort_key'] = 'unit_sekolah';
   }
   if (map['alumni_sort_dir'] === undefined || map['alumni_sort_dir'] === '') {
     toUpsert.push({ key: 'alumni_sort_dir', value: 'asc', keterangan: 'Arah pengurutan default tabel Data Alumni (asc / desc)' });
     map['alumni_sort_dir'] = 'asc';
+  }
+  if (map['users_sort_key'] === undefined || map['users_sort_key'] === '') {
+    toUpsert.push({ key: 'users_sort_key', value: 'role', keterangan: 'Kolom pengurutan default tabel Akun Pengguna' });
+    map['users_sort_key'] = 'role';
+  }
+  if (map['users_sort_dir'] === undefined || map['users_sort_dir'] === '') {
+    toUpsert.push({ key: 'users_sort_dir', value: 'asc', keterangan: 'Arah pengurutan default tabel Akun Pengguna (asc / desc)' });
+    map['users_sort_dir'] = 'asc';
   }
   if (map['gas_web_app_url'] === undefined) {
     const initGasUrl = props.getProperty('GAS_WEB_APP_URL') || '';
@@ -577,16 +637,23 @@ function ensureSettingsSeeded_(ss, props) {
 
   const themeStr = String(map['theme_mode'] || 'light').toLowerCase().trim();
   const viewStr = String(map['default_direktori_view'] || 'grouped').toLowerCase().trim();
+  const alumniViewStr = String(map['alumni_view_mode'] || 'grouped').toLowerCase().trim();
   const sortDirStr = String(map['alumni_sort_dir'] || 'asc').toLowerCase().trim();
+  const userSortDirStr = String(map['users_sort_dir'] || 'asc').toLowerCase().trim();
   return {
     emailNotifEnabled: parseBoolSetting_(map['email_notif_enabled'], true),
     autoSyncEnabled: parseBoolSetting_(map['auto_sync_10m'], true),
     themeMode: themeStr === 'dark' ? 'dark' : 'light',
     defaultDirektoriView: viewStr === 'list' ? 'list' : 'grouped',
     sheetsBlueprintMinimized: parseBoolSetting_(map['sheets_blueprint_minimized'], false),
+    codeGsMinimized: parseBoolSetting_(map['code_gs_minimized'], false),
+    alumniToolsMinimized: parseBoolSetting_(map['alumni_tools_minimized'], true),
     minimizedSheetTabs: String(map['minimized_sheet_tabs'] || ''),
-    alumniSortKey: String(map['alumni_sort_key'] || 'angkatan'),
+    alumniViewMode: alumniViewStr === 'table' ? 'table' : 'grouped',
+    alumniSortKey: String(map['alumni_sort_key'] || 'unit_sekolah'),
     alumniSortDir: sortDirStr === 'desc' ? 'desc' : 'asc',
+    usersSortKey: String(map['users_sort_key'] || 'role'),
+    usersSortDir: userSortDirStr === 'desc' ? 'desc' : 'asc',
     lastSyncAt: map['last_sync_at'] ? String(map['last_sync_at']) : '',
     lastSyncBy: map['last_sync_by'] ? String(map['last_sync_by']) : '',
     gasUrl: map['gas_web_app_url'] ? String(map['gas_web_app_url']) : '',
@@ -751,6 +818,12 @@ function doPost(e) {
       case 'superAdminDeleteUser':
         return jsonResponse_(handleSuperAdminDeleteUser_(body.token, body.user_id));
 
+      case 'superAdminBatchUpdateUsers':
+        return jsonResponse_(handleSuperAdminBatchUpdateUsers_(body.token, body.user_ids || [], body.payload || {}));
+
+      case 'superAdminBatchDeleteUsers':
+        return jsonResponse_(handleSuperAdminBatchDeleteUsers_(body.token, body.user_ids || []));
+
       case 'superAdminSwitchUser':
         return jsonResponse_(handleSuperAdminSwitchUser_(body.token, body.target_user_id));
 
@@ -854,9 +927,14 @@ function handleGetPublicData_() {
     themeMode: settingsState.themeMode,
     defaultDirektoriView: settingsState.defaultDirektoriView,
     sheetsBlueprintMinimized: settingsState.sheetsBlueprintMinimized,
+    codeGsMinimized: settingsState.codeGsMinimized,
+    alumniToolsMinimized: settingsState.alumniToolsMinimized,
     minimizedSheetTabs: settingsState.minimizedSheetTabs,
+    alumniViewMode: settingsState.alumniViewMode,
     alumniSortKey: settingsState.alumniSortKey,
     alumniSortDir: settingsState.alumniSortDir,
+    usersSortKey: settingsState.usersSortKey,
+    usersSortDir: settingsState.usersSortDir,
     lastSyncAt: settingsState.lastSyncAt,
     lastSyncBy: settingsState.lastSyncBy,
     gasUrl: settingsState.gasUrl,
@@ -1199,14 +1277,11 @@ function handleGetAdminDashboard_(token) {
   const isSuperAdmin = session.role === 'Super Admin';
   const filteredAlumni = isSuperAdmin
     ? allAlumni
-    : allAlumni.filter(function (a) { return String(a.angkatan) === String(session.angkatan_pic); });
+    : allAlumni.filter(function (a) { return isAlumniInScope_(a, session); });
 
   const filteredInfo = isSuperAdmin
     ? allInfo
-    : allInfo.filter(function (i) {
-        if (i.target_angkatan === 'Angkatan ' + session.angkatan_pic) return true;
-        return i.target_angkatan === 'Semua Angkatan' && normalizeApprovalStatus_(i.status_persetujuan) === 'Disetujui';
-      });
+    : allInfo.filter(function (i) { return isInfoInScope_(i, session, true); });
 
   const rawUsers = sheetToObjects_(usersSheet);
   const accountDirectory = buildAccountDirectory_(rawUsers);
@@ -1244,9 +1319,14 @@ function handleGetAdminDashboard_(token) {
     themeMode: settingsState.themeMode,
     defaultDirektoriView: settingsState.defaultDirektoriView,
     sheetsBlueprintMinimized: settingsState.sheetsBlueprintMinimized,
+    codeGsMinimized: settingsState.codeGsMinimized,
+    alumniToolsMinimized: settingsState.alumniToolsMinimized,
     minimizedSheetTabs: settingsState.minimizedSheetTabs,
+    alumniViewMode: settingsState.alumniViewMode,
     alumniSortKey: settingsState.alumniSortKey,
     alumniSortDir: settingsState.alumniSortDir,
+    usersSortKey: settingsState.usersSortKey,
+    usersSortDir: settingsState.usersSortDir,
     lastSyncAt: settingsState.lastSyncAt,
     lastSyncBy: settingsState.lastSyncBy,
     gasUrl: settingsState.gasUrl,
@@ -1279,11 +1359,27 @@ function handleAdminUpdateAlumni_(token, payload) {
   }
 
   const existing = rows[idx];
-  if (session.role !== 'Super Admin' && String(existing.angkatan) !== String(session.angkatan_pic)) {
-    return { ok: false, error: 'Akses ditolak: Anda hanya berwenang mengelola Angkatan ' + session.angkatan_pic };
+  if (!isAlumniInScope_(existing, session)) {
+    const scopeLabel = !isGlobalUnitScope_(session.unit_sekolah)
+      ? ('unit ' + session.unit_sekolah)
+      : ((session.angkatan_pic && String(session.angkatan_pic).toUpperCase() !== 'ALL') ? ('Angkatan ' + session.angkatan_pic) : 'cakupan Anda');
+    return { ok: false, error: 'Akses ditolak: Anda hanya berwenang mengelola data alumni ' + scopeLabel };
   }
 
-  const updated = Object.assign({}, existing, payload, {
+  const picUnit = String(session.unit_sekolah || '').trim();
+  const picAng = String(session.angkatan_pic || '').trim();
+  const hasUnitScope = !isGlobalUnitScope_(picUnit);
+  const safePayload = Object.assign({}, payload);
+  if (session.role !== 'Super Admin') {
+    if (hasUnitScope) {
+      safePayload.unit_sekolah = existing.unit_sekolah;
+    } else if (picAng && picAng.toUpperCase() !== 'ALL') {
+      safePayload.angkatan = existing.angkatan;
+      safePayload.tahun_lulus = existing.tahun_lulus;
+    }
+  }
+
+  const updated = Object.assign({}, existing, safePayload, {
     no_whatsapp: preservePhoneInput_(payload.no_whatsapp !== undefined ? payload.no_whatsapp : existing.no_whatsapp),
     updated_at: new Date().toISOString()
   });
@@ -1308,14 +1404,22 @@ function handleAdminSaveInfoReuni_(token, payload) {
   const headers = getSheetHeaders_(sheet, INFO_HEADERS);
   const rows = sheetToObjects_(sheet);
 
-  const targetAngkatan = isSuperAdmin
-    ? (payload.target_angkatan || 'Semua Angkatan')
-    : ('Angkatan ' + session.angkatan_pic);
+  const picUnit = String(session.unit_sekolah || '').trim();
+  const picAng = String(session.angkatan_pic || '').trim();
+  const hasUnitScope = !isGlobalUnitScope_(picUnit);
 
   const isEdit = Boolean(payload.info_id);
   const infoId = isEdit ? payload.info_id : ('INF-' + String(rows.length + 1).padStart(3, '0'));
   const existingIdx = isEdit ? rows.findIndex(function (r) { return r.info_id === infoId; }) : -1;
   const existingRow = existingIdx !== -1 ? rows[existingIdx] : null;
+
+  const targetAngkatan = isSuperAdmin
+    ? (payload.target_angkatan || 'Semua Angkatan')
+    : ((!hasUnitScope && picAng && picAng.toUpperCase() !== 'ALL') ? ('Angkatan ' + picAng) : (payload.target_angkatan || 'Semua Angkatan'));
+
+  const resolvedUnit = isSuperAdmin
+    ? (payload.unit_sekolah !== undefined ? (payload.unit_sekolah || '') : ((existingRow && existingRow.unit_sekolah) || ''))
+    : (hasUnitScope ? picUnit : (payload.unit_sekolah !== undefined ? (payload.unit_sekolah || '') : ((existingRow && existingRow.unit_sekolah) || 'Semua Sekolah Tarakanita')));
 
   const nextApproval = isSuperAdmin
     ? normalizeApprovalStatus_(payload.status_persetujuan || (existingRow && existingRow.status_persetujuan) || 'Disetujui')
@@ -1333,15 +1437,15 @@ function handleAdminSaveInfoReuni_(token, payload) {
     dibuat_oleh: (existingRow && existingRow.dibuat_oleh) ? existingRow.dibuat_oleh : session.nama_lengkap,
     created_at: (existingRow && existingRow.created_at) ? existingRow.created_at : new Date().toISOString(),
     gambar: payload.gambar !== undefined ? (payload.gambar || '') : ((existingRow && existingRow.gambar) || ''),
-    unit_sekolah: payload.unit_sekolah !== undefined ? (payload.unit_sekolah || '') : ((existingRow && existingRow.unit_sekolah) || ''),
+    unit_sekolah: resolvedUnit,
     status_persetujuan: nextApproval
   };
 
   const rowArray = headers.map(function (h) { return record[h] !== undefined ? record[h] : ''; });
 
   if (isEdit && existingIdx !== -1) {
-    if (!isSuperAdmin && existingRow.target_angkatan !== 'Angkatan ' + session.angkatan_pic) {
-      return { ok: false, error: 'Akses ditolak untuk mengubah pengumuman angkatan lain.' };
+    if (!isSuperAdmin && !isInfoInScope_(existingRow, session, false)) {
+      return { ok: false, error: 'Akses ditolak untuk mengubah pengumuman unit sekolah atau angkatan lain.' };
     }
     sheet.getRange(existingIdx + 2, 1, 1, headers.length).setValues([rowArray]);
   } else {
@@ -1409,7 +1513,7 @@ function handleAdminDeleteInfoReuni_(token, infoId) {
   const idx = rows.findIndex(function (r) { return r.info_id === infoId; });
   if (idx === -1) return { ok: false, error: 'Pengumuman tidak ditemukan.' };
 
-  if (session.role !== 'Super Admin' && rows[idx].target_angkatan !== 'Angkatan ' + session.angkatan_pic) {
+  if (session.role !== 'Super Admin' && !isInfoInScope_(rows[idx], session, false)) {
     return { ok: false, error: 'Akses ditolak.' };
   }
 
@@ -1458,7 +1562,7 @@ function handleSuperAdminSaveUser_(token, payload) {
       password_hash: payload.password ? hashPassword_(payload.password) : existing.password_hash,
       role: nextRole,
       unit_sekolah: nextRole === 'Super Admin' ? 'ALL' : String(payload.unit_sekolah || existing.unit_sekolah || 'ALL'),
-      angkatan_pic: nextRole === 'Super Admin' ? 'ALL' : String(payload.angkatan_pic || existing.angkatan_pic),
+      angkatan_pic: nextRole === 'Super Admin' ? 'ALL' : String(payload.angkatan_pic || existing.angkatan_pic || 'ALL'),
       status_akun: payload.status_akun || existing.status_akun,
       last_login: existing.last_login
     };
@@ -1481,7 +1585,7 @@ function handleSuperAdminSaveUser_(token, payload) {
       password_hash: hashPassword_(plainPass),
       role: nextRole,
       unit_sekolah: nextRole === 'Super Admin' ? 'ALL' : String(payload.unit_sekolah || 'ALL'),
-      angkatan_pic: nextRole === 'Super Admin' ? 'ALL' : String(payload.angkatan_pic || '1'),
+      angkatan_pic: nextRole === 'Super Admin' ? 'ALL' : String(payload.angkatan_pic || 'ALL'),
       status_akun: payload.status_akun || 'Aktif',
       last_login: ''
     };
@@ -1527,8 +1631,11 @@ function handleAdminDeleteAlumni_(token, idAlumni) {
   if (idx === -1) return { ok: false, error: 'Data alumni tidak ditemukan.' };
 
   const existing = rows[idx];
-  if (session.role !== 'Super Admin' && String(existing.angkatan) !== String(session.angkatan_pic)) {
-    return { ok: false, error: 'Akses ditolak: Anda hanya berwenang menghapus data Angkatan ' + session.angkatan_pic };
+  if (!isAlumniInScope_(existing, session)) {
+    const scopeLabel = !isGlobalUnitScope_(session.unit_sekolah)
+      ? ('unit ' + session.unit_sekolah)
+      : ((session.angkatan_pic && String(session.angkatan_pic).toUpperCase() !== 'ALL') ? ('Angkatan ' + session.angkatan_pic) : 'cakupan Anda');
+    return { ok: false, error: 'Akses ditolak: Anda hanya berwenang menghapus data alumni ' + scopeLabel };
   }
 
   sheet.deleteRow(idx + 2);
@@ -1551,7 +1658,7 @@ function handleAdminBatchDeleteAlumni_(token, idAlumnis) {
   for (let i = rows.length - 1; i >= 0; i--) {
     const r = rows[i];
     if (toDeleteMap[r.id_alumni]) {
-      if (session.role !== 'Super Admin' && String(r.angkatan) !== String(session.angkatan_pic)) {
+      if (!isAlumniInScope_(r, session)) {
         continue;
       }
       sheet.deleteRow(i + 2);
@@ -1576,6 +1683,7 @@ function handleAdminBatchUpdateAlumni_(token, idAlumnis, patch) {
     targetMap[idAlumnis[k]] = true;
   }
 
+  const picUnit = String(session.unit_sekolah || '').trim();
   const cleanPatch = {};
   const allowedKeys = [
     'unit_sekolah', 'jurusan_sma', 'kota_domisili', 'negara_domisili',
@@ -1583,6 +1691,9 @@ function handleAdminBatchUpdateAlumni_(token, idAlumnis, patch) {
   ];
   for (let a = 0; a < allowedKeys.length; a++) {
     const key = allowedKeys[a];
+    if (session.role !== 'Super Admin' && key === 'unit_sekolah' && !isGlobalUnitScope_(picUnit)) {
+      continue;
+    }
     if (patch[key] !== undefined && String(patch[key]).trim() !== '') {
       cleanPatch[key] = patch[key];
     }
@@ -1593,7 +1704,7 @@ function handleAdminBatchUpdateAlumni_(token, idAlumnis, patch) {
   for (let i = 0; i < rows.length; i++) {
     const existing = rows[i];
     if (!targetMap[existing.id_alumni]) continue;
-    if (session.role !== 'Super Admin' && String(existing.angkatan) !== String(session.angkatan_pic)) {
+    if (!isAlumniInScope_(existing, session)) {
       continue;
     }
 
@@ -1655,7 +1766,7 @@ function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCat
     for (let j = 0; j < alumniInput.length; j++) {
       const item = alumniInput[j];
       if (!item || !item.nama_lengkap || !item.angkatan) continue;
-      if (session.role !== 'Super Admin' && String(item.angkatan) !== String(session.angkatan_pic)) {
+      if (!isAlumniInScope_(item, session)) {
         continue;
       }
 
@@ -1718,7 +1829,7 @@ function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCat
       for (let n = 0; n < infoInput.length; n++) {
         const inf = infoInput[n];
         if (!inf || !inf.judul) continue;
-        if (session.role !== 'Super Admin' && inf.target_angkatan !== ('Angkatan ' + session.angkatan_pic)) {
+        if (!isInfoInScope_(inf, session, false)) {
           continue;
         }
         const infoId = inf.info_id || ('INF-' + String(infoMatrix.length + 1).padStart(3, '0'));
@@ -1780,7 +1891,7 @@ function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCat
             email: em,
             role: nextRole,
             unit_sekolah: nextRole === 'Super Admin' ? 'ALL' : String(u.unit_sekolah || prevU.unit_sekolah || 'ALL'),
-            angkatan_pic: nextRole === 'Super Admin' ? 'ALL' : String(u.angkatan_pic || prevU.angkatan_pic || '1'),
+            angkatan_pic: nextRole === 'Super Admin' ? 'ALL' : String(u.angkatan_pic || prevU.angkatan_pic || 'ALL'),
             status_akun: u.status_akun || prevU.status_akun || 'Aktif',
             last_login: u.last_login || prevU.last_login || '',
             password: rawPass !== '' ? rawPass : (prevU.password !== undefined ? prevU.password : ''),
@@ -1799,7 +1910,7 @@ function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCat
             password_hash: finalHash,
             role: nextRole,
             unit_sekolah: nextRole === 'Super Admin' ? 'ALL' : String(u.unit_sekolah || 'ALL'),
-            angkatan_pic: nextRole === 'Super Admin' ? 'ALL' : String(u.angkatan_pic || '1'),
+            angkatan_pic: nextRole === 'Super Admin' ? 'ALL' : String(u.angkatan_pic || 'ALL'),
             status_akun: u.status_akun || 'Aktif',
             last_login: u.last_login || ''
           };
@@ -1893,17 +2004,34 @@ function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCat
         const isMin = settingsInput.sheetsBlueprintMinimized === true || String(settingsInput.sheetsBlueprintMinimized).toLowerCase() === 'true';
         settingsBatch.push({ key: 'sheets_blueprint_minimized', value: isMin ? 'true' : 'false', keterangan: 'Status minimize bagian Struktur 5 Tab Google Sheets di tab Database' });
       }
+      if (settingsInput.codeGsMinimized !== undefined) {
+        const isCodeMin = settingsInput.codeGsMinimized === true || String(settingsInput.codeGsMinimized).toLowerCase() === 'true';
+        settingsBatch.push({ key: 'code_gs_minimized', value: isCodeMin ? 'true' : 'false', keterangan: 'Status minimize panel Google Apps Script (Code.gs) Lengkap di tab Database' });
+      }
+      if (settingsInput.alumniToolsMinimized !== undefined) {
+        const isToolsMin = settingsInput.alumniToolsMinimized === true || String(settingsInput.alumniToolsMinimized).toLowerCase() === 'true';
+        settingsBatch.push({ key: 'alumni_tools_minimized', value: isToolsMin ? 'true' : 'false', keterangan: 'Status minimize panel Ekspor, Upload Massal & Koordinator di tab Data Alumni' });
+      }
       if (settingsInput.minimizedSheetTabs !== undefined) {
         const tabsVal = Array.isArray(settingsInput.minimizedSheetTabs)
           ? settingsInput.minimizedSheetTabs.join(',')
           : String(settingsInput.minimizedSheetTabs || '').trim();
         settingsBatch.push({ key: 'minimized_sheet_tabs', value: tabsVal, keterangan: 'Daftar nama tab pada Struktur 5 Tab Google Sheets yang diminimize' });
       }
+      if (settingsInput.alumniViewMode === 'grouped' || settingsInput.alumniViewMode === 'table') {
+        settingsBatch.push({ key: 'alumni_view_mode', value: settingsInput.alumniViewMode, keterangan: 'Mode tampilan tabel Data Alumni per Unit Sekolah (grouped / table)' });
+      }
       if (settingsInput.alumniSortKey !== undefined && String(settingsInput.alumniSortKey).trim() !== '') {
         settingsBatch.push({ key: 'alumni_sort_key', value: String(settingsInput.alumniSortKey).trim(), keterangan: 'Kolom pengurutan default tabel Data Alumni' });
       }
       if (settingsInput.alumniSortDir === 'asc' || settingsInput.alumniSortDir === 'desc') {
         settingsBatch.push({ key: 'alumni_sort_dir', value: settingsInput.alumniSortDir, keterangan: 'Arah pengurutan default tabel Data Alumni (asc / desc)' });
+      }
+      if (settingsInput.usersSortKey !== undefined && String(settingsInput.usersSortKey).trim() !== '') {
+        settingsBatch.push({ key: 'users_sort_key', value: String(settingsInput.usersSortKey).trim(), keterangan: 'Kolom pengurutan default tabel Akun Pengguna' });
+      }
+      if (settingsInput.usersSortDir === 'asc' || settingsInput.usersSortDir === 'desc') {
+        settingsBatch.push({ key: 'users_sort_dir', value: settingsInput.usersSortDir, keterangan: 'Arah pengurutan default tabel Akun Pengguna (asc / desc)' });
       }
     }
     upsertSettingsBatch_(ss, settingsBatch);
@@ -2150,14 +2278,31 @@ function handleAdminSetSettings_(token, settings) {
       const isMin = settings.sheets_blueprint_minimized === true || String(settings.sheets_blueprint_minimized).toLowerCase() === 'true';
       entries.push({ key: 'sheets_blueprint_minimized', value: isMin ? 'true' : 'false', keterangan: 'Status minimize bagian Struktur 5 Tab Google Sheets di tab Database' });
     }
+    if (settings.code_gs_minimized !== undefined) {
+      const isCodeMin = settings.code_gs_minimized === true || String(settings.code_gs_minimized).toLowerCase() === 'true';
+      entries.push({ key: 'code_gs_minimized', value: isCodeMin ? 'true' : 'false', keterangan: 'Status minimize panel Google Apps Script (Code.gs) Lengkap di tab Database' });
+    }
+    if (settings.alumni_tools_minimized !== undefined) {
+      const isToolsMin = settings.alumni_tools_minimized === true || String(settings.alumni_tools_minimized).toLowerCase() === 'true';
+      entries.push({ key: 'alumni_tools_minimized', value: isToolsMin ? 'true' : 'false', keterangan: 'Status minimize panel Ekspor, Upload Massal & Koordinator di tab Data Alumni' });
+    }
     if (settings.minimized_sheet_tabs !== undefined) {
       entries.push({ key: 'minimized_sheet_tabs', value: String(settings.minimized_sheet_tabs || '').trim(), keterangan: 'Daftar nama tab pada Struktur 5 Tab Google Sheets yang diminimize' });
+    }
+    if (settings.alumni_view_mode === 'grouped' || settings.alumni_view_mode === 'table') {
+      entries.push({ key: 'alumni_view_mode', value: settings.alumni_view_mode, keterangan: 'Mode tampilan tabel Data Alumni per Unit Sekolah (grouped / table)' });
     }
     if (settings.alumni_sort_key !== undefined && String(settings.alumni_sort_key).trim() !== '') {
       entries.push({ key: 'alumni_sort_key', value: String(settings.alumni_sort_key).trim(), keterangan: 'Kolom pengurutan default tabel Data Alumni' });
     }
     if (settings.alumni_sort_dir === 'asc' || settings.alumni_sort_dir === 'desc') {
       entries.push({ key: 'alumni_sort_dir', value: settings.alumni_sort_dir, keterangan: 'Arah pengurutan default tabel Data Alumni (asc / desc)' });
+    }
+    if (settings.users_sort_key !== undefined && String(settings.users_sort_key).trim() !== '') {
+      entries.push({ key: 'users_sort_key', value: String(settings.users_sort_key).trim(), keterangan: 'Kolom pengurutan default tabel Akun Pengguna' });
+    }
+    if (settings.users_sort_dir === 'asc' || settings.users_sort_dir === 'desc') {
+      entries.push({ key: 'users_sort_dir', value: settings.users_sort_dir, keterangan: 'Arah pengurutan default tabel Akun Pengguna (asc / desc)' });
     }
   }
   if (entries.length > 0) {
@@ -2194,6 +2339,81 @@ function handleSuperAdminDeleteUser_(token, userId) {
 
   sheet.deleteRow(idx + 2);
   return { ok: true };
+}
+
+function handleSuperAdminBatchUpdateUsers_(token, userIds, patch) {
+  const session = verifyToken_(token);
+  if (session.role !== 'Super Admin') {
+    return { ok: false, error: 'Hanya Super Admin yang berwenang melakukan update massal akun.' };
+  }
+  if (!Array.isArray(userIds) || userIds.length === 0) return { ok: true, updatedCount: 0 };
+
+  const ss = getSpreadsheet_();
+  const sheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.USERS, USER_HEADERS);
+  const headers = getSheetHeaders_(sheet, USER_HEADERS);
+  const rows = sheetToObjects_(sheet);
+  const targetMap = {};
+  for (let k = 0; k < userIds.length; k++) {
+    targetMap[userIds[k]] = true;
+  }
+
+  let updatedCount = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const existing = rows[i];
+    if (!targetMap[existing.user_id]) continue;
+    const nextRole = patch.role !== undefined ? patch.role : existing.role;
+    const updated = Object.assign({}, existing);
+    if (patch.role !== undefined) updated.role = patch.role;
+    if (patch.unit_sekolah !== undefined) updated.unit_sekolah = nextRole === 'Super Admin' ? 'ALL' : patch.unit_sekolah;
+    if (patch.angkatan_pic !== undefined) updated.angkatan_pic = nextRole === 'Super Admin' ? 'ALL' : String(patch.angkatan_pic);
+    if (patch.status_akun !== undefined) updated.status_akun = patch.status_akun;
+    const rowArray = headers.map(function (h) { return updated[h] !== undefined ? updated[h] : ''; });
+    sheet.getRange(i + 2, 1, 1, headers.length).setValues([rowArray]);
+    updatedCount++;
+  }
+  return { ok: true, updatedCount: updatedCount };
+}
+
+function handleSuperAdminBatchDeleteUsers_(token, userIds) {
+  const session = verifyToken_(token);
+  if (session.role !== 'Super Admin') {
+    return { ok: false, error: 'Hanya Super Admin yang berwenang menghapus massal akun.' };
+  }
+  if (!Array.isArray(userIds) || userIds.length === 0) return { ok: true, deletedCount: 0 };
+
+  const ss = getSpreadsheet_();
+  const sheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.USERS, USER_HEADERS);
+  const rows = sheetToObjects_(sheet);
+
+  const targetMap = {};
+  for (let k = 0; k < userIds.length; k++) {
+    targetMap[userIds[k]] = true;
+  }
+  targetMap[session.user_id] = false;
+
+  const activeSuperAdmins = rows.filter(function (u) {
+    return u.role === 'Super Admin' && u.status_akun === 'Aktif';
+  });
+  const idsToDelete = rows
+    .filter(function (u) { return targetMap[u.user_id]; })
+    .map(function (u) { return u.user_id; });
+
+  const remainingSuperAdmins = activeSuperAdmins.filter(function (u) {
+    return idsToDelete.indexOf(u.user_id) === -1;
+  });
+  if (remainingSuperAdmins.length === 0) {
+    return { ok: false, error: 'Minimal harus tersisa satu akun Super Admin aktif.' };
+  }
+
+  let deletedCount = 0;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const r = rows[i];
+    if (targetMap[r.user_id]) {
+      sheet.deleteRow(i + 2);
+      deletedCount++;
+    }
+  }
+  return { ok: true, deletedCount: deletedCount };
 }
 
 function handleSuperAdminSwitchUser_(token, targetUserId) {
@@ -2296,7 +2516,7 @@ function handleAdminGenerateAlumniUsers_(token, incomingAlumni) {
       const alum = alumniInput[j];
       if (!alum) continue;
 
-      if (!isSuperAdmin && String(alum.angkatan || '') !== String(session.angkatan_pic || '')) {
+      if (!isSuperAdmin && !isAlumniInScope_(alum, session)) {
         skippedScopeCount++;
         continue;
       }
@@ -2320,8 +2540,8 @@ function handleAdminGenerateAlumniUsers_(token, incomingAlumni) {
         password: defaultPass,
         password_hash: defaultHash,
         role: 'Koordinator Angkatan',
-        unit_sekolah: String(alum.unit_sekolah || 'SMA Tarakanita Citra Raya'),
-        angkatan_pic: String(alum.angkatan || '1'),
+        unit_sekolah: !isGlobalUnitScope_(alum.unit_sekolah) ? String(alum.unit_sekolah).trim() : 'SMA Tarakanita Citra Raya',
+        angkatan_pic: 'ALL',
         status_akun: 'Aktif',
         last_login: ''
       };
@@ -2382,7 +2602,7 @@ function handleAdminGenerateAlumniUsers_(token, incomingAlumni) {
             password: u.password !== undefined ? String(u.password) : '',
             role: u.role,
             unit_sekolah: u.unit_sekolah || 'ALL',
-            angkatan_pic: String(u.angkatan_pic || '1'),
+            angkatan_pic: String(u.angkatan_pic || 'ALL'),
             status_akun: u.status_akun || 'Aktif',
             last_login: u.last_login || ''
           };

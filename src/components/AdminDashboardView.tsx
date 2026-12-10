@@ -4,6 +4,7 @@ import {
   ArrowUpDown,
   Bell,
   BellOff,
+  Building2,
   Check,
   CheckCheck,
   CheckCircle2,
@@ -27,7 +28,9 @@ import {
   HardDriveDownload,
   Image,
   KeyRound,
+  Layers,
   Link2,
+  List,
   Loader2,
   LogIn,
   LogOut,
@@ -93,7 +96,10 @@ import {
   formatSpreadsheetOpenUrl,
   getAgendaCategories,
   getAlumniSortLocal,
+  getAlumniToolsMinimizedLocal,
+  getAlumniViewModeLocal,
   getAutoSyncEnabled,
+  getCodeGsMinimizedLocal,
   getCustomAgendaCategories,
   getDirektoriGroupByUnit,
   getEmailNotifEnabled,
@@ -106,12 +112,19 @@ import {
   getSpreadsheetUrl,
   getStoredSession,
   getThemeModeLocal,
+  getUsersSortLocal,
+  isAlumniInUserScope,
+  isGlobalUnitScope,
+  isInfoInUserScope,
   linkSpreadsheetToGas,
   normalizePhone,
   parseDatabaseBackupJson,
   resetDemoDatabase,
   restoreDatabaseBackupJson,
   setAlumniSortLocal,
+  setAlumniToolsMinimizedLocal,
+  setAlumniViewModeLocal,
+  setCodeGsMinimizedLocal,
   setGasUrl,
   setLastSyncBy,
   setMinimizedSheetTabsLocal,
@@ -119,6 +132,7 @@ import {
   setSheetsBlueprintMinimizedLocal,
   setSpreadsheetUrl,
   setStoredSession,
+  setUsersSortLocal,
   superAdminDeleteUser,
   superAdminBatchUpdateUsers,
   superAdminBatchDeleteUsers,
@@ -139,6 +153,7 @@ import {
   KategoriInfoReuni,
   StatusPersetujuan,
   UserRole,
+  normalizeUserRole,
 } from '../types/alumni';
 import {
   exportAlumniToExcel,
@@ -155,6 +170,7 @@ import {
 const TABLE_PAGE_SIZE = 10;
 
 type AlumniSortKey =
+  | 'unit_sekolah'
   | 'nama_lengkap'
   | 'angkatan'
   | 'nama_kampus'
@@ -185,6 +201,15 @@ export function AdminDashboardView({
   onRequireDatabaseAuth,
 }: AdminDashboardViewProps) {
   const isSuperAdmin = session.user.role === 'Super Admin';
+  const userUnitScope = String(session.user.unit_sekolah || '').trim();
+  const userAngkatanScope = String(session.user.angkatan_pic || '').trim();
+  const hasUnitRestriction = !isSuperAdmin && !isGlobalUnitScope(userUnitScope);
+  const hasAngkatanRestriction = false;
+  const koordinatorScopeLabel = useMemo(() => {
+    if (isSuperAdmin) return 'Seluruh Unit Sekolah & Angkatan';
+    if (hasUnitRestriction) return `${userUnitScope} (Semua Angkatan)`;
+    return 'Semua Unit Sekolah & Angkatan';
+  }, [isSuperAdmin, hasUnitRestriction, userUnitScope]);
 
   const {
     appName,
@@ -265,8 +290,10 @@ export function AdminDashboardView({
   }>({
     judul: '',
     kategori: 'Reuni Angkatan',
-    unit_sekolah: '',
-    target_angkatan: isSuperAdmin ? 'Semua Angkatan' : `Angkatan ${session.user.angkatan_pic}`,
+    unit_sekolah: hasUnitRestriction ? userUnitScope : '',
+    target_angkatan: hasAngkatanRestriction
+      ? `Angkatan ${userAngkatanScope}`
+      : 'Semua Angkatan',
     tanggal_acara: '',
     waktu_lokasi: '',
     ringkasan: '',
@@ -289,9 +316,9 @@ export function AdminDashboardView({
     nama_lengkap: '',
     email: '',
     password: '',
-    role: 'Koordinator Angkatan',
-    unit_sekolah: 'ALL',
-    angkatan_pic: '1',
+    role: 'Koordinator Alumni Sekolah',
+    unit_sekolah: TARAKANITA_SCHOOL_UNITS[0] || 'SMA Tarakanita Citra Raya',
+    angkatan_pic: 'ALL',
     status_akun: 'Aktif',
   });
 
@@ -340,23 +367,31 @@ export function AdminDashboardView({
     kota_domisili: '',
   });
 
-  // Table Sorting, Minimize & Pagination States (max 10 rows per page)
+  // Table Sorting, View Mode, Minimize & Pagination States (max 10 rows per page)
   const [alumniSort, setAlumniSort] = useState<{ key: AlumniSortKey; dir: 'asc' | 'desc' }>(() =>
     getAlumniSortLocal()
+  );
+  const [alumniViewMode, setAlumniViewMode] = useState<'grouped' | 'table'>(() =>
+    getAlumniViewModeLocal()
   );
   const [alumniPage, setAlumniPage] = useState(1);
 
   const [sheetsBlueprintMinimized, setSheetsBlueprintMinimized] = useState<boolean>(() =>
     getSheetsBlueprintMinimizedLocal()
   );
+  const [codeGsMinimized, setCodeGsMinimized] = useState<boolean>(() =>
+    getCodeGsMinimizedLocal()
+  );
   const [minimizedSheetTabs, setMinimizedSheetTabs] = useState<Record<string, boolean>>(() =>
     getMinimizedSheetTabsLocal()
   );
+  const [alumniToolsMinimized, setAlumniToolsMinimized] = useState<boolean>(() =>
+    getAlumniToolsMinimizedLocal()
+  );
 
-  const [usersSort, setUsersSort] = useState<{ key: UserSortKey; dir: 'asc' | 'desc' }>({
-    key: 'nama_lengkap',
-    dir: 'asc',
-  });
+  const [usersSort, setUsersSort] = useState<{ key: UserSortKey; dir: 'asc' | 'desc' }>(() =>
+    getUsersSortLocal()
+  );
   const [usersPage, setUsersPage] = useState(1);
 
   // Users Table Filter & Bulk States
@@ -375,16 +410,39 @@ export function AdminDashboardView({
     angkatan_pic: string;
     status_akun: 'Aktif' | 'Nonaktif';
   }>({
-    role: 'Koordinator Angkatan',
-    unit_sekolah: 'ALL',
-    angkatan_pic: '1',
+    role: 'Koordinator Alumni Sekolah',
+    unit_sekolah: TARAKANITA_SCHOOL_UNITS[0] || 'SMA Tarakanita Citra Raya',
+    angkatan_pic: 'ALL',
     status_akun: 'Aktif',
   });
+
+  const [usersViewMode, setUsersViewMode] = useState<'grouped' | 'table'>('grouped');
+
+  const compareUserUnitOrder = useCallback((aUnitRaw?: string, bUnitRaw?: string) => {
+    const aUnit = String(aUnitRaw || 'ALL').trim() || 'ALL';
+    const bUnit = String(bUnitRaw || 'ALL').trim() || 'ALL';
+    if (aUnit === 'ALL' && bUnit !== 'ALL') return -1;
+    if (bUnit === 'ALL' && aUnit !== 'ALL') return 1;
+    const unitList = TARAKANITA_SCHOOL_UNITS as readonly string[];
+    const idxA = unitList.indexOf(aUnit);
+    const idxB = unitList.indexOf(bUnit);
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    return aUnit.localeCompare(bUnit, 'id');
+  }, []);
 
   const sortedUsers = useMemo(() => {
     const list = [...usersList];
     const dir = usersSort.dir === 'asc' ? 1 : -1;
     list.sort((a, b) => {
+      if (usersViewMode === 'grouped' || usersSort.key === 'unit_sekolah') {
+        const unitDiff = compareUserUnitOrder(a.unit_sekolah, b.unit_sekolah);
+        if (unitDiff !== 0) return unitDiff * (usersSort.key === 'unit_sekolah' ? dir : 1);
+        if (usersSort.key === 'unit_sekolah') {
+          return (a.nama_lengkap || '').localeCompare(b.nama_lengkap || '', 'id');
+        }
+      }
       if (usersSort.key === 'angkatan_pic') {
         if (a.angkatan_pic === 'ALL' && b.angkatan_pic !== 'ALL') return -1 * dir;
         if (b.angkatan_pic === 'ALL' && a.angkatan_pic !== 'ALL') return 1 * dir;
@@ -392,23 +450,23 @@ export function AdminDashboardView({
         const bNum = Number(b.angkatan_pic);
         if (!Number.isNaN(aNum) && !Number.isNaN(bNum)) return (aNum - bNum) * dir;
       }
-      if (usersSort.key === 'unit_sekolah') {
-        const aUnit = String(a.unit_sekolah || 'ALL');
-        const bUnit = String(b.unit_sekolah || 'ALL');
-        return aUnit.localeCompare(bUnit, 'id') * dir;
-      }
       const aStr = String(a[usersSort.key] || '');
       const bStr = String(b[usersSort.key] || '');
       return aStr.localeCompare(bStr, 'id') * dir;
     });
     return list;
-  }, [usersList, usersSort]);
+  }, [usersList, usersSort, usersViewMode, compareUserUnitOrder]);
 
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
     return sortedUsers.filter((u) => {
-      if (userRoleFilter !== 'ALL' && u.role !== userRoleFilter) return false;
-      if (userSchoolFilter !== 'ALL' && u.unit_sekolah !== userSchoolFilter && u.unit_sekolah !== 'ALL') return false;
+      if (userRoleFilter !== 'ALL' && normalizeUserRole(u.role) !== userRoleFilter) return false;
+      const normalizedUnit = String(u.unit_sekolah || 'ALL').trim() || 'ALL';
+      if (userSchoolFilter === 'ONLY_ALL') {
+        if (normalizedUnit !== 'ALL') return false;
+      } else if (userSchoolFilter !== 'ALL') {
+        if (normalizedUnit !== userSchoolFilter) return false;
+      }
       if (userStatusFilter !== 'ALL' && u.status_akun !== userStatusFilter) return false;
       if (!q) return true;
       return `${u.nama_lengkap} ${u.email} ${u.unit_sekolah} ${u.angkatan_pic}`.toLowerCase().includes(q);
@@ -421,6 +479,37 @@ export function AdminDashboardView({
     () => filteredUsers.slice((safeUsersPage - 1) * TABLE_PAGE_SIZE, safeUsersPage * TABLE_PAGE_SIZE),
     [filteredUsers, safeUsersPage]
   );
+
+  const userUnitSummaryChips = useMemo(() => {
+    const statsMap = new Map<string, number>();
+    filteredUsers.forEach((u) => {
+      const unit = String(u.unit_sekolah || 'ALL').trim() || 'ALL';
+      statsMap.set(unit, (statsMap.get(unit) || 0) + 1);
+    });
+    const orderedUnits = Array.from(
+      new Set([
+        'ALL',
+        ...TARAKANITA_SCHOOL_UNITS.filter((u) => statsMap.has(u)),
+        ...Array.from(statsMap.keys()).filter((u) => u !== 'ALL'),
+      ])
+    );
+    return orderedUnits.map((unit) => ({
+      unit,
+      total: statsMap.get(unit) || 0,
+    }));
+  }, [filteredUsers]);
+
+  const userGroupStatsMap = useMemo(() => {
+    const map = new Map<string, { total: number; ids: string[] }>();
+    paginatedUsers.forEach((u) => {
+      const unit = String(u.unit_sekolah || 'ALL').trim() || 'ALL';
+      const entry = map.get(unit) || { total: 0, ids: [] };
+      entry.total += 1;
+      entry.ids.push(u.user_id);
+      map.set(unit, entry);
+    });
+    return map;
+  }, [paginatedUsers]);
 
   useEffect(() => {
     setUsersPage(1);
@@ -547,6 +636,12 @@ export function AdminDashboardView({
       if (typeof data.sheetsBlueprintMinimized === 'boolean') {
         setSheetsBlueprintMinimized(data.sheetsBlueprintMinimized);
       }
+      if (typeof data.codeGsMinimized === 'boolean') {
+        setCodeGsMinimized(data.codeGsMinimized);
+      }
+      if (typeof data.alumniToolsMinimized === 'boolean') {
+        setAlumniToolsMinimized(data.alumniToolsMinimized);
+      }
       if (data.minimizedSheetTabs) {
         setMinimizedSheetTabs(data.minimizedSheetTabs);
       }
@@ -554,6 +649,15 @@ export function AdminDashboardView({
         setAlumniSort((prev) => ({
           key: data.alumniSortKey || prev.key,
           dir: data.alumniSortDir || prev.dir,
+        }));
+      }
+      if (data.alumniViewMode === 'grouped' || data.alumniViewMode === 'table') {
+        setAlumniViewMode(data.alumniViewMode);
+      }
+      if (data.usersSortKey || data.usersSortDir) {
+        setUsersSort((prev) => ({
+          key: (data.usersSortKey as UserSortKey) || prev.key,
+          dir: data.usersSortDir || prev.dir,
         }));
       }
       if (data.spreadsheetUrl) {
@@ -624,14 +728,8 @@ export function AdminDashboardView({
 
   const scopedAlumniList = useMemo(() => {
     if (isSuperAdmin) return alumniList;
-    const picUnit = String(session.user.unit_sekolah || '').trim();
-    const picAngkatan = String(session.user.angkatan_pic || '').trim();
-    return alumniList.filter((a) => {
-      const matchUnit = !picUnit || picUnit === 'ALL' || a.unit_sekolah === picUnit;
-      const matchAngkatan = !picAngkatan || picAngkatan === 'ALL' || String(a.angkatan) === picAngkatan;
-      return matchUnit && matchAngkatan;
-    });
-  }, [alumniList, isSuperAdmin, session.user.unit_sekolah, session.user.angkatan_pic]);
+    return alumniList.filter((a) => isAlumniInUserScope(a, session.user));
+  }, [alumniList, isSuperAdmin, session.user]);
 
   const accountByEmailMap = useMemo(() => {
     const map = new Map<string, AccountDirectoryEntry>();
@@ -679,8 +777,14 @@ export function AdminDashboardView({
   const filteredAlumni = useMemo(() => {
     const q = search.trim().toLowerCase();
     return scopedAlumniList.filter((a) => {
-      if (filterSekolah !== 'ALL' && a.unit_sekolah !== filterSekolah) return false;
-      if (isSuperAdmin && filterAngkatan !== 'ALL' && String(a.angkatan) !== filterAngkatan) {
+      if (hasUnitRestriction) {
+        if (String(a.unit_sekolah || '').trim().toLowerCase() !== userUnitScope.toLowerCase()) {
+          return false;
+        }
+      } else if (filterSekolah !== 'ALL' && a.unit_sekolah !== filterSekolah) {
+        return false;
+      }
+      if (filterAngkatan !== 'ALL' && String(a.angkatan) !== filterAngkatan) {
         return false;
       }
       if (filterKampus !== 'ALL' && a.nama_kampus !== filterKampus) return false;
@@ -701,38 +805,146 @@ export function AdminDashboardView({
   }, [
     scopedAlumniList,
     search,
+    hasUnitRestriction,
+    userUnitScope,
     filterSekolah,
-    isSuperAdmin,
     filterAngkatan,
     filterKampus,
     filterStatus,
   ]);
 
+  const compareUnitOrder = useCallback((aUnitRaw?: string, bUnitRaw?: string) => {
+    const aUnit = String(aUnitRaw || 'SMA Tarakanita Citra Raya').trim();
+    const bUnit = String(bUnitRaw || 'SMA Tarakanita Citra Raya').trim();
+    const unitList = TARAKANITA_SCHOOL_UNITS as readonly string[];
+    const idxA = unitList.indexOf(aUnit);
+    const idxB = unitList.indexOf(bUnit);
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    return aUnit.localeCompare(bUnit, 'id');
+  }, []);
+
+  const unitSummaryChips = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const baseWithoutUnit = scopedAlumniList.filter((a) => {
+      if (filterAngkatan !== 'ALL' && String(a.angkatan) !== filterAngkatan) {
+        return false;
+      }
+      if (filterKampus !== 'ALL' && a.nama_kampus !== filterKampus) return false;
+      if (filterStatus !== 'ALL' && a.status_verifikasi !== filterStatus) return false;
+      if (!q) return true;
+      return [
+        a.nama_lengkap,
+        a.unit_sekolah,
+        a.email,
+        a.kota_domisili,
+        a.nama_kampus,
+        a.nama_perusahaan,
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+
+    const statsMap = new Map<string, { total: number; verified: number; pending: number }>();
+    baseWithoutUnit.forEach((a) => {
+      const unit = String(a.unit_sekolah || 'SMA Tarakanita Citra Raya').trim();
+      const cur = statsMap.get(unit) || { total: 0, verified: 0, pending: 0 };
+      cur.total += 1;
+      if (a.status_verifikasi === 'Terverifikasi') cur.verified += 1;
+      else cur.pending += 1;
+      statsMap.set(unit, cur);
+    });
+
+    const orderedUnits = Array.from(
+      new Set([
+        ...TARAKANITA_SCHOOL_UNITS.filter((u) => statsMap.has(u)),
+        ...Array.from(statsMap.keys()),
+      ])
+    ).sort((a, b) => compareUnitOrder(a, b));
+
+    return {
+      totalAllUnits: baseWithoutUnit.length,
+      units: orderedUnits.map((unit) => ({
+        unit,
+        ...(statsMap.get(unit) || { total: 0, verified: 0, pending: 0 }),
+      })),
+    };
+  }, [
+    scopedAlumniList,
+    search,
+    filterAngkatan,
+    filterKampus,
+    filterStatus,
+    compareUnitOrder,
+  ]);
+
   const sortedAlumni = useMemo(() => {
     const list = [...filteredAlumni];
     const dir = alumniSort.dir === 'asc' ? 1 : -1;
-    list.sort((a, b) => {
-      if (alumniSort.key === 'angkatan') {
-        const diff = (Number(a.angkatan) || 0) - (Number(b.angkatan) || 0);
-        if (diff !== 0) return diff * dir;
-        return (a.nama_lengkap || '').localeCompare(b.nama_lengkap || '', 'id') * dir;
+
+    const compareByKey = (a: AlumniRecord, b: AlumniRecord, key: AlumniSortKey, sortDir: number) => {
+      if (key === 'unit_sekolah') {
+        const unitDiff = compareUnitOrder(a.unit_sekolah, b.unit_sekolah);
+        if (unitDiff !== 0) return unitDiff * sortDir;
+        const angDiff = (Number(a.angkatan) || 0) - (Number(b.angkatan) || 0);
+        if (angDiff !== 0) return angDiff;
+        return (a.nama_lengkap || '').localeCompare(b.nama_lengkap || '', 'id');
       }
-      if (alumniSort.key === 'nama_kampus') {
+      if (key === 'angkatan') {
+        const diff = (Number(a.angkatan) || 0) - (Number(b.angkatan) || 0);
+        if (diff !== 0) return diff * sortDir;
+        return (a.nama_lengkap || '').localeCompare(b.nama_lengkap || '', 'id') * sortDir;
+      }
+      if (key === 'nama_kampus') {
         const aVal = `${a.status_studi || ''} ${a.nama_kampus || ''}`.trim();
         const bVal = `${b.status_studi || ''} ${b.nama_kampus || ''}`.trim();
-        return aVal.localeCompare(bVal, 'id') * dir;
+        return aVal.localeCompare(bVal, 'id') * sortDir;
       }
-      if (alumniSort.key === 'status_aktivitas') {
+      if (key === 'status_aktivitas') {
         const aVal = `${a.status_aktivitas || ''} ${a.nama_perusahaan || ''} ${a.kota_domisili || ''}`.trim();
         const bVal = `${b.status_aktivitas || ''} ${b.nama_perusahaan || ''} ${b.kota_domisili || ''}`.trim();
-        return aVal.localeCompare(bVal, 'id') * dir;
+        return aVal.localeCompare(bVal, 'id') * sortDir;
       }
-      const aStr = String(a[alumniSort.key] || '');
-      const bStr = String(b[alumniSort.key] || '');
-      return aStr.localeCompare(bStr, 'id') * dir;
+      const aStr = String(a[key] || '');
+      const bStr = String(b[key] || '');
+      return aStr.localeCompare(bStr, 'id') * sortDir;
+    };
+
+    list.sort((a, b) => {
+      if (alumniViewMode === 'grouped') {
+        const unitDir = alumniSort.key === 'unit_sekolah' ? dir : 1;
+        const unitDiff = compareUnitOrder(a.unit_sekolah, b.unit_sekolah);
+        if (unitDiff !== 0) return unitDiff * unitDir;
+        if (alumniSort.key === 'unit_sekolah') {
+          const angDiff = (Number(a.angkatan) || 0) - (Number(b.angkatan) || 0);
+          if (angDiff !== 0) return angDiff;
+          return (a.nama_lengkap || '').localeCompare(b.nama_lengkap || '', 'id');
+        }
+        return compareByKey(a, b, alumniSort.key, dir);
+      }
+      return compareByKey(a, b, alumniSort.key, dir);
     });
     return list;
-  }, [filteredAlumni, alumniSort]);
+  }, [filteredAlumni, alumniSort, alumniViewMode, compareUnitOrder]);
+
+  const unitGroupStatsMap = useMemo(() => {
+    const map = new Map<
+      string,
+      { total: number; verified: number; pending: number; ids: string[] }
+    >();
+    sortedAlumni.forEach((item) => {
+      const unit = String(item.unit_sekolah || 'SMA Tarakanita Citra Raya').trim();
+      const entry = map.get(unit) || { total: 0, verified: 0, pending: 0, ids: [] };
+      entry.total += 1;
+      if (item.status_verifikasi === 'Terverifikasi') entry.verified += 1;
+      else entry.pending += 1;
+      entry.ids.push(item.id_alumni);
+      map.set(unit, entry);
+    });
+    return map;
+  }, [sortedAlumni]);
 
   const totalAlumniPages = Math.max(1, Math.ceil(sortedAlumni.length / TABLE_PAGE_SIZE));
   const safeAlumniPage = Math.min(alumniPage, totalAlumniPages);
@@ -747,7 +959,7 @@ export function AdminDashboardView({
 
   useEffect(() => {
     setAlumniPage(1);
-  }, [search, filterSekolah, filterAngkatan, filterKampus, filterStatus, alumniSort]);
+  }, [search, filterSekolah, filterAngkatan, filterKampus, filterStatus, alumniSort, alumniViewMode]);
 
 
 
@@ -798,12 +1010,21 @@ export function AdminDashboardView({
 
   const activeFilterLabel = useMemo(() => {
     const parts: string[] = [];
-    if (filterSekolah !== 'ALL') parts.push(filterSekolah);
-    if (!isSuperAdmin) parts.push(`Angkatan-${session.user.angkatan_pic}`);
+    if (hasUnitRestriction) parts.push(userUnitScope);
+    else if (filterSekolah !== 'ALL') parts.push(filterSekolah);
+    if (hasAngkatanRestriction) parts.push(`Angkatan-${userAngkatanScope}`);
     else if (filterAngkatan !== 'ALL') parts.push(`Angkatan-${filterAngkatan}`);
     if (filterKampus !== 'ALL') parts.push(filterKampus);
     return parts.length > 0 ? parts.join('-') : 'Seluruh-Unit-Angkatan';
-  }, [isSuperAdmin, session.user.angkatan_pic, filterSekolah, filterAngkatan, filterKampus]);
+  }, [
+    hasUnitRestriction,
+    userUnitScope,
+    filterSekolah,
+    hasAngkatanRestriction,
+    userAngkatanScope,
+    filterAngkatan,
+    filterKampus,
+  ]);
 
   const pendingAlumni = useMemo(
     () => scopedAlumniList.filter((a) => a.status_verifikasi === 'Menunggu Verifikasi'),
@@ -1007,7 +1228,15 @@ export function AdminDashboardView({
       setSearch('');
       setNotice(
         `Berhasil bertukar pengguna ke akun "${nextSession.user.nama_lengkap}" (${nextSession.user.role}${
-          nextSession.user.role !== 'Super Admin' ? ` · Angkatan ${nextSession.user.angkatan_pic}` : ''
+          nextSession.user.role !== 'Super Admin'
+            ? ` · ${
+                nextSession.user.unit_sekolah && nextSession.user.unit_sekolah !== 'ALL'
+                  ? `${nextSession.user.unit_sekolah} · Semua Angkatan`
+                  : nextSession.user.angkatan_pic && nextSession.user.angkatan_pic !== 'ALL'
+                    ? `Semua Unit · Angkatan ${nextSession.user.angkatan_pic}`
+                    : 'Semua Unit · Semua Angkatan'
+              }`
+            : ''
         }).`
       );
       onSessionUpdated?.(nextSession);
@@ -1165,7 +1394,8 @@ export function AdminDashboardView({
           alumniList,
           infoList,
           getAgendaCategories(infoList),
-          isSuperAdmin ? usersList : undefined
+          isSuperAdmin ? usersList : undefined,
+          agendaCategoryItems
         );
         setLastSyncAtState(res.syncedAt);
         setLastSyncByState(res.lastSyncBy);
@@ -1207,7 +1437,17 @@ export function AdminDashboardView({
         setSyncingPush(false);
       }
     },
-    [session, isSuperAdmin, alumniList, infoList, usersList, loadDashboard, onDataMutated, onRequireDatabaseAuth]
+    [
+      session,
+      isSuperAdmin,
+      alumniList,
+      infoList,
+      usersList,
+      agendaCategoryItems,
+      loadDashboard,
+      onDataMutated,
+      onRequireDatabaseAuth,
+    ]
   );
 
   const handleSyncPull = async () => {
@@ -1224,6 +1464,12 @@ export function AdminDashboardView({
       setAlumniList(res.alumni);
       setInfoList(res.infoReuni);
       setUsersList(res.users);
+      setAccountDirectory(
+        res.accountDirectory && res.accountDirectory.length > 0
+          ? res.accountDirectory
+          : buildLocalAccountDirectory(res.users)
+      );
+      setAgendaCategoryItems(res.agendaCategoryItems || []);
       setCategoryRefreshTick((t) => t + 1);
       if (typeof res.emailNotifEnabled === 'boolean') {
         setEmailNotifEnabled(res.emailNotifEnabled);
@@ -1237,6 +1483,12 @@ export function AdminDashboardView({
       if (typeof res.sheetsBlueprintMinimized === 'boolean') {
         setSheetsBlueprintMinimized(res.sheetsBlueprintMinimized);
       }
+      if (typeof res.codeGsMinimized === 'boolean') {
+        setCodeGsMinimized(res.codeGsMinimized);
+      }
+      if (typeof res.alumniToolsMinimized === 'boolean') {
+        setAlumniToolsMinimized(res.alumniToolsMinimized);
+      }
       if (res.minimizedSheetTabs) {
         setMinimizedSheetTabs(res.minimizedSheetTabs);
       }
@@ -1244,6 +1496,15 @@ export function AdminDashboardView({
         setAlumniSort((prev) => ({
           key: res.alumniSortKey || prev.key,
           dir: res.alumniSortDir || prev.dir,
+        }));
+      }
+      if (res.alumniViewMode === 'grouped' || res.alumniViewMode === 'table') {
+        setAlumniViewMode(res.alumniViewMode);
+      }
+      if (res.usersSortKey || res.usersSortDir) {
+        setUsersSort((prev) => ({
+          key: (res.usersSortKey as UserSortKey) || prev.key,
+          dir: res.usersSortDir || prev.dir,
         }));
       }
       if (res.spreadsheetUrl) {
@@ -1335,7 +1596,7 @@ export function AdminDashboardView({
     closePickerOnSuccess = false
   ) => {
     if (!isSuperAdmin) {
-      setError('Hanya Super Admin yang berwenang menetapkan Koordinator Angkatan dan membuat akun.');
+      setError('Hanya Super Admin yang berwenang menetapkan Koordinator Alumni Sekolah dan membuat akun.');
       return;
     }
     const validEmailRecords = targetRecords.filter(
@@ -1472,11 +1733,16 @@ export function AdminDashboardView({
         default_direktori_view: getDirektoriGroupByUnit() ? 'grouped' : 'list',
         pdf_export_columns: selectedPdfColumns,
         sheets_blueprint_minimized: sheetsBlueprintMinimized,
+        code_gs_minimized: codeGsMinimized,
+        alumni_tools_minimized: alumniToolsMinimized,
         minimized_sheet_tabs: Object.entries(minimizedSheetTabs)
           .filter(([, v]) => Boolean(v))
           .map(([k]) => k),
         alumni_sort_key: alumniSort.key,
         alumni_sort_dir: alumniSort.dir,
+        alumni_view_mode: alumniViewMode,
+        users_sort_key: usersSort.key,
+        users_sort_dir: usersSort.dir,
         app_name: appName,
         app_tagline: appTagline,
         app_creator: appCreator,
@@ -1487,9 +1753,7 @@ export function AdminDashboardView({
       },
       source: getGasUrl() ? 'google_sheets' : 'local_demo',
       exportedBy: `${session.user.nama_lengkap} (${session.user.role})`,
-      scopeLabel: isSuperAdmin
-        ? 'Seluruh Unit Yayasan Tarakanita'
-        : `Angkatan ${session.user.angkatan_pic}`,
+      scopeLabel: isSuperAdmin ? 'Seluruh Unit Yayasan Tarakanita' : koordinatorScopeLabel,
     });
     setNotice(
       `Backup database manual berhasil diunduh ke arsip lokal (${fileName}) berisi ${alumniList.length} alumni, ${infoList.length} agenda${isSuperAdmin ? `, ${usersList.length} akun pengguna` : ''}, kategori kustom, branding & pengaturan database.`
@@ -1527,8 +1791,12 @@ export function AdminDashboardView({
       });
       setPendingRestore(null);
       setSheetsBlueprintMinimized(getSheetsBlueprintMinimizedLocal());
+      setCodeGsMinimized(getCodeGsMinimizedLocal());
+      setAlumniToolsMinimized(getAlumniToolsMinimizedLocal());
       setMinimizedSheetTabs(getMinimizedSheetTabsLocal());
       setAlumniSort(getAlumniSortLocal());
+      setAlumniViewMode(getAlumniViewModeLocal());
+      setUsersSort(getUsersSortLocal());
       setNotice(res.message);
       await loadDashboard();
       onDataMutated();
@@ -1600,6 +1868,17 @@ export function AdminDashboardView({
     );
   };
 
+  const toggleSelectUnitGroup = (unitIds: string[]) => {
+    if (unitIds.length === 0) return;
+    const allSelectedInUnit = unitIds.every((id) => selectedIds.includes(id));
+    if (allSelectedInUnit) {
+      const unitSet = new Set(unitIds);
+      setSelectedIds((prev) => prev.filter((id) => !unitSet.has(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...unitIds])));
+    }
+  };
+
   const handleToggleAlumniSort = (key: AlumniSortKey) => {
     const nextDir: 'asc' | 'desc' =
       alumniSort.key === key ? (alumniSort.dir === 'asc' ? 'desc' : 'asc') : 'asc';
@@ -1611,12 +1890,39 @@ export function AdminDashboardView({
     });
   };
 
+  const handleChangeAlumniViewMode = (mode: 'grouped' | 'table') => {
+    setAlumniViewMode(mode);
+    setAlumniViewModeLocal(mode);
+    setAlumniPage(1);
+    void adminSaveSettingsPatch({
+      alumni_view_mode: mode,
+    });
+  };
+
   const handleToggleBlueprintSectionMinimize = () => {
     const next = !sheetsBlueprintMinimized;
     setSheetsBlueprintMinimized(next);
     setSheetsBlueprintMinimizedLocal(next);
     void adminSaveSettingsPatch({
       sheets_blueprint_minimized: next,
+    });
+  };
+
+  const handleToggleCodeGsMinimize = () => {
+    const next = !codeGsMinimized;
+    setCodeGsMinimized(next);
+    setCodeGsMinimizedLocal(next);
+    void adminSaveSettingsPatch({
+      code_gs_minimized: next,
+    });
+  };
+
+  const handleToggleAlumniToolsMinimize = () => {
+    const next = !alumniToolsMinimized;
+    setAlumniToolsMinimized(next);
+    setAlumniToolsMinimizedLocal(next);
+    void adminSaveSettingsPatch({
+      alumni_tools_minimized: next,
     });
   };
 
@@ -1658,11 +1964,14 @@ export function AdminDashboardView({
 
   const handleToggleUsersSort = (key: UserSortKey) => {
     setUsersPage(1);
-    setUsersSort((prev) =>
-      prev.key === key
-        ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
-        : { key, dir: 'asc' }
-    );
+    const nextDir: 'asc' | 'desc' =
+      usersSort.key === key ? (usersSort.dir === 'asc' ? 'desc' : 'asc') : 'asc';
+    setUsersSort({ key, dir: nextDir });
+    setUsersSortLocal(key, nextDir);
+    void adminSaveSettingsPatch({
+      users_sort_key: key,
+      users_sort_dir: nextDir,
+    });
   };
 
   const handleToggleBlueprintSort = (tabName: string, key: BlueprintSortKey) => {
@@ -1958,16 +2267,15 @@ export function AdminDashboardView({
     setError('');
     try {
       const res = await parseAlumniExcelFile(file);
-      const picAngkatan = String(session.user.angkatan_pic || '').trim();
       const scopedImports = isSuperAdmin
         ? res.importedRecords
-        : res.importedRecords.filter((item) => String(item.angkatan) === picAngkatan);
+        : res.importedRecords.filter((item) => isAlumniInUserScope(item, session.user));
 
       if (scopedImports.length === 0) {
         throw new Error(
           isSuperAdmin
             ? 'Tidak ada data alumni valid yang ditemukan di dalam file Excel.'
-            : `Tidak ada data alumni Angkatan ${picAngkatan} yang valid di dalam file Excel.`
+            : `Tidak ada data alumni sesuai cakupan (${koordinatorScopeLabel}) yang valid di dalam file Excel.`
         );
       }
 
@@ -2015,11 +2323,11 @@ export function AdminDashboardView({
           syncMsg = ` (Tersimpan lokal, gagal kirim ke database: ${gasErr instanceof Error ? gasErr.message : 'koneksi error'})`;
         }
       } else if (getGasUrl() && !isSuperAdmin) {
-        syncMsg = ' (Tersimpan untuk angkatan Anda. Hubungi Super Admin untuk Push massal ke Google Sheets.)';
+        syncMsg = ` (Tersimpan untuk ${koordinatorScopeLabel}. Hubungi Super Admin untuk Push massal ke Google Sheets.)`;
       }
 
       setNotice(
-        `Impor Excel berhasil! Memproses ${scopedImports.length} alumni${!isSuperAdmin ? ` (khusus Angkatan ${picAngkatan})` : ''} (${res.duplicateCount} duplikat digabung).${res.errors.length > 0 ? ` Catatan: ${res.errors.length} baris dilewati.` : ''}${syncMsg}`
+        `Impor Excel berhasil! Memproses ${scopedImports.length} alumni${!isSuperAdmin ? ` (khusus ${koordinatorScopeLabel})` : ''} (${res.duplicateCount} duplikat digabung).${res.errors.length > 0 ? ` Catatan: ${res.errors.length} baris dilewati.` : ''}${syncMsg}`
       );
       await loadDashboard();
       onDataMutated();
@@ -2084,7 +2392,7 @@ export function AdminDashboardView({
                   Panel Pengurus
                 </span>
                 <span className="text-xs text-sky-200 font-medium">
-                  {session.user.role} · {isSuperAdmin ? 'Seluruh Unit Sekolah' : `Angkatan ${session.user.angkatan_pic}`}
+                  {session.user.role} · {koordinatorScopeLabel}
                 </span>
               </div>
               <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white mt-1">
@@ -2151,14 +2459,14 @@ export function AdminDashboardView({
                   }
                   className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                 >
-                  <option value="Koordinator Angkatan">Koordinator Angkatan</option>
+                  <option value="Koordinator Alumni Sekolah">Koordinator Alumni Sekolah</option>
                   <option value="Super Admin">Super Admin</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Unit Sekolah Tarakanita
+                  Unit Sekolah Tarakanita (Cakupan Utama Koordinator)
                 </label>
                 {userBatchEditForm.role === 'Super Admin' ? (
                   <input
@@ -2186,7 +2494,7 @@ export function AdminDashboardView({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Cakupan Angkatan PIC
+                  Cakupan Angkatan PIC (Bawaan ALL per Unit)
                 </label>
                 {userBatchEditForm.role === 'Super Admin' ? (
                   <input
@@ -2202,7 +2510,7 @@ export function AdminDashboardView({
                     }
                     className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
                   >
-                    <option value="ALL">ALL (Semua Angkatan)</option>
+                    <option value="ALL">ALL (Semua Angkatan di Unit Ini)</option>
                     {ANGKATAN_LIST.map((x) => (
                       <option key={x.angkatan} value={String(x.angkatan)}>
                         Angkatan {x.angkatan}
@@ -2320,8 +2628,8 @@ export function AdminDashboardView({
           <p className="text-xs font-medium text-[#3E92CC]">
             {session.user.role} ·{' '}
             {isSuperAdmin
-              ? 'Akses Penuh Angkatan 1 s.d. 22'
-              : `Hak Akses Terbatas: Khusus Angkatan ${session.user.angkatan_pic}`}
+              ? 'Akses Penuh Seluruh Unit Sekolah & Angkatan 1 s.d. 22'
+              : `Hak Akses Terbatas: Khusus ${koordinatorScopeLabel}`}
           </p>
           <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0A2463] dark:text-sky-100 mt-0.5">
             Dashboard Pengurus {appName}
@@ -2501,6 +2809,31 @@ export function AdminDashboardView({
         </div>
       )}
 
+      {/* Current Logged-in Account Banner */}
+      <div className="bg-gradient-to-r from-[#0A2463] to-[#3E92CC] text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center font-bold text-base shrink-0">
+            👤
+          </div>
+          <div>
+            <p className="text-xs text-sky-200 font-semibold uppercase tracking-wider">
+              Sedang Login Menggunakan Akun:
+            </p>
+            <h3 className="font-display text-base sm:text-lg font-bold">
+              {session.user.nama_lengkap} ({session.user.email})
+            </h3>
+            <p className="text-xs text-sky-100/90 mt-0.5">
+              Peran: <strong className="text-[#F4B400]">{session.user.role}</strong> · Cakupan Unit Sekolah:{' '}
+              <strong className="text-white">{session.user.unit_sekolah && session.user.unit_sekolah !== 'ALL' ? session.user.unit_sekolah : 'Semua Unit Sekolah (Super Admin)'}</strong>
+              {session.user.angkatan_pic && session.user.angkatan_pic !== 'ALL' ? ` · Angkatan ${session.user.angkatan_pic}` : ''}
+            </p>
+          </div>
+        </div>
+        <div className="text-xs bg-white/10 px-3 py-1.5 rounded-xl border border-white/20 self-start sm:self-auto font-medium">
+          {isSuperAdmin ? 'Akses Penuh Super Admin' : `Akses Terbatas Unit ${session.user.unit_sekolah}`}
+        </div>
+      </div>
+
       {!gasConnected && (
         <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="text-xs sm:text-sm text-amber-950 dark:text-amber-100">
@@ -2514,7 +2847,7 @@ export function AdminDashboardView({
                 </>
               ) : (
                 <>
-                  Aplikasi berjalan dalam mode simulasi lokal khusus Angkatan {session.user.angkatan_pic}. Hubungi Super Admin apabila diperlukan sinkronisasi dengan Database Google Sheets.
+                  Aplikasi berjalan dalam mode simulasi lokal khusus {koordinatorScopeLabel}. Hubungi Super Admin apabila diperlukan sinkronisasi dengan Database Google Sheets.
                 </>
               )}
             </p>
@@ -2684,8 +3017,10 @@ export function AdminDashboardView({
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
                 {isSuperAdmin
-                  ? 'Alumni mengisi data diri secara mandiri dari seluruh angkatan & unit sekolah, lalu menunggu konfirmasi Super Admin atau Koordinator Angkatan agar terbit di Direktori Publik.'
-                  : `Menampilkan khusus pendaftar alumni ${session.user.unit_sekolah && session.user.unit_sekolah !== 'ALL' ? session.user.unit_sekolah : 'Unit Sekolah Anda'}${session.user.angkatan_pic && session.user.angkatan_pic !== 'ALL' ? ` (Angkatan ${session.user.angkatan_pic})` : ''} yang menunggu konfirmasi Anda (unit sekolah & angkatan lain disembunyikan).`}
+                  ? 'Alumni mengisi data diri secara mandiri dari seluruh angkatan & unit sekolah, lalu menunggu konfirmasi Super Admin atau Koordinator Unit agar terbit di Direktori Publik.'
+                  : hasUnitRestriction
+                    ? `Menampilkan seluruh pendaftar alumni dari unit ${userUnitScope} (lintas semua angkatan) yang menunggu konfirmasi Anda. Data unit sekolah lain disembunyikan.`
+                    : `Menampilkan pendaftar alumni ${koordinatorScopeLabel} yang menunggu konfirmasi Anda.`}
               </p>
             </div>
 
@@ -2868,11 +3203,34 @@ export function AdminDashboardView({
       {/* TAB 1: DATA ALUMNI & EKSPOR */}
       {activeTab === 'alumni' && (
         <div className="space-y-6">
+          {!isSuperAdmin && (
+            <div className="bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/70 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-[#0A2463] text-white flex items-center justify-center shrink-0 mt-0.5">
+                  <Building2 className="w-4 h-4 text-[#F4B400]" />
+                </div>
+                <div>
+                  <h3 className="font-display text-sm sm:text-base font-bold text-[#0A2463] dark:text-sky-100">
+                    Data Alumni Berbasis Unit Sekolah ({koordinatorScopeLabel})
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                    {hasUnitRestriction
+                      ? `Akun Koordinator Anda berfokus pada unit ${userUnitScope} untuk seluruh angkatan (Angkatan 1–22). Data dari unit sekolah lain otomatis disembunyikan.`
+                      : `Menampilkan data alumni sesuai cakupan ${koordinatorScopeLabel}.`}
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800 text-[#0A2463] dark:text-sky-200 tabular-nums shrink-0">
+                {scopedAlumniList.length} Alumni Unit
+              </span>
+            </div>
+          )}
+
           {/* Summary KPI Row */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5">
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {isSuperAdmin ? 'Total Alumni' : `Alumni Angkatan ${session.user.angkatan_pic}`}
+                {isSuperAdmin ? 'Total Alumni' : `Alumni (${koordinatorScopeLabel})`}
               </p>
               <p className="mt-1 font-display text-2xl font-bold text-[#0A2463] dark:text-sky-100 tabular-nums">
                 {scopedAlumniList.length}
@@ -2902,20 +3260,59 @@ export function AdminDashboardView({
           <AlumniDistributionCharts
             alumni={scopedAlumniList}
             compact
-            hideEmptyUnitsToggle={!isSuperAdmin}
+            hideEmptyUnitsToggle={hasUnitRestriction}
             scopeNote={
               !isSuperAdmin
-                ? `Cakupan khusus Angkatan ${session.user.angkatan_pic} (angkatan lain disembunyikan)`
+                ? hasUnitRestriction
+                  ? `Cakupan khusus unit ${userUnitScope} — seluruh angkatan (unit sekolah lain disembunyikan)`
+                  : `Cakupan khusus ${koordinatorScopeLabel}`
                 : undefined
             }
-            onSelectUnit={(unit) => setFilterSekolah(unit)}
+            onSelectUnit={(unit) => {
+              if (!hasUnitRestriction) setFilterSekolah(unit);
+            }}
           />
 
           {/* Filters & Export Toolbar */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#0A2463] dark:text-sky-100">
+                <Filter className="w-3.5 h-3.5 text-[#3E92CC]" />
+                <span>Filter Data Alumni</span>
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                  ({filteredAlumni.length} data)
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleToggleAlumniToolsMinimize}
+                aria-expanded={!alumniToolsMinimized}
+                className="min-h-[32px] px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-[11px] font-semibold text-[#0A2463] dark:text-sky-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                title={
+                  alumniToolsMinimized
+                    ? 'Tampilkan alat Ekspor Laporan, Upload Excel, dan Generator Akun Koordinator'
+                    : 'Minimize alat Ekspor & Impor (sisakan filter saja)'
+                }
+              >
+                {alumniToolsMinimized ? (
+                  <>
+                    <ChevronDown className="w-3.5 h-3.5" />
+                    <span>
+                      Tampilkan Alat Ekspor &amp; Impor{isSuperAdmin ? ' / Koordinator' : ''}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronUp className="w-3.5 h-3.5" />
+                    <span>Minimize (Sisakan Filter)</span>
+                  </>
+                )}
+              </button>
+            </div>
+
             <div
               className={`grid grid-cols-1 sm:grid-cols-2 ${
-                isSuperAdmin ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+                !hasAngkatanRestriction ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
               } gap-3`}
             >
               <input
@@ -2927,21 +3324,28 @@ export function AdminDashboardView({
               />
 
               <select
-                value={filterSekolah}
+                disabled={hasUnitRestriction}
+                value={hasUnitRestriction ? userUnitScope : filterSekolah}
                 onChange={(e) => setFilterSekolah(e.target.value)}
-                className="min-h-[42px] px-3 text-sm bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC]"
+                className="min-h-[42px] px-3 text-sm bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC] disabled:opacity-75"
               >
-                <option value="ALL">
-                  {isSuperAdmin ? 'Semua Unit Sekolah Tarakanita' : 'Semua Unit di Angkatan Ini'}
-                </option>
-                {sekolahOptions.map((u) => (
-                  <option key={u} value={u}>
-                    {u}
-                  </option>
-                ))}
+                {hasUnitRestriction ? (
+                  <option value={userUnitScope}>{userUnitScope}</option>
+                ) : (
+                  <>
+                    <option value="ALL">
+                      {isSuperAdmin ? 'Semua Unit Sekolah Tarakanita' : 'Semua Unit Sekolah'}
+                    </option>
+                    {sekolahOptions.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </>
+                )}
               </select>
 
-              {isSuperAdmin && (
+              {!hasAngkatanRestriction && (
                 <select
                   value={filterAngkatan}
                   onChange={(e) => setFilterAngkatan(e.target.value)}
@@ -2980,6 +3384,8 @@ export function AdminDashboardView({
               </select>
             </div>
 
+            {!alumniToolsMinimized && (
+              <>
             {/* Fitur Ekspor Tampilan Saat Ini untuk Laporan Sekolah */}
             <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-sky-50 to-indigo-50/50 dark:from-sky-950/40 dark:to-indigo-950/30 p-4 rounded-xl border border-sky-100 dark:border-sky-800/70">
@@ -3079,7 +3485,7 @@ export function AdminDashboardView({
                       </span>
                     </div>
                     <p className="text-xs text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
-                      Pilih siapa saja alumni yang diangkat menjadi <strong>Koordinator Angkatan</strong> dari data alumni. Alumni yang bertanda <strong>Sudah Punya Akun</strong> (Koordinator Angkatan / Super Admin) <strong>otomatis dilewati</strong>. Sandi awal akun baru: <code className="font-mono font-semibold text-[#0A2463] dark:text-sky-200">tarki123</code>.
+                      Pilih siapa saja alumni yang diangkat menjadi <strong>Koordinator Alumni Sekolah</strong> dari data alumni. Alumni yang bertanda <strong>Sudah Punya Akun</strong> (Koordinator Alumni Sekolah / Super Admin) <strong>otomatis dilewati</strong>. Sandi awal akun baru: <code className="font-mono font-semibold text-[#0A2463] dark:text-sky-200">tarki123</code>.
                     </p>
                   </div>
 
@@ -3089,7 +3495,7 @@ export function AdminDashboardView({
                       disabled={generatingAccounts || scopedAlumniList.length === 0}
                       onClick={() => handleOpenKoordinatorPicker(selectedIds.length > 0 ? selectedRecords : undefined)}
                       className="min-h-[42px] px-4 py-2 rounded-xl bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-bold inline-flex items-center gap-2 shadow-xs cursor-pointer transition-colors disabled:opacity-50"
-                      title="Pilih satu per satu atau banyak alumni untuk dijadikan Koordinator Angkatan"
+                      title="Pilih satu per satu atau banyak alumni untuk dijadikan Koordinator Alumni Sekolah"
                     >
                       <Users className="w-4 h-4 text-[#F4B400] dark:text-[#0A2463]" />
                       <span>Pilih Koordinator / Generate Akun</span>
@@ -3125,6 +3531,8 @@ export function AdminDashboardView({
                 </div>
               )}
             </div>
+              </>
+            )}
           </div>
 
           {/* Bulk Operations Bar: Bulk Edit, Jadikan Koordinator (Super Admin), Ekspor ke PDF, Hapus */}
@@ -3181,7 +3589,112 @@ export function AdminDashboardView({
             </div>
           )}
 
-          {/* Data Table (Max 10 rows per page + Sortable headers) */}
+          {/* Unit Sekolah Quick Filter Strip & View Mode Bar */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#0A2463] dark:text-sky-100">
+                <Building2 className="w-4 h-4 text-[#3E92CC]" />
+                <span>
+                  {hasUnitRestriction
+                    ? `Unit Sekolah Aktif: ${userUnitScope}`
+                    : 'Pengelompokan & Filter Cepat per Unit Sekolah'}
+                </span>
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                  ({unitSummaryChips.units.length} unit)
+                </span>
+              </div>
+
+              <div
+                className="inline-flex items-center p-1 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start sm:self-auto"
+                role="group"
+                aria-label="Mode tampilan Data Alumni"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleChangeAlumniViewMode('grouped')}
+                  aria-pressed={alumniViewMode === 'grouped'}
+                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    alumniViewMode === 'grouped'
+                      ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-white'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>Kelompok Unit Sekolah</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleChangeAlumniViewMode('table')}
+                  aria-pressed={alumniViewMode === 'table'}
+                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    alumniViewMode === 'table'
+                      ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-white'
+                  }`}
+                >
+                  <List className="w-3.5 h-3.5" />
+                  <span>Tabel Daftar</span>
+                </button>
+              </div>
+            </div>
+
+            {!hasUnitRestriction && unitSummaryChips.units.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setFilterSekolah('ALL')}
+                  className={`min-h-[32px] px-3 py-1 rounded-xl text-xs font-semibold border transition-colors cursor-pointer tabular-nums ${
+                    filterSekolah === 'ALL'
+                      ? 'bg-[#0A2463] dark:bg-[#3E92CC] border-[#0A2463] dark:border-[#3E92CC] text-white dark:text-slate-950'
+                      : 'bg-[#F8FAFC] dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#3E92CC]'
+                  }`}
+                >
+                  Semua Unit ({unitSummaryChips.totalAllUnits})
+                </button>
+                {unitSummaryChips.units.map((u) => {
+                  const active = filterSekolah === u.unit;
+                  return (
+                    <button
+                      key={u.unit}
+                      type="button"
+                      onClick={() => setFilterSekolah(active ? 'ALL' : u.unit)}
+                      className={`min-h-[32px] px-3 py-1 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
+                        active
+                          ? 'bg-[#0A2463] dark:bg-[#3E92CC] border-[#0A2463] dark:border-[#3E92CC] text-white dark:text-slate-950'
+                          : 'bg-[#F8FAFC] dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#3E92CC]'
+                      }`}
+                      title={`Filter ${u.unit}: ${u.verified} terverifikasi, ${u.pending} menunggu`}
+                    >
+                      <span>{u.unit}</span>
+                      <span
+                        className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
+                          active
+                            ? 'bg-white/20 text-white dark:bg-slate-900/20 dark:text-slate-950'
+                            : 'bg-sky-100 dark:bg-sky-900/70 text-[#0A2463] dark:text-sky-200'
+                        }`}
+                      >
+                        {u.total}
+                      </span>
+                      {u.pending > 0 && (
+                        <span
+                          className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
+                            active
+                              ? 'bg-[#F4B400] text-[#0A2463]'
+                              : 'bg-amber-100 dark:bg-amber-900/70 text-amber-800 dark:text-amber-200'
+                          }`}
+                          title={`${u.pending} alumni menunggu verifikasi`}
+                        >
+                          {u.pending} pending
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Data Table (Max 10 rows per page + Sortable headers + Optional Unit Sekolah Grouping) */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs">
             {loading ? (
               <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
@@ -3207,10 +3720,66 @@ export function AdminDashboardView({
                             className="w-4 h-4 rounded border-slate-300 text-[#0A2463] focus:ring-[#3E92CC] cursor-pointer"
                           />
                         </th>
+                        <th className="py-3 px-4">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAlumniSort('nama_lengkap')}
+                            className="inline-flex items-center gap-1.5 hover:text-[#0A2463] dark:hover:text-white cursor-pointer select-none group"
+                            title="Urutkan berdasarkan Nama Lengkap"
+                          >
+                            <span>Nama &amp; Kontak Pribadi</span>
+                            {alumniSort.key === 'nama_lengkap' ? (
+                              alumniSort.dir === 'asc' ? (
+                                <ArrowUp className="w-3.5 h-3.5 text-[#3E92CC]" />
+                              ) : (
+                                <ArrowDown className="w-3.5 h-3.5 text-[#3E92CC]" />
+                              )
+                            ) : (
+                              <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#3E92CC]" />
+                            )}
+                          </button>
+                        </th>
+                        <th className="py-3 px-4">
+                          <div className="inline-flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleAlumniSort('unit_sekolah')}
+                              className="inline-flex items-center gap-1 hover:text-[#0A2463] dark:hover:text-white cursor-pointer select-none group"
+                              title="Urutkan berdasarkan Unit Sekolah"
+                            >
+                              <span>Unit Sekolah</span>
+                              {alumniSort.key === 'unit_sekolah' ? (
+                                alumniSort.dir === 'asc' ? (
+                                  <ArrowUp className="w-3.5 h-3.5 text-[#3E92CC]" />
+                                ) : (
+                                  <ArrowDown className="w-3.5 h-3.5 text-[#3E92CC]" />
+                                )
+                              ) : (
+                                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#3E92CC]" />
+                              )}
+                            </button>
+                            <span className="text-slate-300 dark:text-slate-600">/</span>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleAlumniSort('angkatan')}
+                              className="inline-flex items-center gap-1 hover:text-[#0A2463] dark:hover:text-white cursor-pointer select-none group"
+                              title="Urutkan berdasarkan Angkatan"
+                            >
+                              <span>Angkatan</span>
+                              {alumniSort.key === 'angkatan' ? (
+                                alumniSort.dir === 'asc' ? (
+                                  <ArrowUp className="w-3.5 h-3.5 text-[#3E92CC]" />
+                                ) : (
+                                  <ArrowDown className="w-3.5 h-3.5 text-[#3E92CC]" />
+                                )
+                              ) : (
+                                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#3E92CC]" />
+                              )}
+                            </button>
+                          </div>
+                        </th>
                         {(
                           [
-                            { key: 'nama_lengkap', label: 'Nama & Kontak Pribadi' },
-                            { key: 'angkatan', label: 'Unit & Angkatan' },
                             { key: 'nama_kampus', label: 'Studi Lanjut' },
                             { key: 'status_aktivitas', label: 'Karier & Domisili' },
                             { key: 'status_verifikasi', label: 'Status' },
@@ -3243,14 +3812,82 @@ export function AdminDashboardView({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-                      {paginatedAlumni.map((item, rowIdx) => {
+                      {paginatedAlumni.flatMap((item, rowIdx) => {
+                        const unitName = String(item.unit_sekolah || 'SMA Tarakanita Citra Raya').trim();
+                        const prevUnitName =
+                          rowIdx > 0
+                            ? String(
+                                paginatedAlumni[rowIdx - 1].unit_sekolah || 'SMA Tarakanita Citra Raya'
+                              ).trim()
+                            : '';
+                        const showUnitHeader =
+                          alumniViewMode === 'grouped' && (rowIdx === 0 || unitName !== prevUnitName);
+                        const unitStats = unitGroupStatsMap.get(unitName) || {
+                          total: 1,
+                          verified: item.status_verifikasi === 'Terverifikasi' ? 1 : 0,
+                          pending: item.status_verifikasi === 'Terverifikasi' ? 0 : 1,
+                          ids: [item.id_alumni],
+                        };
+                        const allUnitSelected =
+                          unitStats.ids.length > 0 &&
+                          unitStats.ids.every((id) => selectedIds.includes(id));
+
                         const isChecked = selectedIds.includes(item.id_alumni);
                         const existingAcc = item.email
                           ? accountByEmailMap.get(item.email.toLowerCase().trim())
                           : undefined;
                         const openUpward =
                           paginatedAlumni.length >= 4 && rowIdx >= paginatedAlumni.length - 3;
-                        return (
+
+                        const nodes = [];
+                        if (showUnitHeader) {
+                          nodes.push(
+                            <tr
+                              key={`unit-hdr-${unitName}-${rowIdx}`}
+                              className="bg-sky-50/90 dark:bg-sky-950/45 border-y border-sky-200/80 dark:border-sky-800/70"
+                            >
+                              <td colSpan={7} className="px-4 py-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <Building2 className="w-4 h-4 text-[#0A2463] dark:text-[#3E92CC] shrink-0" />
+                                    <span className="font-display text-xs sm:text-sm font-bold text-[#0A2463] dark:text-sky-100">
+                                      {unitName}
+                                    </span>
+                                    <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800 text-[#0A2463] dark:text-sky-200 tabular-nums">
+                                      {unitStats.total} Alumni
+                                    </span>
+                                    <span className="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-emerald-100/80 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 tabular-nums">
+                                      {unitStats.verified} Terverifikasi
+                                    </span>
+                                    {unitStats.pending > 0 && (
+                                      <span className="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-amber-100/80 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 tabular-nums">
+                                        {unitStats.pending} Menunggu
+                                      </span>
+                                    )}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleSelectUnitGroup(unitStats.ids)}
+                                    className={`min-h-[30px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                      allUnitSelected
+                                        ? 'bg-[#0A2463] dark:bg-[#3E92CC] border-[#0A2463] dark:border-[#3E92CC] text-white dark:text-slate-950'
+                                        : 'bg-white dark:bg-slate-900 border-sky-200 dark:border-sky-800 text-[#0A2463] dark:text-sky-200 hover:border-[#3E92CC]'
+                                    }`}
+                                  >
+                                    <CheckCheck className="w-3.5 h-3.5" />
+                                    <span>
+                                      {allUnitSelected
+                                        ? `Batal Pilih Unit (${unitStats.total})`
+                                        : `Pilih Unit (${unitStats.total})`}
+                                    </span>
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        }
+
+                        nodes.push(
                           <tr
                             key={item.id_alumni}
                             className={
@@ -3488,7 +4125,7 @@ export function AdminDashboardView({
                                                 className="w-full text-left px-3.5 py-2 hover:bg-sky-50 dark:hover:bg-slate-800 text-[#0A2463] dark:text-sky-200 inline-flex items-center gap-2 whitespace-nowrap cursor-pointer font-semibold"
                                               >
                                                 <UserPlus className="w-3.5 h-3.5 shrink-0 text-[#3E92CC]" />
-                                                <span>Jadikan Koordinator Angkatan</span>
+                                                <span>Jadikan Koordinator Alumni Sekolah</span>
                                               </button>
                                             )
                                           )}
@@ -3515,6 +4152,7 @@ export function AdminDashboardView({
                             </td>
                           </tr>
                         );
+                        return nodes;
                       })}
                     </tbody>
                   </table>
@@ -3596,8 +4234,8 @@ export function AdminDashboardView({
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-400">
                 {isSuperAdmin
-                  ? 'Anda dapat membuat pengumuman langsung untuk Semua Angkatan atau angkatan tertentu, menyetujui/menolak usulan dari Koordinator Angkatan, serta mengelola kategori agenda.'
-                  : `Anda dapat mengusulkan pengumuman khusus Angkatan ${session.user.angkatan_pic} serta mengusulkan kategori agenda baru. Setiap usulan Koordinator menunggu persetujuan Super Admin sebelum tampil ke publik.`}
+                  ? 'Anda dapat membuat pengumuman langsung untuk Semua Angkatan atau angkatan tertentu, menyetujui/menolak usulan dari Koordinator Alumni Sekolah, serta mengelola kategori agenda.'
+                  : `Anda dapat mengusulkan pengumuman khusus ${koordinatorScopeLabel} serta mengusulkan kategori agenda baru. Setiap usulan Koordinator menunggu persetujuan Super Admin sebelum tampil ke publik.`}
               </p>
             </div>
             <button
@@ -3606,10 +4244,8 @@ export function AdminDashboardView({
                 setAgendaForm({
                   judul: '',
                   kategori: isSuperAdmin ? 'Reuni Akbar' : 'Reuni Angkatan',
-                  unit_sekolah: '',
-                  target_angkatan: isSuperAdmin
-                    ? 'Semua Angkatan'
-                    : `Angkatan ${session.user.angkatan_pic}`,
+                  unit_sekolah: hasUnitRestriction ? userUnitScope : '',
+                  target_angkatan: 'Semua Angkatan',
                   tanggal_acara: '',
                   waktu_lokasi: '',
                   ringkasan: '',
@@ -3628,7 +4264,7 @@ export function AdminDashboardView({
 
           {!isSuperAdmin && (
             <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-3.5 text-xs text-amber-900 dark:text-amber-200">
-              Pengumuman dan kategori agenda yang diajukan oleh <strong>Koordinator Angkatan</strong> berstatus{' '}
+              Pengumuman dan kategori agenda yang diajukan oleh <strong>Koordinator Alumni Sekolah</strong> berstatus{' '}
               <strong>Menunggu Persetujuan</strong> hingga disetujui oleh Super Admin agar tampil di Beranda &amp; Agenda Reuni publik.
             </div>
           )}
@@ -3644,8 +4280,8 @@ export function AdminDashboardView({
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     {isSuperAdmin
-                      ? 'Kategori yang disetujui otomatis tampil di halaman publik Agenda Reuni. Setujui atau tolak usulan kategori dari Koordinator Angkatan.'
-                      : 'Usulkan kategori agenda baru untuk angkatan Anda. Kategori akan tampil ke publik setelah disetujui Super Admin.'}
+                      ? 'Kategori yang disetujui otomatis tampil di halaman publik Agenda Reuni. Setujui atau tolak usulan kategori dari Koordinator Alumni Sekolah.'
+                      : 'Usulkan kategori agenda baru untuk unit sekolah Anda. Kategori akan tampil ke publik setelah disetujui Super Admin.'}
                   </p>
                 </div>
               </div>
@@ -3740,8 +4376,7 @@ export function AdminDashboardView({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {infoList.map((info) => {
               const approvalStatus: StatusPersetujuan = info.status_persetujuan || 'Disetujui';
-              const canManage =
-                isSuperAdmin || info.target_angkatan === `Angkatan ${session.user.angkatan_pic}`;
+              const canManage = isSuperAdmin || isInfoInUserScope(info, session.user, false);
               return (
                 <div
                   key={info.info_id}
@@ -3852,10 +4487,10 @@ export function AdminDashboardView({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100">
-                Manajemen Akun Super Admin &amp; Koordinator Angkatan
+                Manajemen Akun Super Admin &amp; Koordinator Alumni Sekolah
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-400">
-                Tambah, ubah hak akses angkatan, lihat kata sandi akun, nonaktifkan, reset password, atau klik <strong>Login</strong> untuk bertukar pengguna langsung ke akun Koordinator / Admin lain (khusus Super Admin).
+                Tambah, ubah hak akses unit sekolah, lihat kata sandi akun, nonaktifkan, reset password, atau klik <strong>Login</strong> untuk bertukar pengguna langsung ke akun Koordinator / Admin lain (khusus Super Admin).
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -3890,9 +4525,9 @@ export function AdminDashboardView({
                     nama_lengkap: '',
                     email: '',
                     password: '',
-                    role: 'Koordinator Angkatan',
-                    unit_sekolah: 'ALL',
-                    angkatan_pic: '1',
+                    role: 'Koordinator Alumni Sekolah',
+                    unit_sekolah: TARAKANITA_SCHOOL_UNITS[0] || 'SMA Tarakanita Citra Raya',
+                    angkatan_pic: 'ALL',
                     status_akun: 'Aktif',
                   });
                   setShowUserFormPass(true);
@@ -3928,7 +4563,7 @@ export function AdminDashboardView({
                 >
                   <option value="ALL">Semua Peran</option>
                   <option value="Super Admin">Super Admin</option>
-                  <option value="Koordinator Angkatan">Koordinator Angkatan</option>
+                  <option value="Koordinator Alumni Sekolah">Koordinator Alumni Sekolah</option>
                 </select>
               </div>
 
@@ -3938,7 +4573,8 @@ export function AdminDashboardView({
                   onChange={(e) => setUserSchoolFilter(e.target.value)}
                   className="w-full min-h-[40px] px-3 text-xs sm:text-sm bg-[#F8FAFC] dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#3E92CC]"
                 >
-                  <option value="ALL">Semua Unit Sekolah</option>
+                  <option value="ALL">Semua Unit Sekolah (Tampilkan Semua)</option>
+                  <option value="ONLY_ALL">Semua Unit (ALL)</option>
                   {TARAKANITA_SCHOOL_UNITS.map((u) => (
                     <option key={u} value={u}>
                       {u}
@@ -3991,6 +4627,76 @@ export function AdminDashboardView({
             </div>
           </div>
 
+          {/* Klasifikasi Akun per Unit Sekolah & Toggle View Mode */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#0A2463] dark:text-sky-100">
+                <Building2 className="w-4 h-4 text-[#3E92CC]" />
+                <span>Klasifikasi Akun per Unit Sekolah</span>
+              </div>
+              <div className="inline-flex items-center p-1 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setUsersViewMode('grouped')}
+                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    usersViewMode === 'grouped'
+                      ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-white'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>Kelompok Unit Sekolah</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUsersViewMode('table')}
+                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    usersViewMode === 'table'
+                      ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-[#0A2463] dark:hover:text-white'
+                  }`}
+                >
+                  <List className="w-3.5 h-3.5" />
+                  <span>Tabel Daftar</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setUserSchoolFilter('ALL')}
+                className={`min-h-[32px] px-3 py-1 rounded-xl text-xs font-semibold border transition-colors cursor-pointer tabular-nums ${
+                  userSchoolFilter === 'ALL'
+                    ? 'bg-[#0A2463] dark:bg-[#3E92CC] border-[#0A2463] dark:border-[#3E92CC] text-white dark:text-slate-950'
+                    : 'bg-[#F8FAFC] dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#3E92CC]'
+                }`}
+              >
+                Semua Unit ({usersList.length})
+              </button>
+              {userUnitSummaryChips.map((chip) => {
+                const active = userSchoolFilter === (chip.unit === 'ALL' ? 'ONLY_ALL' : chip.unit) || userSchoolFilter === chip.unit;
+                return (
+                  <button
+                    key={chip.unit}
+                    type="button"
+                    onClick={() => setUserSchoolFilter(active ? 'ALL' : chip.unit === 'ALL' ? 'ONLY_ALL' : chip.unit)}
+                    className={`min-h-[32px] px-3 py-1 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
+                      active
+                        ? 'bg-[#0A2463] dark:bg-[#3E92CC] border-[#0A2463] dark:border-[#3E92CC] text-white dark:text-slate-950'
+                        : 'bg-[#F8FAFC] dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#3E92CC]'
+                    }`}
+                  >
+                    <span>{chip.unit === 'ALL' ? 'Lintas Unit (ALL)' : chip.unit}</span>
+                    <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${active ? 'bg-white/20 text-white' : 'bg-sky-100 dark:bg-sky-900/70 text-[#0A2463] dark:text-sky-200'}`}>
+                      {chip.total}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Bulk Action Bar untuk Pengguna */}
           {selectedUserIds.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 bg-[#0A2463] dark:bg-slate-800 text-white rounded-2xl p-4 shadow-lg border border-[#3E92CC]/30 animate-in fade-in">
@@ -4013,9 +4719,9 @@ export function AdminDashboardView({
                   type="button"
                   onClick={() => {
                     setUserBatchEditForm({
-                      role: 'Koordinator Angkatan',
-                      unit_sekolah: 'ALL',
-                      angkatan_pic: '1',
+                      role: 'Koordinator Alumni Sekolah',
+                      unit_sekolah: TARAKANITA_SCHOOL_UNITS[0] || 'SMA Tarakanita Citra Raya',
+                      angkatan_pic: 'ALL',
                       status_akun: 'Aktif',
                     });
                     setUserBatchEditOpen(true);
@@ -4132,11 +4838,77 @@ export function AdminDashboardView({
                       </td>
                     </tr>
                   ) : (
-                    paginatedUsers.map((u, uIdx) => {
+                    paginatedUsers.flatMap((u, uIdx) => {
+                      const unitName = String(u.unit_sekolah || 'ALL').trim() || 'ALL';
+                      const prevUnitName =
+                        uIdx > 0
+                          ? String(paginatedUsers[uIdx - 1].unit_sekolah || 'ALL').trim() || 'ALL'
+                          : '';
+                      const showUnitHeader =
+                        usersViewMode === 'grouped' && (uIdx === 0 || unitName !== prevUnitName);
+                      const unitStats = userGroupStatsMap.get(unitName) || {
+                        total: 1,
+                        ids: [u.user_id],
+                      };
+                      const allUnitSelected =
+                        unitStats.ids.length > 0 &&
+                        unitStats.ids.every((id) => selectedUserIds.includes(id));
+
                       const isRevealed = Boolean(revealedPasswords[u.user_id]);
                       const passValue = u.password || '';
                       const isSelected = selectedUserIds.includes(u.user_id);
-                      return (
+                      const nodes = [];
+
+                      if (showUnitHeader) {
+                        nodes.push(
+                          <tr
+                            key={`user-unit-hdr-${unitName}-${uIdx}`}
+                            className="bg-sky-50/90 dark:bg-sky-950/45 border-y border-sky-200/80 dark:border-sky-800/70"
+                          >
+                            <td colSpan={8} className="px-4 py-2.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <Building2 className="w-4 h-4 text-[#0A2463] dark:text-[#3E92CC] shrink-0" />
+                                  <span className="font-display text-xs sm:text-sm font-bold text-[#0A2463] dark:text-sky-100">
+                                    {unitName === 'ALL'
+                                      ? 'Akun Super Admin & Lintas Unit (ALL)'
+                                      : `Unit Sekolah: ${unitName}`}
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800 text-[#0A2463] dark:text-sky-200 tabular-nums">
+                                    {unitStats.total} Akun
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const allInUnit = unitStats.ids.every((id) => selectedUserIds.includes(id));
+                                    if (allInUnit) {
+                                      const setIds = new Set(unitStats.ids);
+                                      setSelectedUserIds((prev) => prev.filter((id) => !setIds.has(id)));
+                                    } else {
+                                      setSelectedUserIds((prev) => Array.from(new Set([...prev, ...unitStats.ids])));
+                                    }
+                                  }}
+                                  className={`min-h-[30px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                    allUnitSelected
+                                      ? 'bg-[#0A2463] dark:bg-[#3E92CC] border-[#0A2463] dark:border-[#3E92CC] text-white dark:text-slate-950'
+                                      : 'bg-white dark:bg-slate-900 border-sky-200 dark:border-sky-700 text-[#0A2463] dark:text-sky-200 hover:border-[#3E92CC]'
+                                  }`}
+                                >
+                                  <CheckCheck className="w-3.5 h-3.5" />
+                                  <span>
+                                    {allUnitSelected
+                                      ? 'Batalkan Pilih Unit'
+                                      : `Pilih Unit (${unitStats.total})`}
+                                  </span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      }
+
+                      nodes.push(
                         <tr
                           key={`${u.user_id}-${u.email}-${uIdx}`}
                           className={`hover:bg-slate-50/70 dark:hover:bg-slate-800/40 ${
@@ -4247,6 +5019,15 @@ export function AdminDashboardView({
                               <span className="inline-block px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
                                 Semua Angkatan
                               </span>
+                            ) : u.role !== 'Super Admin' && u.unit_sekolah && u.unit_sekolah !== 'ALL' ? (
+                              <div className="space-y-0.5">
+                                <span className="inline-block px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 font-semibold">
+                                  Semua Angkatan (Per Unit)
+                                </span>
+                                <p className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                  Catatan PIC: Akt {u.angkatan_pic}
+                                </p>
+                              </div>
                             ) : (
                               <span className="inline-block px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800 font-bold tabular-nums">
                                 Angkatan {u.angkatan_pic}
@@ -4355,6 +5136,7 @@ export function AdminDashboardView({
                           </td>
                         </tr>
                       );
+                      return nodes;
                     })
                   )}
                 </tbody>
@@ -4430,7 +5212,7 @@ export function AdminDashboardView({
                     </span>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
-                    Masukkan <strong>Link Google Spreadsheet</strong> &amp; <strong>Link Web App Apps Script (/exec)</strong> untuk menyinkronkan seluruh data &amp; pengaturan terkecil melalui <code>Code.gs v2.20.0</code>.
+                    Masukkan <strong>Link Google Spreadsheet</strong> &amp; <strong>Link Web App Apps Script (/exec)</strong> untuk menyinkronkan seluruh data &amp; pengaturan terkecil melalui <code>Code.gs v2.24.0</code>.
                   </p>
                 </div>
               </div>
@@ -4852,39 +5634,76 @@ export function AdminDashboardView({
               })}
           </section>
 
-          {/* Code.gs Complete Source */}
+          {/* Code.gs Complete Source (Minimizable & Tersimpan ke Database) */}
           <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div
+              className={`px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                codeGsMinimized ? '' : 'border-b border-slate-200 dark:border-slate-800'
+              }`}
+            >
               <div>
-                <h3 className="font-display text-base font-bold text-[#0A2463] dark:text-sky-100">
-                  Google Apps Script (<span className="font-mono">Code.gs</span>) Lengkap
-                </h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-display text-base font-bold text-[#0A2463] dark:text-sky-100">
+                    Google Apps Script (<span className="font-mono">Code.gs</span>) Lengkap
+                  </h3>
+                  <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-sky-50 dark:bg-sky-950/60 text-[#0A2463] dark:text-sky-200 border border-sky-200 dark:border-sky-800 font-mono">
+                    v2.24.0
+                  </span>
+                  {codeGsMinimized && (
+                    <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                      (Diminimize)
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  Skrip <span className="font-mono font-semibold">v2.21.0</span> di bawah sudah <strong>lengkap &amp; siap pakai</strong> untuk 5 tab Google Sheets (<code>Data_Alumni</code> 32 kolom, <code>Users</code> 10 kolom, <code>Info_Reuni</code> 13 kolom + status persetujuan, <code>Kategori_Agenda</code> 6 kolom + status persetujuan, <code>Pengaturan</code> 19 kunci), sinkronisasi penuh dua arah <strong>Kirim &amp; Tarik Data</strong> hingga seluruh detail terkecil: logo, nama, tagline &amp; pembuat aplikasi, gambar banner, preferensi kolom PDF, tema, mode direktori, status minimize struktur 5 tab, urutan default tabel alumni, notifikasi, auto-sync, URL tautan database, unit sekolah PIC, gambar agenda, persetujuan usulan Koordinator, fitur <strong>Pilih Koordinator &amp; Generate Akun Alumni</strong> otomatis (melewati akun yang sudah ada), serta tombol <strong>Login</strong> (tukar pengguna langsung) di Manajemen Akun PIC khusus Super Admin.
+                  Skrip <span className="font-mono font-semibold">v2.24.0</span> di bawah sudah <strong>lengkap &amp; siap pakai</strong> untuk 5 tab Google Sheets (<code>Data_Alumni</code> 32 kolom, <code>Users</code> 10 kolom, <code>Info_Reuni</code> 13 kolom + status persetujuan, <code>Kategori_Agenda</code> 6 kolom + status persetujuan, <code>Pengaturan</code> 24 kunci), pengelompokan &amp; filter cepat Data Alumni per unit sekolah, pembatasan data &amp; konfirmasi Koordinator penuh per unit sekolah (seluruh angkatan), filter + bulk edit/hapus akun PIC, serta sinkronisasi penuh dua arah <strong>Kirim &amp; Tarik Data</strong> hingga seluruh detail terkecil: logo, nama, tagline &amp; pembuat aplikasi, gambar banner, preferensi kolom PDF, tema, mode direktori, mode tampilan Data Alumni (grouped per unit / table), status minimize struktur 5 tab, Code.gs &amp; panel alat Data Alumni, urutan default tabel alumni &amp; akun PIC, notifikasi, auto-sync, URL tautan database, unit sekolah PIC, gambar agenda, persetujuan usulan Koordinator, fitur <strong>Pilih Koordinator &amp; Generate Akun Alumni</strong> otomatis, serta tombol <strong>Login</strong> tukar pengguna langsung.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => handleCopyText('code_gs', completeCodeGs)}
-                className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
-              >
-                {copiedKey === 'code_gs' ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-[#F4B400] dark:text-[#0A2463]" />
-                    <span>Code.gs Tersalin</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Salin Code.gs Lengkap</span>
-                  </>
-                )}
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleCopyText('code_gs', completeCodeGs)}
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  {copiedKey === 'code_gs' ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-[#F4B400] dark:text-[#0A2463]" />
+                      <span>Code.gs Tersalin</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Salin Code.gs Lengkap</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleCodeGsMinimize}
+                  aria-expanded={!codeGsMinimized}
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-200 inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  title={codeGsMinimized ? 'Tampilkan sumber Code.gs lengkap' : 'Minimize tampilan Code.gs'}
+                >
+                  {codeGsMinimized ? (
+                    <>
+                      <ChevronDown className="w-3.5 h-3.5" />
+                      <span>Tampilkan</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronUp className="w-3.5 h-3.5" />
+                      <span>Minimize</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
-            <pre className="p-5 bg-slate-950 text-slate-100 text-xs font-mono overflow-x-auto max-h-80 leading-relaxed">
-              {completeCodeGs}
-            </pre>
+            {!codeGsMinimized && (
+              <pre className="p-5 bg-slate-950 text-slate-100 text-xs font-mono overflow-x-auto max-h-80 leading-relaxed">
+                {completeCodeGs}
+              </pre>
+            )}
           </section>
         </div>
       )}
@@ -5433,14 +6252,15 @@ export function AdminDashboardView({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-sm">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Unit Sekolah Tarakanita
+                    Unit Sekolah Tarakanita {hasUnitRestriction && '(Terkunci Unit PIC)'}
                   </label>
                   <select
+                    disabled={hasUnitRestriction}
                     value={editingAlumni.unit_sekolah || 'SMA Tarakanita Citra Raya'}
                     onChange={(e) =>
                       setEditingAlumni({ ...editingAlumni, unit_sekolah: e.target.value })
                     }
-                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl disabled:opacity-60"
                   >
                     {TARAKANITA_SCHOOL_UNITS.map((unit) => (
                       <option key={unit} value={unit}>
@@ -5547,10 +6367,10 @@ export function AdminDashboardView({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Angkatan {!isSuperAdmin && '(Terkunci PIC)'}
+                    Angkatan {hasAngkatanRestriction && '(Terkunci Angkatan PIC)'}
                   </label>
                   <select
-                    disabled={!isSuperAdmin}
+                    disabled={hasAngkatanRestriction}
                     value={editingAlumni.angkatan}
                     onChange={(e) => {
                       const nextAng = Number(e.target.value);
@@ -5579,7 +6399,7 @@ export function AdminDashboardView({
                     type="number"
                     min={1980}
                     max={2040}
-                    readOnly={!isSuperAdmin}
+                    readOnly={hasAngkatanRestriction}
                     value={editingAlumni.tahun_lulus}
                     onChange={(e) =>
                       setEditingAlumni({
@@ -5997,7 +6817,7 @@ export function AdminDashboardView({
             </h3>
             {!isSuperAdmin && (
               <p className="text-xs text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl px-3 py-2">
-                Pengumuman yang diajukan Koordinator Angkatan otomatis berstatus <strong>Menunggu Persetujuan</strong> sampai disetujui oleh Super Admin.
+                Pengumuman yang diajukan Koordinator Alumni Sekolah otomatis berstatus <strong>Menunggu Persetujuan</strong> sampai disetujui oleh Super Admin.
               </p>
             )}
             <div className="space-y-3 text-sm">
@@ -6064,7 +6884,7 @@ export function AdminDashboardView({
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Sasaran Angkatan
                   </label>
-                  {isSuperAdmin ? (
+                  {!hasAngkatanRestriction ? (
                     <select
                       value={agendaForm.target_angkatan}
                       onChange={(e) =>
@@ -6082,7 +6902,7 @@ export function AdminDashboardView({
                   ) : (
                     <input
                       readOnly
-                      value={`Angkatan ${session.user.angkatan_pic}`}
+                      value={`Angkatan ${userAngkatanScope}`}
                       className="w-full min-h-[42px] px-3 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-600 dark:text-slate-300"
                     />
                   )}
@@ -6136,20 +6956,28 @@ export function AdminDashboardView({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Unit Sekolah Penyelenggara (Opsional)
+                  Unit Sekolah Penyelenggara {hasUnitRestriction ? '(Terkunci Unit PIC)' : '(Opsional)'}
                 </label>
-                <select
-                  value={agendaForm.unit_sekolah}
-                  onChange={(e) => setAgendaForm({ ...agendaForm, unit_sekolah: e.target.value })}
-                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
-                >
-                  <option value="">Seluruh Unit Yayasan Tarakanita</option>
-                  {TARAKANITA_SCHOOL_UNITS.map((unit) => (
-                    <option key={unit} value={unit}>
-                      {unit}
-                    </option>
-                  ))}
-                </select>
+                {hasUnitRestriction ? (
+                  <input
+                    readOnly
+                    value={userUnitScope}
+                    className="w-full min-h-[42px] px-3 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-600 dark:text-slate-300"
+                  />
+                ) : (
+                  <select
+                    value={agendaForm.unit_sekolah}
+                    onChange={(e) => setAgendaForm({ ...agendaForm, unit_sekolah: e.target.value })}
+                    className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="">Seluruh Unit Yayasan Tarakanita</option>
+                    {TARAKANITA_SCHOOL_UNITS.map((unit) => (
+                      <option key={unit} value={unit}>
+                        {unit}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div>
@@ -6262,53 +7090,30 @@ export function AdminDashboardView({
                   </button>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Peran
-                  </label>
-                  <select
-                    value={userForm.role}
-                    onChange={(e) =>
-                      setUserForm({ ...userForm, role: e.target.value as UserRole })
-                    }
-                    className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
-                  >
-                    <option value="Koordinator Angkatan">Koordinator Angkatan</option>
-                    <option value="Super Admin">Super Admin</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Angkatan PIC
-                  </label>
-                  {userForm.role === 'Super Admin' ? (
-                    <input
-                      readOnly
-                      value="ALL"
-                      className="w-full min-h-[42px] px-3 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-500 dark:text-slate-400"
-                    />
-                  ) : (
-                    <select
-                      value={userForm.angkatan_pic}
-                      onChange={(e) =>
-                        setUserForm({ ...userForm, angkatan_pic: e.target.value })
-                      }
-                      className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
-                    >
-                      {ANGKATAN_LIST.map((x) => (
-                        <option key={x.angkatan} value={String(x.angkatan)}>
-                          Angkatan {x.angkatan}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Peran
+                </label>
+                <select
+                  value={userForm.role}
+                  onChange={(e) =>
+                    setUserForm({
+                      ...userForm,
+                      role: e.target.value as UserRole,
+                      ...(e.target.value === 'Super Admin'
+                        ? { unit_sekolah: 'ALL', angkatan_pic: 'ALL' }
+                        : {}),
+                    })
+                  }
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                >
+                  <option value="Koordinator Alumni Sekolah">Koordinator Alumni Sekolah</option>
+                  <option value="Super Admin">Super Admin</option>
+                </select>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Unit Sekolah Tarakanita
+                  Unit Sekolah Tarakanita (Cakupan Utama Koordinator)
                 </label>
                 {userForm.role === 'Super Admin' ? (
                   <input
@@ -6328,6 +7133,36 @@ export function AdminDashboardView({
                     {TARAKANITA_SCHOOL_UNITS.map((unit) => (
                       <option key={unit} value={unit}>
                         {unit}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Untuk peran Koordinator, pengelolaan Data Alumni &amp; antrean konfirmasi otomatis berlaku lintas semua angkatan di Unit Sekolah yang dipilih (unit lain disembunyikan).
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Angkatan PIC (Bawaan ALL per Unit)
+                </label>
+                {userForm.role === 'Super Admin' ? (
+                  <input
+                    readOnly
+                    value="ALL"
+                    className="w-full min-h-[42px] px-3 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-500 dark:text-slate-400"
+                  />
+                ) : (
+                  <select
+                    value={userForm.angkatan_pic}
+                    onChange={(e) =>
+                      setUserForm({ ...userForm, angkatan_pic: e.target.value })
+                    }
+                    className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  >
+                    <option value="ALL">ALL (Semua Angkatan di Unit Ini)</option>
+                    {ANGKATAN_LIST.map((x) => (
+                      <option key={x.angkatan} value={String(x.angkatan)}>
+                        Angkatan {x.angkatan}
                       </option>
                     ))}
                   </select>
@@ -6496,16 +7331,19 @@ export function AdminDashboardView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Unit Sekolah Tarakanita
+                  Unit Sekolah Tarakanita {hasUnitRestriction && '(Terkunci Unit PIC)'}
                 </label>
                 <select
-                  value={batchEditForm.unit_sekolah}
+                  disabled={hasUnitRestriction}
+                  value={hasUnitRestriction ? '' : batchEditForm.unit_sekolah}
                   onChange={(e) =>
                     setBatchEditForm({ ...batchEditForm, unit_sekolah: e.target.value })
                   }
-                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl disabled:opacity-60"
                 >
-                  <option value="">-- Jangan Ubah Unit Sekolah --</option>
+                  <option value="">
+                    {hasUnitRestriction ? `-- Terkunci: ${userUnitScope} --` : '-- Jangan Ubah Unit Sekolah --'}
+                  </option>
                   {TARAKANITA_SCHOOL_UNITS.map((unit) => (
                     <option key={unit} value={unit}>
                       {unit}
@@ -6737,11 +7575,11 @@ export function AdminDashboardView({
                 <strong className="text-[#0A2463] dark:text-sky-200 tabular-nums">
                   {isSuperAdmin
                     ? pendingRestore.payload.alumni.length
-                    : pendingRestore.payload.alumni.filter(
-                        (a) => String(a.angkatan) === String(session.user.angkatan_pic)
+                    : pendingRestore.payload.alumni.filter((a) =>
+                        isAlumniInUserScope(a, session.user)
                       ).length}{' '}
                   data
-                  {!isSuperAdmin && ` (khusus Angkatan ${session.user.angkatan_pic})`}
+                  {!isSuperAdmin && ` (khusus ${koordinatorScopeLabel})`}
                 </strong>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -6810,7 +7648,7 @@ export function AdminDashboardView({
                     Timpa Data Saat Ini
                   </p>
                   <p className="text-slate-500 dark:text-slate-400 mt-0.5">
-                    Mengganti seluruh data lokal saat ini dengan isi file backup (terbatas pada angkatan Anda jika Anda Koordinator Angkatan).
+                    Mengganti seluruh data lokal saat ini dengan isi file backup (terbatas pada cakupan unit sekolah Anda jika Anda Koordinator).
                   </p>
                 </div>
               </label>
@@ -6962,10 +7800,10 @@ export function AdminDashboardView({
               <div>
                 <h3 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100 flex items-center gap-2">
                   <UserPlus className="w-5 h-5 text-[#3E92CC]" />
-                  <span>Pilih Alumni untuk Dijadikan Koordinator Angkatan</span>
+                  <span>Pilih Alumni untuk Dijadikan Koordinator Alumni Sekolah</span>
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Pilih siapa saja alumni yang akan dibuatkan akun <strong>Koordinator Angkatan</strong>. Alumni yang sudah bertanda <strong>Sudah Punya Akun</strong> (Koordinator / Super Admin) otomatis terkunci dan dilewati. Sandi awal: <code className="font-mono font-semibold text-[#0A2463] dark:text-sky-200">tarki123</code>.
+                  Pilih siapa saja alumni yang akan dibuatkan akun <strong>Koordinator Alumni Sekolah</strong>. Alumni yang sudah bertanda <strong>Sudah Punya Akun</strong> (Koordinator / Super Admin) otomatis terkunci dan dilewati. Sandi awal: <code className="font-mono font-semibold text-[#0A2463] dark:text-sky-200">tarki123</code>.
                 </p>
               </div>
               <button
@@ -7132,7 +7970,7 @@ export function AdminDashboardView({
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Terpilih: <strong className="text-[#0A2463] dark:text-sky-100">{pickerSelectedIds.length}</strong> calon Koordinator Angkatan
+                Terpilih: <strong className="text-[#0A2463] dark:text-sky-100">{pickerSelectedIds.length}</strong> calon Koordinator Alumni Sekolah
               </p>
               <div className="flex items-center gap-2">
                 <button
