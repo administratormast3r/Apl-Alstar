@@ -32,6 +32,11 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
+        with:
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
 
       - name: Accept Android SDK Licenses
         run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
@@ -58,23 +63,58 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Ensure Required Android SDK & Gradle Configuration
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "Using ANDROID_HOME=$SDK_DIR"
+          if [ -n "$SDK_DIR" ]; then
+            echo "sdk.dir=$SDK_DIR" > android/local.properties
+          fi
+          COMPILE_SDK=$(grep -E 'compileSdkVersion\s*=' android/variables.gradle | sed -E 's/[^0-9]//g' | head -n 1 || true)
+          if [ -n "$COMPILE_SDK" ]; then
+            echo "Detected compileSdkVersion=$COMPILE_SDK"
+            yes | sdkmanager --licenses > /dev/null 2>&1 || true
+            sdkmanager "platform-tools" "platforms;android-${COMPILE_SDK}" "build-tools;${COMPILE_SDK}.0.0" || true
+          fi
+          node -e '
+            const fs = require("fs");
+            const propsPath = "android/gradle.properties";
+            let props = fs.existsSync(propsPath) ? fs.readFileSync(propsPath, "utf8") : "";
+            const jvmLine = "org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=512m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8";
+            if (/^org\.gradle\.jvmargs=/m.test(props)) {
+              props = props.replace(/^org\.gradle\.jvmargs=.*$/m, jvmLine);
+            } else {
+              props += (props.endsWith("\n") ? "" : "\n") + jvmLine + "\n";
+            }
+            fs.writeFileSync(propsPath, props, "utf8");
+          '
+
       - name: Configure Android Permissions & Cleartext Traffic
         run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
-          if [ -f "$MANIFEST" ]; then
-            grep -q "android.permission.INTERNET" "$MANIFEST" || \
-              sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET" \/>\n    <application/' "$MANIFEST"
-            grep -q "android.permission.ACCESS_NETWORK_STATE" "$MANIFEST" || \
-              sed -i 's/<application/<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" \/>\n    <application/' "$MANIFEST"
-            grep -q "android:usesCleartextTraffic" "$MANIFEST" || \
-              sed -i 's/<application\b/<application android:usesCleartextTraffic="true"/' "$MANIFEST"
-          fi
+          node -e '
+            const fs = require("fs");
+            const manifestPath = "android/app/src/main/AndroidManifest.xml";
+            if (!fs.existsSync(manifestPath)) process.exit(0);
+            let xml = fs.readFileSync(manifestPath, "utf8");
+            if (!xml.includes("android.permission.INTERNET")) {
+              xml = xml.replace("<application", "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <application");
+            }
+            if (!xml.includes("android.permission.ACCESS_NETWORK_STATE")) {
+              xml = xml.replace("<application", "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\" />\n    <application");
+            }
+            if (!xml.includes("android:usesCleartextTraffic")) {
+              xml = xml.replace(/<application\b/, "<application android:usesCleartextTraffic=\"true\"");
+            }
+            fs.writeFileSync(manifestPath, xml, "utf8");
+          '
 
       - name: Build Debug APK with Gradle
+        env:
+          JAVA_TOOL_OPTIONS: ""
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          ./gradlew assembleDebug --no-daemon --stacktrace --console=plain
 
       - name: Prepare APK Artifact
         run: |
