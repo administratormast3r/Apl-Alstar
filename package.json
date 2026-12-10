@@ -7,8 +7,8 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "start": "tsx server.ts",
-    "preview": "vite preview --port=3000 --host=0.0.0.0",
-    "local": "vite --port=3000 --host=0.0.0.0",
+    "preview": "vite preview --port=9630 --host=0.0.0.0",
+    "local": "vite --port=9630 --host=0.0.0.0",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
   },

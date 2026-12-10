@@ -114,7 +114,7 @@
 │       ├── exportReports.ts       # Ekspor Excel 3-sheet, Cetak PDF, Ekspor ke PDF, PDF Data Diri & Backup JSON
 │       └── userManualGenerator.ts # Generator Buku Panduan PDF & tangkapan layar Canvas
 ├── capacitor.config.json          # Konfigurasi Capacitor Android (id.tarakanita.jejaktarki)
-├── server.ts                      # Server produksi Express (port 3000) + proxy shortlink
+├── server.ts                      # Server produksi Express (port default 9630) + proxy shortlink
 ├── index.html
 └── package.json
 ```
@@ -128,12 +128,13 @@
    npm install
    ```
 
-2. **Mode pengembangan (Port `3000` — `http://localhost:3000`)**:
+2. **Mode pengembangan lokal (Port default `9630` — `http://localhost:9630`)**:
    ```bash
-   npm run dev
+   npm run local
    ```
+   *(Untuk mode dev/preview pada port `3000`, tersedia skrip `npm run dev`).*
 
-3. **Build produksi & jalankan server Express (Port `3000` — `http://localhost:3000`)**:
+3. **Build produksi & jalankan server Express lokal (Port default `9630` — `http://localhost:9630`)**:
    ```bash
    npm run build
    npm start
