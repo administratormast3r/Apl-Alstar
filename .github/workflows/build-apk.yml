@@ -33,10 +33,7 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
       - name: Accept Android SDK Licenses
         run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
@@ -74,7 +71,8 @@ jobs:
           if [ -n "$COMPILE_SDK" ]; then
             echo "Detected compileSdkVersion=$COMPILE_SDK"
             yes | sdkmanager --licenses > /dev/null 2>&1 || true
-            sdkmanager "platform-tools" "platforms;android-${COMPILE_SDK}" "build-tools;${COMPILE_SDK}.0.0" || true
+            sdkmanager "platform-tools" "platforms;android-${COMPILE_SDK}" "build-tools;${COMPILE_SDK}.0.0"
+            yes | sdkmanager --licenses > /dev/null 2>&1 || true
           fi
           node -e '
             const fs = require("fs");
@@ -112,15 +110,28 @@ jobs:
         env:
           JAVA_TOOL_OPTIONS: ""
         run: |
+          set -o pipefail
+          java -version
+          ls -la "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/platforms" || true
+          ls -la "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" || true
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace --console=plain
+          if ! ./gradlew assembleDebug --no-daemon --stacktrace --console=plain 2>&1 | tee ../gradle-build.log; then
+            echo "### Gradle Build Error Details" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 120 ../gradle-build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Prepare APK Artifact
         run: |
           APK_SOURCE="android/app/build/outputs/apk/debug/app-debug.apk"
           if [ ! -f "$APK_SOURCE" ]; then
-            echo "APK output tidak ditemukan di $APK_SOURCE"
+            APK_SOURCE=$(find android/app/build/outputs -type f -name "*.apk" | head -n 1 || true)
+          fi
+          if [ -z "$APK_SOURCE" ] || [ ! -f "$APK_SOURCE" ]; then
+            echo "APK output tidak ditemukan di android/app/build/outputs"
             exit 1
           fi
           mkdir -p release-apk
