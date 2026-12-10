@@ -181,7 +181,7 @@ export function downloadDatabaseTemplateXlsx(
           'Link Web App Google Apps Script (/exec atau shortlink)',
           nowIso,
         ],
-        ['code_gs_version', '2.28.0', 'Versi skrip backend Google Apps Script aktif', nowIso],
+        ['code_gs_version', '2.29.0', 'Versi skrip backend Google Apps Script aktif', nowIso],
         ['last_sync_at', '', 'Waktu sinkronisasi database terakhir (ISO)', nowIso],
         ['last_sync_by', '', 'Nama pengurus terakhir yang menyinkronkan database', nowIso]
       );

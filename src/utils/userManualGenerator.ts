@@ -3,7 +3,7 @@ import autoTable from 'jspdf-autotable';
 import { getTarkiLogoPngDataUrl } from '../components/TarkiLogo';
 
 export type ManualRoleId = 'alumni' | 'koordinator' | 'super_admin';
-export type ScreenshotId = 'direktori' | 'tracer' | 'koordinator' | 'admin' | 'sync';
+export type ScreenshotId = 'statistik' | 'direktori' | 'tracer' | 'koordinator' | 'admin' | 'sync';
 
 export interface ManualStepItem {
   title: string;
@@ -25,36 +25,47 @@ export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
   {
     roleId: 'alumni',
     title: 'Buku Panduan Alumni & Pengunjung Umum',
-    subtitle: 'Panduan Beranda 13 Unit Sekolah & Grafik Persebaran, Direktori, Tracer Study Mandiri, Agenda Kustom & Tentang Aplikasi',
+    subtitle: 'Panduan Statistik Recharts (Angkatan & Bidang Pekerjaan), Direktori 13 Unit, Tracer Study Mandiri & Tentang Aplikasi',
     targetAudience: 'Seluruh Lulusan 13 Unit Sekolah Yayasan Tarakanita (Angkatan 1 s.d. Terbaru)',
     accessSummary: [
-      'Melihat grafik interaktif Recharts persebaran alumni per Angkatan dan Unit Sekolah serta 13 kartu Jaringan Unit Sekolah di Beranda (klik unit untuk langsung membuka direktori sekolah tersebut).',
-      'Menyaring Direktori menggunakan filter "Pilih Unit Sekolah" mencakup Jakarta, Gading Serpong, Citra Raya, Bengkulu, Lahat, Magelang, Yogyakarta, dan Surabaya.',
-      'Mengelompokkan daftar alumni per Unit Sekolah ("Kelompok Unit Sekolah") atau tampilan "Grid Gabungan", serta menyaring Agenda Reuni menurut kategori resmi maupun kategori kustom.',
-      'Mengisi formulir Tracer Study dengan pemilihan "Pilih Unit Sekolah *" & fitur anti-duplikasi.',
+      'Melihat grafik interaktif Recharts persebaran alumni berdasarkan Angkatan (mode Verifikasi / Karier & Studi), 13 Unit Sekolah, Bidang Pekerjaan / Industri, dan Komposisi Status Aktivitas di Beranda.',
+      'Mengklik batang grafik Unit Sekolah atau Bidang Pekerjaan di Beranda untuk langsung membuka Direktori yang tersaring sesuai pilihan tersebut.',
+      'Menyaring Direktori menggunakan filter "Pilih Unit Sekolah", Angkatan, Kota Domisili, Bidang Industri, serta mode "Kelompok Unit Sekolah" atau "Grid Gabungan".',
+      'Mengisi atau memperbarui formulir Tracer Study Mandiri dengan fitur "Cek Status & Muat Data" anti-duplikasi serta melihat pengumuman Agenda yang telah disetujui.',
       'Membaca informasi latar belakang, pembuat aplikasi (Antonius Seno Pratomo, S.Kom.), nilai inti Cc5, daftar 13 unit sekolah, dan komitmen privasi di menu "Tentang".',
     ],
     chapters: [
       {
-        title: '1. Beranda 13 Unit Sekolah, Grafik Persebaran, Direktori & Tentang Aplikasi',
-        caption: 'Tangkapan Layar: Direktori Jejaring Alumni — Filter 13 Unit Sekolah & Kelompok Unit',
-        screenshotId: 'direktori',
+        title: '1. Beranda 13 Unit & Visualisasi Grafik Recharts (Angkatan & Bidang Pekerjaan)',
+        caption: 'Tangkapan Layar: Beranda — Grafik Statistik Recharts Persebaran Alumni per Angkatan, Bidang Pekerjaan & Status Aktivitas',
+        screenshotId: 'statistik',
         steps: [
-          'Pada halaman Beranda, tersedia grafik interaktif (Recharts) persebaran alumni per Angkatan dan per Unit Sekolah (arahkan kursor untuk melihat rincian terverifikasi, studi lanjut, dan karier, atau klik bar unit untuk menuju direktori unit tersebut) serta 13 kartu "Jaringan Unit Sekolah Yayasan Tarakanita".',
-          'Gunakan dropdown "Pilih Unit Sekolah" pada menu Direktori atau aktifkan mode "Kelompok Unit Sekolah" agar daftar alumni otomatis tersusun rapi per sekolah asal, atau pilih "Grid Gabungan".',
-          'Menu "Agenda" menampilkan pengumuman reuni dan kegiatan berdasarkan kategori standar maupun kategori tambahan yang dipublikasikan pengurus, sementara menu "Tentang" memuat informasi resmi platform & pembuat sistem (Antonius Seno Pratomo, S.Kom.).',
-          'Demi privasi, nomor WhatsApp/telepon, email, alamat rumah, dan tanggal lahir disembunyikan dari publik. Klik "Profil Lengkap" untuk melihat riwayat studi dan karier alumni, atau klik "Unduh Profil PDF" untuk menyimpan ringkasan profil.',
+          'Pada halaman Beranda, tersedia 4 panel grafik interaktif (Recharts): Persebaran Alumni per Angkatan (dilengkapi tombol mode Verifikasi vs Karier & Studi), Persebaran per Unit Sekolah, Persebaran Berdasarkan Bidang Pekerjaan, dan Komposisi Status Aktivitas & Karier.',
+          'Arahkan kursor pada grafik untuk melihat rincian angka terverifikasi, studi lanjut, bekerja, maupun wirausaha beserta persentasenya.',
+          'Klik salah satu batang pada grafik Unit Sekolah atau Bidang Pekerjaan (atau kartu di bagian Jaringan 13 Unit Sekolah) untuk langsung membuka menu Direktori dalam kondisi tersaring.',
+          'Menu "Agenda" menayangkan kegiatan yang sudah disetujui pengurus, sedangkan menu "Tentang" memuat informasi resmi platform & pembuat sistem (Antonius Seno Pratomo, S.Kom.).',
         ],
       },
       {
-        title: '2. Mengisi & Memperbarui Data Tracer Study Mandiri',
+        title: '2. Direktori Jejaring Alumni 13 Unit & Perlindungan Privasi',
+        caption: 'Tangkapan Layar: Direktori Jejaring Alumni — Filter 13 Unit Sekolah, Bidang Pekerjaan & Kelompok Unit',
+        screenshotId: 'direktori',
+        steps: [
+          'Gunakan dropdown "Pilih Unit Sekolah", "Angkatan", "Kota Domisili", dan "Bidang Pekerjaan / Industri" pada menu Direktori untuk menemukan rekan alumni.',
+          'Pilih mode tampilan "Kelompok Unit Sekolah" agar daftar alumni tersusun rapi per sekolah asal, atau pilih "Grid Gabungan".',
+          'Demi privasi, nomor WhatsApp/telepon, email, alamat rumah, dan tanggal lahir disembunyikan dari publik.',
+          'Klik "Detail Profil" untuk melihat riwayat studi dan karier alumni, atau klik "Unduh Profil PDF" untuk menyimpan ringkasan profil.',
+        ],
+      },
+      {
+        title: '3. Mengisi & Memperbarui Data Tracer Study Mandiri',
         caption: 'Tangkapan Layar: Formulir Pendataan Mandiri — Pilihan Unit Sekolah & Cek Status Anti-Duplikasi',
         screenshotId: 'tracer',
         steps: [
           'Pilih menu "Isi Tracer". Jika sudah pernah terdaftar, masukkan Email atau Nomor WhatsApp pada kolom "Cek Status & Muat Data" agar data lama otomatis termuat tanpa membuat duplikasi.',
-          'Pada Bagian A, wajib pilih unit asal dari 13 unit resmi pada kolom "Pilih Unit Sekolah (Asal Yayasan Tarakanita) *", lalu lengkapi Angkatan/Tahun Lulus, Jurusan, serta kontak aktif. Pilihan sekolah asal ini otomatis menentukan Koordinator Alumni mana yang akan memverifikasi data Anda.',
-          'Lengkapi Bagian B (Pendidikan Lanjutan), Bagian C (Karier & Wirausaha), dan Bagian D (Kesan/Pesan serta kesediaan menjadi mentor adik kelas).',
-          'Klik "Kirim Data Tracer Study". Data Anda masuk ke Antrean Konfirmasi milik Super Admin dan Koordinator Alumni sekolah asal Anda (misalnya Koordinator Alumni SMA Tarakanita Citra Raya), sementara notifikasi hasil cek status akan menutup otomatis setelah 10 detik.',
+          'Pada Bagian A, wajib pilih unit asal dari 13 unit resmi pada kolom "Pilih Unit Sekolah (Asal Yayasan Tarakanita) *", lalu lengkapi Angkatan/Tahun Lulus, Jurusan, serta kontak aktif.',
+          'Lengkapi Bagian B (Pendidikan Lanjutan), Bagian C (Status Aktivitas, Bidang Industri / Sektor Pekerjaan, Jabatan, Perusahaan), dan Bagian D (Kesan/Pesan serta kesediaan menjadi mentor).',
+          'Klik "Kirim Data Tracer Study". Data Anda masuk ke Antrean Konfirmasi milik Super Admin dan Koordinator Alumni sekolah asal Anda, sementara notifikasi hasil cek status akan menutup otomatis setelah 10 detik.',
         ],
       },
     ],
@@ -62,36 +73,36 @@ export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
   {
     roleId: 'koordinator',
     title: 'Buku Panduan Koordinator Alumni (<Nama Sekolah>)',
-    subtitle: 'Panduan lengkap peran Koordinator Alumni <Nama Sekolah>: seluruh Data Alumni & Antrean Konfirmasi sekolah asal lintas semua angkatan, Edit 32 kolom, usulan agenda & notifikasi 10 detik',
+    subtitle: 'Panduan peran Koordinator Alumni <Nama Sekolah>: Antrean & Konfirmasi Semua khusus sekolah asal, Filter Verifikasi, Grid/Tabel 10 Data & Grafik Bidang Pekerjaan',
     targetAudience: 'Koordinator Alumni <Nama Sekolah> (contoh: Koordinator Alumni SMA Tarakanita Citra Raya)',
     accessSummary: [
-      'Login melalui tombol "Masuk Pengurus" menggunakan akun Koordinator Alumni (atau ditinjau Super Admin lewat tombol Login). Nama peran otomatis tampil lengkap bersama nama sekolah asal, misalnya "Koordinator Alumni SMA Tarakanita Citra Raya".',
-      'Tabel Data Alumni: saat login menggunakan akun koordinator, tabel Data Alumni otomatis menampilkan seluruh data alumni yang berasal dari sekolah asal koordinator (lintas semua angkatan), sedangkan data sekolah lain disembunyikan.',
-      'Antrean Konfirmasi: data alumni yang tampil dan dapat dikonfirmasi oleh koordinator hanya alumni yang berasal dari sekolah asal koordinator tersebut (lintas semua angkatan).',
-      'Mengedit data lengkap 32 kolom alumni sekolah asal (kolom Unit Sekolah terkunci sesuai sekolah koordinator), Bulk Edit / Ekspor PDF terpilih, serta Impor/Ekspor Excel untuk alumni sekolah asal.',
-      'Mengusulkan Pengumuman Reuni dan Kategori Agenda baru pada tab "Kelola Agenda" (status "Menunggu Persetujuan" hingga disetujui Super Admin). Setiap notifikasi aksi berwarna hijau otomatis menutup sendiri setelah 10 detik (atau klik Tutup). Tab Database, Manajemen Akun PIC, Backup/Restore JSON, dan Pengaturan Tampilan disembunyikan.',
+      'Login melalui "Masuk Pengurus" menggunakan akun Koordinator Alumni. Nama peran tampil lengkap sesuai sekolah asal, misalnya "Koordinator Alumni SMA Tarakanita Citra Raya".',
+      'Antrean Konfirmasi & "Konfirmasi Semua": hanya menampilkan dan memverifikasi alumni baru yang berasal dari sekolah asal koordinator tersebut (lintas semua angkatan) — tidak pernah mengonfirmasi alumni dari unit sekolah lain.',
+      'Tab Data Alumni menampilkan statistik Recharts (Angkatan & Bidang Pekerjaan khusus sekolah asal), Menu Filter Status Verifikasi (Semua Status, Sudah Terverifikasi, Belum Terverifikasi), serta tampilan [Tabel | Grid Kartu] yang sama-sama mendukung navigasi halaman per 10 data.',
+      'Tombol Verifikasi/Unverifikasi berada di baris aksi (kolom Status hanya menampilkan informasi Terverifikasi / Belum Terverifikasi), dan setiap perubahan data, status, atau penghapusan selalu memunculkan dialog konfirmasi terlebih dahulu.',
+      'Perlindungan Akun Aktif: record alumni yang tertaut dengan akun yang sedang login dilindungi penuh dari penghapusan dan unverifikasi ("Terkunci"). Tab Database, Manajemen Akun PIC, Backup/Restore JSON, dan Pengaturan Tampilan disembunyikan.',
     ],
     chapters: [
       {
-        title: '1. Antrean Konfirmasi Alumni Sekolah Asal, Info Auto-Kirim & Usulan Agenda',
-        caption: 'Tangkapan Layar: Dashboard Koordinator Alumni — Info Auto-Kirim & Antrean Konfirmasi Sekolah Asal',
+        title: '1. Antrean Konfirmasi & Konfirmasi Semua (Khusus Sekolah Asal)',
+        caption: 'Tangkapan Layar: Dashboard Koordinator Alumni — Antrean & Konfirmasi Semua Khusus Sekolah Asal',
         screenshotId: 'koordinator',
         steps: [
-          'Klik "Masuk Pengurus" dan login menggunakan akun Koordinator Alumni Anda. Pada header dan banner akun akan tampil peran lengkap seperti "Koordinator Alumni SMA Tarakanita Citra Raya", tombol "Segarkan" & "Keluar", serta info status "Auto-Kirim Database".',
-          'Tab "Antrean Konfirmasi" hanya menampilkan pendaftar alumni baru yang berasal dari sekolah asal koordinator (lintas semua angkatan). Klik "Konfirmasi & Setujui" atau "Konfirmasi Semua" untuk memverifikasi alumni dari sekolah asal Anda agar terbit ke Direktori Publik — notifikasi konfirmasi otomatis menutup setelah 10 detik.',
-          'Pada tab "Kelola Agenda", Anda dapat mengusulkan pengumuman reuni dan kategori agenda baru khusus sekolah asal Anda. Usulan berstatus "Menunggu Persetujuan Admin" hingga disetujui Super Admin.',
-          'Menu "Database", "Manajemen Akun PIC", "Pengaturan Tampilan", serta tombol Kirim/Tarik Data disembunyikan dari akun Koordinator agar konfigurasi sistem tetap aman.',
+          'Login melalui "Masuk Pengurus". Pada header tampil peran lengkap (misal "Koordinator Alumni SMA Tarakanita Citra Raya"), tombol "Segarkan" & "Keluar", serta info status Auto-Kirim Database.',
+          'Tab "Antrean Konfirmasi" secara otomatis menyaring pendaftar alumni baru yang berasal dari sekolah asal koordinator saja (lintas seluruh angkatan). Alumni dari sekolah lain disembunyikan dan ditolak sistem.',
+          'Klik "Konfirmasi & Setujui" pada kartu alumni, atau tekan "Konfirmasi Semua" untuk memverifikasi seluruh pendaftar dari sekolah asal Anda sekaligus — akan muncul pesan konfirmasi terlebih dahulu dan notifikasi sukses otomatis menutup dalam 10 detik.',
+          'Pada tab "Kelola Agenda", Anda dapat mengusulkan pengumuman reuni maupun kategori baru untuk sekolah asal Anda (status "Menunggu Persetujuan Admin" hingga disetujui Super Admin).',
         ],
       },
       {
-        title: '2. Tabel Data Alumni Sekolah Asal (Semua Angkatan), Mode Kelompok & Ekspor',
-        caption: 'Tangkapan Layar: Tab Data Alumni Koordinator Alumni — Seluruh Alumni Sekolah Asal, Edit 32 Kolom & Ekspor',
+        title: '2. Data Alumni Sekolah Asal: Grafik Bidang Pekerjaan, Filter Verifikasi & Grid Kartu 10 Data',
+        caption: 'Tangkapan Layar: Tab Data Alumni — Filter Status Verifikasi, Tombol Verif/Unverif di Aksi, Proteksi Sesi Aktif & Pagination Grid/Tabel',
         screenshotId: 'admin',
         steps: [
-          'Saat login menggunakan akun koordinator, tab "Data Alumni" menampilkan seluruh data alumni dari sekolah asal koordinator (lintas Angkatan 1 hingga terbaru) beserta KPI dan grafik Recharts khusus sekolah asal tersebut.',
-          'Anda dapat mencari, menyaring per angkatan/kampus/status verifikasi, serta mengklik header kolom untuk mengurutkan tabel. Kotak "Filter Data Alumni" tetap terlihat walaupun panel alat Ekspor/Upload di-minimize.',
-          'Klik tombol "Edit" di sebelah dropdown "Action" untuk membuka formulir 32 kolom (kolom Unit Sekolah otomatis terkunci sebagai "Terkunci Sekolah Koordinator" agar tetap sesuai sekolah asal Anda).',
-          'Centang beberapa baris alumni sekolah asal untuk melakukan "Bulk Edit", "Ekspor ke PDF", atau "Hapus Terpilih", maupun menggunakan "Unduh Excel (.xlsx)", "Upload File Excel", dan "Cetak PDF".',
+          'Tab "Data Alumni" menampilkan grafik Recharts persebaran Angkatan, Unit Sekolah, Bidang Pekerjaan, dan Status Aktivitas khusus alumni sekolah asal Anda. Klik batang bidang pekerjaan untuk menyaring daftar secara cepat.',
+          'Gunakan "Filter Status Verifikasi" (Semua Status, Sudah Terverifikasi, Belum Terverifikasi) dan switcher tampilan [Tabel | Grid Kartu]. Baik tampilan Tabel maupun Grid Kartu mendukung tombol navigasi halaman (Sebelumnya / Nomor Halaman / Berikutnya) per 10 data.',
+          'Kolom Status hanya menampilkan label "Terverifikasi" atau "Belum Terverifikasi", sedangkan tombol "Verifikasi" / "Unverifikasi" berada di barisan tombol aksi 3×2 bersama Detail, Ubah, PDF, dan Hapus — setiap perubahan memunculkan pesan konfirmasi terlebih dahulu.',
+          'Record alumni yang tertaut dengan akun yang sedang aktif login otomatis dilindungi ("Sesi Anda · Dilindungi") sehingga tombol Hapus maupun Unverifikasi terkunci ("Terkunci").',
         ],
       },
     ],
@@ -99,50 +110,57 @@ export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
   {
     roleId: 'super_admin',
     title: 'Buku Panduan Super Admin Sekolah & Yayasan',
-    subtitle: 'Data Alumni Per Unit Sekolah, Penetapan Koordinator Alumni (<Nama Sekolah>), Grid Kartu / Tabel, Tombol Aksi 3×2, Tukar Pengguna (Login), & Code.gs v2.28.0 (28 Kunci)',
+    subtitle: 'Statistik Recharts Angkatan & Bidang Pekerjaan, Filter Verifikasi, Grid/Tabel 10 Halaman, Proteksi Hapus & Unverifikasi, & Code.gs v2.29.0',
     targetAudience: 'Tim Humas, IT Sekolah, & Pengurus Pusat Yayasan Tarakanita',
     accessSummary: [
-      'Akses penuh lintas 13 Unit Sekolah & Angkatan 1–22: mengonfirmasi antrean alumni dari seluruh sekolah, menyetujui/menolak usulan Pengumuman & Kategori Agenda dari Koordinator Alumni, serta mengelola Akun Pengurus, Database, Pengaturan Tampilan, dan Backup/Restore JSON.',
-      'Di tab Manajemen Akun PIC dan Data Alumni, tersedia toggle tampilan [Tabel | Grid Kartu] yang tersimpan ke database. Peran koordinator tampil lengkap ("Koordinator Alumni <Nama Sekolah>"). Akun pengurus yang sedang aktif digunakan otomatis dilindungi dengan penonaktifan tombol Hapus bertanda "(Sesi Anda)". Pada Data Alumni, record alumni yang tertaut dengan akun login aktif pengguna saat ini juga otomatis dilindungi dari penghapusan (tombol Hapus digantikan dengan status "Terkunci" serta badge visual "(Sesi Anda · Dilindungi)").',
-      'Di halaman Data Alumni, tombol aksi ditata rapi dalam grid 3×2 langsung (Detail, Ubah, Verif, PDF, +PIC, Hapus) tanpa dropdown yang menumpuk. Tersedia bilah Pengelompokan Unit Sekolah serta pembuat akun PIC otomatis.',
-      'Mengontrol tombol "Kirim Data Ke Database", "Tarik Data Dari Database", toggle "Auto-Kirim 10 Menit", sakelar "Notifikasi Email Alumni Baru", serta tombol "Minimize" / "Tampilkan" pada panel Data Alumni, Struktur 5 Tab, dan kartu Code.gs. Seluruh notifikasi keberhasilan aksi otomatis menutup sendiri setelah 10 detik untuk semua pengguna.',
-      'Sinkronisasi penuh tab "Database" & Code.gs v2.28.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom incl. last_login, Info_Reuni 13 kolom + status_persetujuan, Kategori_Agenda 6 kolom + status_persetujuan, Pengaturan 28 kunci) plus tautan cepat "Isi Contoh Data" dan "Unduh Template" di box spreadsheet. Port lokal: 3000.',
+      'Akses penuh lintas 13 Unit Sekolah & Angkatan 1–22: grafik Recharts Angkatan (Verifikasi / Karier & Studi), Unit Sekolah, Bidang Pekerjaan, dan Status Aktivitas; menyetujui antrean alumni & usulan agenda dari Koordinator Alumni.',
+      'Tab Data Alumni menyediakan Menu Filter Status Verifikasi (Semua Status, Sudah Terverifikasi, Belum Terverifikasi), switcher [Tabel | Grid Kartu] dengan navigasi halaman per 10 data pada kedua mode tampilan, serta kolom Status informatif + tombol Verifikasi/Unverifikasi di barisan aksi 3×2 dengan dialog konfirmasi sebelum setiap perubahan.',
+      'Perlindungan Akun Sesi Aktif: record alumni maupun akun PIC yang tertaut dengan sesi login aktif dilindungi penuh agar tidak dapat dihapus maupun di-unverifikasi (tombol terkunci & badge "Sesi Anda · Dilindungi").',
+      'Mengontrol tombol Kirim/Tarik Data Database, Auto-Kirim 10 Menit, Notifikasi Email Alumni Baru, Penetapan Koordinator (+PIC / Pilih Koordinator), Tukar Pengguna (Login), Backup/Restore JSON, serta Minimize panel/tab.',
+      'Sinkronisasi penuh Database Google Sheets melalui Code.gs v2.29.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, Pengaturan 28 kunci, plus endpoint ?action=getStats) dan build Android APK otomatis via GitHub Actions.',
     ],
     chapters: [
       {
-        title: '1. Kelompok Unit Sekolah Data Alumni, Tampilan Grid Kartu/Tabel, Tombol Aksi 3×2 & Proteksi Sesi Aktif',
-        caption: 'Tangkapan Layar: Konsol Super Admin — Tampilan Grid Kartu / Tabel, Tombol Aksi Langsung 3×2 & Proteksi Akun Alumni Aktif',
+        title: '1. Grafik Statistik Recharts: Angkatan, Unit Sekolah & Bidang Pekerjaan',
+        caption: 'Tangkapan Layar: Statistik Interaktif Recharts — Persebaran Angkatan, Bidang Pekerjaan & Komposisi Karier',
+        screenshotId: 'statistik',
+        steps: [
+          'Di bagian atas tab Data Alumni maupun Beranda, pantau grafik Persebaran per Angkatan (dapat beralih antara mode Verifikasi dan mode Karier & Studi) serta Persebaran per Unit Sekolah.',
+          'Pantau grafik horizontal Persebaran Alumni Berdasarkan Bidang Pekerjaan (Bekerja, Wirausaha, Studi/Lainnya) dengan toggle Top 8 vs Semua Bidang, serta grafik donat Komposisi Status Aktivitas & Karier.',
+          'Klik batang Unit Sekolah atau Bidang Pekerjaan untuk langsung memfilter daftar alumni di tabel atau Direktori.',
+        ],
+      },
+      {
+        title: '2. Data Alumni: Filter Status Verifikasi, Grid Kartu/Tabel 10 Data & Proteksi Sesi Aktif',
+        caption: 'Tangkapan Layar: Konsol Super Admin — Filter Status Verifikasi, Aksi 3×2, Proteksi Hapus & Unverifikasi, serta Pagination Grid/Tabel',
         screenshotId: 'admin',
         steps: [
-          'Masuk sebagai Super Admin melalui "Masuk Pengurus". Pada tab "Data Alumni", beralih dengan mudah antara tampilan "Tabel" dan "Grid Kartu" melalui tombol switcher di bagian kanan atas bilah unit.',
-          'Pada tampilan tabel maupun grid kartu, seluruh aksi CRUD alumni disajikan dalam grid 3×2 yang rapi dan praktis: baris atas (Detail, Ubah, Verif) dan baris bawah (PDF, +PIC, Hapus) tanpa ada dropdown bertumpuk.',
-          'Proteksi Akun Alumni Aktif: Record data alumni yang tertaut dengan akun aktif pengguna saat ini otomatis dilindungi dari penghapusan massal maupun tunggal. Tombol "Hapus" otomatis terkunci ("Terkunci") dan diberi lencana "(Sesi Anda · Dilindungi)".',
-          'Alumni yang sudah memiliki akun Koordinator/Admin ditandai badge "Koordinator Alumni <Nama Sekolah> · Sudah Punya Akun" atau tombol PIC terkunci.',
-          'Gunakan tab "Antrean Konfirmasi" untuk menyetujui pendaftar dari semua unit sekolah, dan buka tab "Kelola Agenda" untuk menekan "Setujui" atau "Tolak" pada usulan dari Koordinator Alumni.',
-          'Gunakan "Backup JSON" & "Restore JSON" di tab "Database", "Bulk Edit", "Ekspor ke PDF", serta "Unduh Excel (.xlsx)" / "Cetak PDF" untuk pengarsipan sekolah dan yayasan.',
+          'Gunakan bilah "Filter Status Verifikasi" (Semua Status, Sudah Terverifikasi, Belum Terverifikasi) yang menampilkan jumlah real-time sesuai filter unit/angkatan/pencarian.',
+          'Beralih antara tampilan [Tabel | Grid Kartu]; kedua tampilan kini sama-sama dilengkapi navigasi halaman (maksimal 10 data per halaman) agar seluruh data halaman berikutnya dapat diakses.',
+          'Kolom/badge Status hanya menampilkan informasi "Terverifikasi" atau "Belum Terverifikasi", sementara tombol "Verif" / "Unverif" berada di barisan aksi 3×2 (Detail, Ubah, Verif/Unverif, PDF, +PIC, Hapus) dan selalu meminta konfirmasi sebelum menyimpan perubahan.',
+          'Record alumni yang tertaut dengan akun sesi login saat ini dilindungi ("Sesi Anda · Dilindungi"): tidak bisa dihapus maupun di-unverifikasi (baik melalui tombol aksi baris, form edit, maupun Bulk Edit/Hapus Massal).',
         ],
       },
       {
-        title: '2. Antrean Semua Unit Sekolah, Manajemen Akun (Grid/Tabel), Proteksi Sesi Aktif & Tukar Pengguna',
-        caption: 'Tangkapan Layar: Dashboard Super Admin — Manajemen Akun Koordinator Alumni (Grid Kartu/Tabel) & Proteksi Akun Aktif',
+        title: '3. Antrean Konfirmasi, Manajemen Akun PIC & Persetujuan Agenda',
+        caption: 'Tangkapan Layar: Dashboard Pengurus — Antrean Konfirmasi, Manajemen Akun Koordinator & Persetujuan Agenda',
         screenshotId: 'koordinator',
         steps: [
-          'Gunakan tab "Antrean Konfirmasi" untuk memverifikasi pendaftar baru lintas 13 unit sekolah & semua angkatan, atau tekan "Konfirmasi Semua".',
-          'Buka tab "Manajemen Akun PIC": gunakan Filter Bar untuk menyaring akun serta tombol [Tabel | Grid Kartu] untuk memilih tata letak yang diinginkan.',
-          'Proteksi Akun Aktif: Pada akun pengurus yang sedang digunakan untuk login, tombol "Hapus" secara otomatis dinonaktifkan/dilindungi dan ditandai sebagai "(Sesi Anda)" agar sesi tidak terhapus secara tidak sengaja.',
-          'Pada tab "Kelola Agenda", setiap usulan pengumuman atau kategori kustom baru dari Koordinator Alumni ditandai "Menunggu Persetujuan Admin" — klik "Setujui" agar tayang ke publik, atau "Tolak" bila perlu revisi.',
-          'Tip Keamanan Login: Halaman Login tidak menampilkan kredensial admin kepada publik. Klik logo JEJAK TARKI sebanyak 3 kali atau tekan Alt+G untuk membuka pengaturan Link Google Script tersembunyi sebelum login.',
+          'Super Admin dapat mengonfirmasi pendaftar alumni dari seluruh 13 unit sekolah melalui tab "Antrean Konfirmasi" (satuan maupun "Konfirmasi Semua" dengan dialog konfirmasi), sedangkan Koordinator Alumni hanya mengonfirmasi unit sekolah asalnya.',
+          'Di tab "Manajemen Akun PIC", gunakan Filter Bar, switcher [Tabel | Grid Kartu], Bulk Edit/Hapus, serta tombol "Login" untuk bertukar pengguna ke akun Koordinator.',
+          'Di tab "Kelola Agenda", klik "Setujui" atau "Tolak" pada usulan pengumuman atau kategori agenda baru dari Koordinator Alumni.',
+          'Tip Keamanan Login: klik logo JEJAK TARKI 3 kali atau tekan Alt+G pada modal Login untuk membuka pengaturan Link Google Script tersembunyi sebelum masuk.',
         ],
       },
       {
-        title: '3. Tab Database, Minimize Panel/5 Tab & Code.gs v2.28.0 (28 Kunci) & Port 3000',
-        caption: 'Tangkapan Layar: Tab Database (Code.gs v2.28.0) — Tautan Contoh Data & Template Database pada Banner Spreadsheet',
+        title: '4. Tab Database Code.gs v2.29.0 (28 Kunci), Endpoint getStats & Build APK Android',
+        caption: 'Tangkapan Layar: Tab Database (Code.gs v2.29.0) — Sinkronisasi 5 Tab, Endpoint Statistik & Integrasi APK',
         screenshotId: 'sync',
         steps: [
-          'Tab "Database" dan "Pengaturan Tampilan" hanya dapat diakses oleh Super Admin. Pada kotak hijau Link Spreadsheet, tersedia tautan teks yang dapat diklik: "Isi Contoh Data", "Unduh Template", dan "Buka Database Google Sheets".',
-          'Seluruh 5 tab (Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, dan Pengaturan 28 kunci termasuk preferensi tata letak tabel/kartu) tersinkronisasi utuh dua arah melalui Code.gs v2.28.0.',
-          'Seluruh berkas gambar yang diunggah (logo, banner, foto alumni, gambar agenda) otomatis dikompresi ke format aman (<= 42.000 karakter) sebelum disimpan ke Google Sheets.',
-          'Untuk pengembangan atau penayangan lokal di komputer sekolah, seluruh layanan aplikasi (Vite & Express server) berjalan pada port lokal 3000 (http://localhost:3000).',
+          'Tab "Database" dan "Pengaturan Tampilan" eksklusif untuk Super Admin. Gunakan tautan "Isi Contoh Data", "Unduh Template", dan "Buka Database Google Sheets" pada kotak Link Spreadsheet.',
+          'Seluruh 5 tab (Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, dan Pengaturan 28 kunci termasuk preferensi tata letak tabel/kartu) tersinkronisasi dua arah melalui Code.gs v2.29.0.',
+          'Code.gs v2.29.0 juga menyediakan endpoint GET ?action=getStats untuk mengambil rekap statistik Angkatan, Unit Sekolah, Bidang Pekerjaan, dan Status Aktivitas langsung dari Spreadsheet.',
+          'Untuk distribusi mobile Android, workflow GitHub Actions (.github/workflows/build-apk.yml) secara otomatis membuild APK (JEJAK-TARKI-mobile.apk) menggunakan Node 22, Java 21, dan Capacitor 7.',
         ],
       },
     ],
@@ -230,6 +248,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
   let navX = 230;
   navLabels.forEach((lbl) => {
     const isSel =
+      (screenId === 'statistik' && lbl === 'Beranda') ||
       (screenId === 'direktori' && lbl === 'Direktori') ||
       (screenId === 'tracer' && lbl === 'Isi Tracer');
     ctx.fillStyle = isSel ? '#0A2463' : '#64748B';
@@ -247,20 +266,218 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
   ctx.font = 'bold 12px sans-serif';
   ctx.fillText(isDashboard ? 'Dashboard Pengurus' : 'Masuk Pengurus', 800, 32);
 
-  if (screenId === 'direktori') {
+  if (screenId === 'statistik') {
+    ctx.fillStyle = '#3E92CC';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('VISUALISASI STATISTIK ALUMNI (RECHARTS)', 28, 82);
+    ctx.fillStyle = '#0A2463';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.fillText('Grafik Persebaran per Angkatan, Unit Sekolah & Bidang Pekerjaan', 28, 104);
+
+    // Left Card: Chart Persebaran per Angkatan
+    drawRoundedRect(ctx, 28, 120, 444, 195, 14, '#FFFFFF', '#E2E8F0');
+    ctx.fillStyle = '#0A2463';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText('Persebaran Alumni per Angkatan', 46, 146);
+    ctx.fillStyle = '#64748B';
+    ctx.font = '10.5px sans-serif';
+    ctx.fillText('22 angkatan terdata · Angkatan 1 s.d. terbaru', 46, 162);
+
+    // Toggle pill [Verifikasi | Karier & Studi]
+    drawRoundedRect(ctx, 316, 132, 68, 22, 6, '#0A2463');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 9.5px sans-serif';
+    ctx.fillText('Verifikasi', 328, 147);
+    drawRoundedRect(ctx, 386, 132, 74, 22, 6, '#F8FAFC', '#CBD5E1');
+    ctx.fillStyle = '#475569';
+    ctx.fillText('Karier/Studi', 394, 147);
+
+    // Bars for Angkatan
+    const aktBars = [
+      { l: 'Akt 1', v: 74, m: 14 },
+      { l: 'Akt 4', v: 58, m: 12 },
+      { l: 'Akt 8', v: 82, m: 18 },
+      { l: 'Akt 12', v: 95, m: 20 },
+      { l: 'Akt 16', v: 68, m: 24 },
+      { l: 'Akt 20', v: 54, m: 28 },
+      { l: 'Akt 22', v: 44, m: 30 },
+    ];
+    ctx.strokeStyle = '#E2E8F0';
+    ctx.lineWidth = 1;
+    for (let gy = 190; gy <= 270; gy += 40) {
+      ctx.beginPath();
+      ctx.moveTo(46, gy);
+      ctx.lineTo(454, gy);
+      ctx.stroke();
+    }
+    aktBars.forEach((b, idx) => {
+      const bx = 60 + idx * 56;
+      const baseLine = 278;
+      ctx.fillStyle = '#F4B400';
+      ctx.fillRect(bx, baseLine - b.v - b.m, 26, b.m);
+      ctx.fillStyle = '#0A2463';
+      ctx.fillRect(bx, baseLine - b.v, 26, b.v);
+      ctx.fillStyle = '#475569';
+      ctx.font = '10px sans-serif';
+      ctx.fillText(b.l, bx + 1, 294);
+    });
+    ctx.fillStyle = '#0A2463';
+    ctx.fillRect(150, 302, 10, 8);
+    ctx.fillStyle = '#475569';
+    ctx.font = '10px sans-serif';
+    ctx.fillText('Terverifikasi', 164, 309);
+    ctx.fillStyle = '#F4B400';
+    ctx.fillRect(245, 302, 10, 8);
+    ctx.fillStyle = '#475569';
+    ctx.fillText('Menunggu Verifikasi', 259, 309);
+
+    // Right Card: Chart Persebaran Unit Sekolah
+    drawRoundedRect(ctx, 488, 120, 444, 195, 14, '#FFFFFF', '#E2E8F0');
+    ctx.fillStyle = '#0A2463';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText('Persebaran Alumni per Unit Sekolah', 506, 146);
+    ctx.fillStyle = '#64748B';
+    ctx.font = '10.5px sans-serif';
+    ctx.fillText('13 unit Sekolah Yayasan Tarakanita · klik untuk filter', 506, 162);
+
+    const unitBars = [
+      { u: 'SMA Tarakanita Citra Raya', v: 170, m: 35 },
+      { u: 'SMA Tarakanita 1 Jakarta', v: 145, m: 24 },
+      { u: 'SMA Stella Duce 1 Yogya', v: 132, m: 20 },
+      { u: 'SMA Tarakanita Gading Serpong', v: 118, m: 25 },
+      { u: 'SMA Sint Carolus Bengkulu', v: 96, m: 18 },
+    ];
+    unitBars.forEach((ub, idx) => {
+      const uy = 182 + idx * 24;
+      ctx.fillStyle = '#334155';
+      ctx.font = '10.5px sans-serif';
+      ctx.fillText(ub.u, 506, uy + 11);
+      ctx.fillStyle = '#0A2463';
+      ctx.fillRect(674, uy, ub.v, 14);
+      ctx.fillStyle = '#F4B400';
+      ctx.fillRect(674 + ub.v, uy, ub.m, 14);
+    });
+
+    // Bottom Left Card: Chart Persebaran Bidang Pekerjaan
+    drawRoundedRect(ctx, 28, 328, 536, 196, 14, '#FFFFFF', '#E2E8F0');
+    ctx.fillStyle = '#0A2463';
+    ctx.font = 'bold 13.5px sans-serif';
+    ctx.fillText('Persebaran Alumni Berdasarkan Bidang Pekerjaan', 46, 354);
+    ctx.fillStyle = '#64748B';
+    ctx.font = '10.5px sans-serif';
+    ctx.fillText('14 sektor industri tercatat · Bekerja, Wirausaha & Studi/Lainnya', 46, 370);
+    drawRoundedRect(ctx, 456, 340, 92, 22, 6, '#F8FAFC', '#CBD5E1');
+    ctx.fillStyle = '#0A2463';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillText('Top 8 Bidang', 468, 354);
+
+    const jobBars = [
+      { j: 'Teknologi Informasi', b: 150, w: 42, s: 22 },
+      { j: 'Keuangan & Perbankan', b: 122, w: 28, s: 12 },
+      { j: 'Kesehatan & Kedokteran', b: 96, w: 18, s: 24 },
+      { j: 'Kreatif & Media', b: 74, w: 46, s: 14 },
+      { j: 'Pendidikan & Riset', b: 84, w: 12, s: 18 },
+    ];
+    jobBars.forEach((jb, idx) => {
+      const jy = 386 + idx * 24;
+      ctx.fillStyle = '#334155';
+      ctx.font = '10.5px sans-serif';
+      ctx.fillText(jb.j, 46, jy + 11);
+      ctx.fillStyle = '#0A2463';
+      ctx.fillRect(198, jy, jb.b, 14);
+      ctx.fillStyle = '#F4B400';
+      ctx.fillRect(198 + jb.b, jy, jb.w, 14);
+      ctx.fillStyle = '#10B981';
+      ctx.fillRect(198 + jb.b + jb.w, jy, jb.s, 14);
+    });
+    ctx.fillStyle = '#0A2463';
+    ctx.fillRect(160, 508, 10, 8);
+    ctx.fillStyle = '#475569';
+    ctx.font = '10px sans-serif';
+    ctx.fillText('Bekerja', 174, 515);
+    ctx.fillStyle = '#F4B400';
+    ctx.fillRect(235, 508, 10, 8);
+    ctx.fillStyle = '#475569';
+    ctx.fillText('Wirausaha', 249, 515);
+    ctx.fillStyle = '#10B981';
+    ctx.fillRect(322, 508, 10, 8);
+    ctx.fillStyle = '#475569';
+    ctx.fillText('Studi / Lainnya', 336, 515);
+
+    // Bottom Right Card: Donut Komposisi Status Aktivitas
+    drawRoundedRect(ctx, 578, 328, 354, 196, 14, '#FFFFFF', '#E2E8F0');
+    ctx.fillStyle = '#0A2463';
+    ctx.font = 'bold 13.5px sans-serif';
+    ctx.fillText('Status Aktivitas & Karier', 596, 354);
+    ctx.fillStyle = '#64748B';
+    ctx.font = '10.5px sans-serif';
+    ctx.fillText('78% alumni aktif bekerja / berwirausaha', 596, 370);
+
+    // Donut ring
+    const dcx = 656;
+    const dcy = 446;
+    const segments = [
+      { pct: 0.56, color: '#0A2463' },
+      { pct: 0.22, color: '#F4B400' },
+      { pct: 0.16, color: '#10B981' },
+      { pct: 0.06, color: '#6366F1' },
+    ];
+    let startAngle = -Math.PI / 2;
+    segments.forEach((seg) => {
+      const endAngle = startAngle + seg.pct * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(dcx, dcy);
+      ctx.arc(dcx, dcy, 52, startAngle, endAngle);
+      ctx.closePath();
+      ctx.fillStyle = seg.color;
+      ctx.fill();
+      startAngle = endAngle;
+    });
+    ctx.beginPath();
+    ctx.arc(dcx, dcy, 33, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.fillStyle = '#0A2463';
+    ctx.font = 'bold 15px sans-serif';
+    ctx.fillText('78%', dcx - 15, dcy + 2);
+    ctx.fillStyle = '#64748B';
+    ctx.font = '9px sans-serif';
+    ctx.fillText('Karier', dcx - 12, dcy + 15);
+
+    const legendItems = [
+      { l: 'Bekerja', v: '56%', c: '#0A2463' },
+      { l: 'Wirausaha', v: '22%', c: '#F4B400' },
+      { l: 'Studi Lanjut', v: '16%', c: '#10B981' },
+      { l: 'Lainnya', v: '6%', c: '#6366F1' },
+    ];
+    legendItems.forEach((li, idx) => {
+      const ly = 398 + idx * 28;
+      drawRoundedRect(ctx, 728, ly, 186, 22, 6, '#F8FAFC', '#E2E8F0');
+      ctx.fillStyle = li.c;
+      ctx.beginPath();
+      ctx.arc(740, ly + 11, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#334155';
+      ctx.font = '10.5px sans-serif';
+      ctx.fillText(li.l, 750, ly + 15);
+      ctx.fillStyle = '#0A2463';
+      ctx.font = 'bold 10.5px sans-serif';
+      ctx.fillText(li.v, 880, ly + 15);
+    });
+  } else if (screenId === 'direktori') {
     ctx.fillStyle = '#0A2463';
     ctx.font = 'bold 21px sans-serif';
     ctx.fillText('Direktori Jejaring Alumni Yayasan Tarakanita', 28, 92);
     ctx.fillStyle = '#475569';
     ctx.font = '12.5px sans-serif';
-    ctx.fillText('Temukan alumni berdasarkan Unit Sekolah asal, angkatan, kota, dan profesi.', 28, 112);
+    ctx.fillText('Temukan alumni berdasarkan Unit Sekolah asal, angkatan, kota, dan bidang pekerjaan.', 28, 112);
 
     // Filter Box with "Pilih Unit Sekolah" and Grouping Toggle
     drawRoundedRect(ctx, 28, 126, 904, 116, 12, '#FFFFFF', '#E2E8F0');
     drawRoundedRect(ctx, 44, 140, 620, 30, 8, '#F8FAFC', '#CBD5E1');
     ctx.fillStyle = '#94A3B8';
     ctx.font = '12px sans-serif';
-    ctx.fillText('Cari nama alumni, unit sekolah Tarakanita, kampus, atau kota...', 58, 159);
+    ctx.fillText('Cari nama alumni, unit sekolah Tarakanita, bidang pekerjaan, atau kota...', 58, 159);
 
     // Mode Toggle: Kelompok Unit Sekolah vs Grid Gabungan
     drawRoundedRect(ctx, 676, 140, 134, 30, 8, '#0A2463');
@@ -277,13 +494,13 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     ctx.fillText('Pilih Unit Sekolah', 44, 190);
     ctx.fillText('Status', 310, 190);
     ctx.fillText('Angkatan', 494, 190);
-    ctx.fillText('Kota Domisili', 678, 190);
+    ctx.fillText('Bidang Industri', 678, 190);
 
     const filters = [
       { w: 256, x: 44, label: 'Semua Unit Sekolah (13)' },
-      { w: 174, x: 310, label: 'Dikonfirmasi Admin' },
+      { w: 174, x: 310, label: 'Terverifikasi' },
       { w: 174, x: 494, label: 'Semua Angkatan' },
-      { w: 238, x: 678, label: 'Semua Kota' },
+      { w: 238, x: 678, label: 'Teknologi Informasi' },
     ];
     filters.forEach((f, idx) => {
       drawRoundedRect(ctx, f.x, 198, f.w, 28, 7, idx === 0 ? '#F0F9FF' : '#F8FAFC', idx === 0 ? '#3E92CC' : '#CBD5E1');
@@ -310,21 +527,21 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
         unit: 'SMA Tarakanita Citra Raya',
         name: 'Ignatius Pratama Wijaya',
         akt: 'Angkatan 1 · 2005 · IPA',
-        job: 'VP of Engineering · PT Nusantara',
+        job: 'VP of Engineering · Teknologi Informasi',
         city: 'Jakarta Selatan, Indonesia',
       },
       {
         unit: 'SMA Tarakanita Citra Raya',
         name: 'Clara Devina Halim',
         akt: 'Angkatan 10 · 2014 · IPA',
-        job: 'Senior Product Manager · Grab',
+        job: 'Senior Product Manager · Teknologi Informasi',
         city: 'Tangerang, Indonesia',
       },
       {
         unit: 'SMA Tarakanita Citra Raya',
         name: 'Kevin Wijaya Santoso',
         akt: 'Angkatan 15 · 2019 · IPS',
-        job: 'Financial Analyst · Bank BCA',
+        job: 'Financial Analyst · Keuangan & Perbankan',
         city: 'Tangerang, Indonesia',
       },
     ];
@@ -399,7 +616,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     const fields = [
       { l: 'Nama Lengkap *', v: 'Ignatius Pratama Wijaya' },
       { l: 'Angkatan ke- & Tahun Lulus *', v: 'Angkatan 1 — Lulus Tahun 2005' },
-      { l: 'Nomor WhatsApp Aktif *', v: '081290011223 (Disimpan aman di server)' },
+      { l: 'Bidang Pekerjaan / Industri', v: 'Teknologi Informasi (Software & Cloud)' },
       { l: 'Email Aktif * (Penerima Notifikasi)', v: 'tama@alumni-tarki.id' },
     ];
     fields.forEach((f, idx) => {
@@ -422,10 +639,10 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     ctx.fillText('Kirim Data Tracer Study', 725, 490);
   } else if (screenId === 'koordinator') {
     ctx.fillStyle = '#0A2463';
-    ctx.font = 'bold 18.5px sans-serif';
+    ctx.font = 'bold 18px sans-serif';
     ctx.fillText('Koordinator Alumni SMA Tarakanita Citra Raya · Antrean Sekolah Asal', 28, 88);
 
-    // Info-only Sync Bar (Koordinator cannot push/pull/toggle; header has only Segarkan & Keluar)
+    // Info-only Sync Bar
     drawRoundedRect(ctx, 28, 100, 904, 44, 10, '#FFFFFF', '#BAE6FD');
     drawRoundedRect(ctx, 40, 108, 340, 28, 7, '#ECFDF5', '#6EE7B7');
     ctx.fillStyle = '#065F46';
@@ -434,7 +651,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
 
     ctx.fillStyle = '#64748B';
     ctx.font = '10.5px sans-serif';
-    ctx.fillText('Sinkron terakhir: 09:42 · oleh Super Admin', 396, 126);
+    ctx.fillText('Cakupan: Khusus SMA Tarakanita Citra Raya', 396, 126);
 
     drawRoundedRect(ctx, 730, 108, 92, 28, 7, '#FFFFFF', '#CBD5E1');
     ctx.fillStyle = '#0A2463';
@@ -445,7 +662,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText('Keluar', 857, 126);
 
-    // Tabs (No Database or Pengaturan Tampilan for Koordinator)
+    // Tabs
     const tabs = ['Antrean Konfirmasi (2 Baru)', 'Data Alumni (Sekolah Asal)', 'Kelola Agenda (Butuh Acc)'];
     let tx = 28;
     tabs.forEach((t, idx) => {
@@ -456,20 +673,20 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
       tx += 260;
     });
 
-    // Queue Banner
+    // Queue Banner with unit-scoped Konfirmasi Semua
     drawRoundedRect(ctx, 28, 194, 904, 52, 12, '#FFFFFF', '#E2E8F0');
     ctx.fillStyle = '#0A2463';
-    ctx.font = 'bold 14px sans-serif';
-    ctx.fillText('Antrean Konfirmasi Alumni Baru (Sekolah Asal Koordinator)', 46, 217);
+    ctx.font = 'bold 13.5px sans-serif';
+    ctx.fillText('Antrean Konfirmasi Alumni Baru (Khusus Sekolah Asal Koordinator)', 46, 217);
     ctx.fillStyle = '#64748B';
     ctx.font = '11px sans-serif';
-    ctx.fillText('Menampilkan & mengonfirmasi alumni dari sekolah asal Koordinator (lintas semua angkatan).', 46, 234);
-    drawRoundedRect(ctx, 735, 204, 180, 32, 8, '#F4B400');
+    ctx.fillText('Konfirmasi Semua hanya memverifikasi alumni SMA Tarakanita Citra Raya (bukan unit lain).', 46, 234);
+    drawRoundedRect(ctx, 710, 204, 206, 32, 8, '#F4B400');
     ctx.fillStyle = '#0A2463';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.fillText('Konfirmasi Semua (2)', 758, 224);
+    ctx.font = 'bold 11.5px sans-serif';
+    ctx.fillText('Konfirmasi Semua Unit Ini (2)', 724, 224);
 
-    // 2 Pending Cards
+    // 2 Pending Cards + Confirmation Modal Preview Badge
     const pendings = [
       {
         name: 'Rafael Dika Nugroho',
@@ -490,7 +707,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
       drawRoundedRect(ctx, px + 18, 274, 145, 22, 6, '#FEF3C7');
       ctx.fillStyle = '#92400E';
       ctx.font = 'bold 11px sans-serif';
-      ctx.fillText('Menunggu Konfirmasi', px + 30, 289);
+      ctx.fillText('Belum Terverifikasi', px + 30, 289);
 
       ctx.fillStyle = '#0A2463';
       ctx.font = 'bold 16px sans-serif';
@@ -505,7 +722,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
       ctx.fillText(`Studi: ${p.study}`, px + 32, 374);
       ctx.fillText(p.wa, px + 32, 398);
       ctx.fillStyle = '#64748B';
-      ctx.fillText('Data kontak lengkap hanya terlihat oleh Admin & PIC.', px + 32, 422);
+      ctx.fillText('Setiap perubahan memunculkan pesan konfirmasi sebelum disimpan.', px + 32, 422);
 
       drawRoundedRect(ctx, px + 18, 460, 155, 34, 8, '#0A2463');
       ctx.fillStyle = '#FFFFFF';
@@ -523,110 +740,84 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
       ctx.fillText('Cetak PDF', px + 345, 481);
     });
   } else if (screenId === 'admin') {
-    // Super Admin Console: Excel/PDF Toolbar, Bulk Edit/PDF/Hapus Bar, Sortable Headers & 10-row Pagination
+    // Console Data Alumni: Filter Status Verifikasi, Switcher Tabel/Grid, Aksi Verif/Unverif + Proteksi Sesi + Pagination 10 Data
     ctx.fillStyle = '#0A2463';
-    ctx.font = 'bold 19px sans-serif';
-    ctx.fillText('Dashboard Admin · Dropdown CRUD, Generate Akun, Bulk Edit & Tabel 10 Baris', 28, 86);
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('Data Alumni · Filter Verifikasi, Verif/Unverif di Aksi, Proteksi Sesi & Halaman Grid/Tabel', 28, 86);
 
-    // Top Sync, Backup & Restore Header Bar
-    drawRoundedRect(ctx, 28, 98, 904, 42, 10, '#FFFFFF', '#E2E8F0');
-    drawRoundedRect(ctx, 38, 105, 162, 28, 7, '#0A2463');
+    // Top Sync & Backup Bar
+    drawRoundedRect(ctx, 28, 96, 904, 38, 10, '#FFFFFF', '#E2E8F0');
+    drawRoundedRect(ctx, 38, 102, 160, 26, 7, '#0A2463');
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 10px sans-serif';
-    ctx.fillText('Kirim Data Ke Database', 49, 123);
-
-    drawRoundedRect(ctx, 206, 105, 164, 28, 7, '#FFFFFF', '#CBD5E1');
+    ctx.fillText('Kirim Data Ke Database', 49, 119);
+    drawRoundedRect(ctx, 204, 102, 164, 26, 7, '#FFFFFF', '#CBD5E1');
     ctx.fillStyle = '#0A2463';
-    ctx.fillText('Tarik Data Dari Database', 217, 123);
-
-    drawRoundedRect(ctx, 376, 105, 146, 28, 7, '#ECFDF5', '#6EE7B7');
+    ctx.fillText('Tarik Data Dari Database', 215, 119);
+    drawRoundedRect(ctx, 376, 102, 146, 26, 7, '#ECFDF5', '#6EE7B7');
     ctx.fillStyle = '#065F46';
-    ctx.fillText('Auto-Kirim 10m (09:15)', 388, 123);
-
-    drawRoundedRect(ctx, 528, 105, 142, 28, 7, '#EFF6FF', '#93C5FD');
+    ctx.fillText('Auto-Kirim 10m (09:15)', 388, 119);
+    drawRoundedRect(ctx, 528, 102, 144, 26, 7, '#EFF6FF', '#93C5FD');
     ctx.fillStyle = '#1E40AF';
-    ctx.fillText('Notif Email Alumni: ON', 540, 123);
+    ctx.fillText('Notif Email Alumni: ON', 540, 119);
 
-    drawRoundedRect(ctx, 676, 105, 118, 28, 7, '#065F46');
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('Backup (.json)', 693, 123);
-
-    drawRoundedRect(ctx, 800, 105, 122, 28, 7, '#F0FDF4', '#34D399');
-    ctx.fillStyle = '#065F46';
-    ctx.fillText('Restore JSON', 822, 123);
-
-    // Data Alumni Toolbar (Excel, PDF & Generate Akun Alumni)
-    drawRoundedRect(ctx, 28, 150, 904, 58, 12, '#F0F9FF', '#BAE6FD');
-    ctx.fillStyle = '#0A2463';
-    ctx.font = 'bold 11.5px sans-serif';
-    ctx.fillText('DATA ALUMNI: EKSPOR EXCEL/PDF & GENERATE AKUN (LEWATI AKUN ADA)', 44, 173);
+    // Filter Status Verifikasi Bar + Layout Switcher [Tabel | Grid Kartu]
+    drawRoundedRect(ctx, 28, 142, 904, 54, 12, '#FFFFFF', '#E2E8F0');
     ctx.fillStyle = '#475569';
-    ctx.font = '11px sans-serif';
-    ctx.fillText('Alumni yang emailnya sudah terdaftar otomatis dilewati · Sandi awal akun baru: tarki123', 44, 192);
+    ctx.font = 'bold 10.5px sans-serif';
+    ctx.fillText('Filter Status Verifikasi:', 44, 173);
 
-    drawRoundedRect(ctx, 536, 161, 134, 34, 8, '#0284C7');
+    drawRoundedRect(ctx, 176, 155, 126, 28, 8, '#0A2463');
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 10.5px sans-serif';
-    ctx.fillText('Generate Akun', 563, 182);
+    ctx.fillText('Semua Status (18)', 188, 173);
 
-    drawRoundedRect(ctx, 678, 161, 132, 34, 8, '#0A2463');
+    drawRoundedRect(ctx, 310, 155, 156, 28, 8, '#ECFDF5', '#6EE7B7');
+    ctx.fillStyle = '#065F46';
+    ctx.fillText('Sudah Terverifikasi (15)', 322, 173);
+
+    drawRoundedRect(ctx, 474, 155, 156, 28, 8, '#FEF3C7', '#FCD34D');
+    ctx.fillStyle = '#92400E';
+    ctx.fillText('Belum Terverifikasi (3)', 486, 173);
+
+    // Switcher Tabel | Grid Kartu
+    drawRoundedRect(ctx, 766, 155, 72, 28, 7, '#0A2463');
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('Unduh Excel', 710, 182);
-
-    drawRoundedRect(ctx, 818, 161, 98, 34, 8, '#F4B400');
-    ctx.fillStyle = '#0A2463';
-    ctx.fillText('Cetak PDF', 839, 182);
-
-    // Bulk Selection Action Bar: Bulk Edit, Generate Akun, Ekspor ke PDF, Hapus Terpilih
-    drawRoundedRect(ctx, 28, 218, 904, 42, 10, '#0A2463');
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.fillText('2 data alumni terpilih', 46, 243);
-
-    drawRoundedRect(ctx, 326, 225, 114, 28, 7, '#FFFFFF');
-    ctx.fillStyle = '#0A2463';
     ctx.font = 'bold 10.5px sans-serif';
-    ctx.fillText('Bulk Edit (2)', 350, 243);
+    ctx.fillText('Tabel', 786, 173);
+    drawRoundedRect(ctx, 842, 155, 76, 28, 7, '#F8FAFC', '#CBD5E1');
+    ctx.fillStyle = '#334155';
+    ctx.fillText('Grid Kartu', 852, 173);
 
-    drawRoundedRect(ctx, 446, 225, 132, 28, 7, '#0EA5E9');
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('Generate Akun (2)', 463, 243);
+    // Confirmation Note Banner
+    drawRoundedRect(ctx, 28, 204, 904, 34, 9, '#EFF6FF', '#93C5FD');
+    ctx.fillStyle = '#1E3A8A';
+    ctx.font = 'bold 10.5px sans-serif';
+    ctx.fillText('Konfirmasi Aman Aktif: Setiap Verifikasi, Unverifikasi, Edit, atau Hapus menampilkan pesan konfirmasi terlebih dahulu.', 44, 225);
 
-    drawRoundedRect(ctx, 584, 225, 130, 28, 7, '#F4B400');
-    ctx.fillStyle = '#0A2463';
-    ctx.fillText('Ekspor ke PDF (2)', 601, 243);
-
-    drawRoundedRect(ctx, 720, 225, 130, 28, 7, '#DC2626');
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('Hapus Terpilih (2)', 736, 243);
-
-    drawRoundedRect(ctx, 858, 225, 64, 28, 7, '#1E3A8A', '#60A5FA');
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('Batal', 876, 243);
-
-    // Sortable Admin Table + Dropdown Action + 10-Row Pagination Footer
-    drawRoundedRect(ctx, 28, 270, 904, 244, 12, '#FFFFFF', '#E2E8F0');
+    // Sortable Admin Table with Status-only column & 3x2 Actions + Pagination
+    drawRoundedRect(ctx, 28, 246, 904, 274, 12, '#FFFFFF', '#E2E8F0');
     ctx.fillStyle = '#F8FAFC';
-    ctx.fillRect(29, 271, 902, 34);
-    drawCheckbox(ctx, 42, 281, false);
+    ctx.fillRect(29, 247, 902, 34);
+    drawCheckbox(ctx, 42, 257, false);
     ctx.fillStyle = '#0A2463';
     ctx.font = 'bold 11px sans-serif';
-    ctx.fillText('Nama & Kontak ↕', 70, 292);
-    ctx.fillText('Unit Sekolah ↑ / Angkatan', 340, 292);
-    ctx.fillText('Studi / Karier ↕', 555, 292);
+    ctx.fillText('Nama & Kontak ↕', 70, 268);
+    ctx.fillText('Unit Sekolah / Bidang', 330, 268);
+    ctx.fillText('Status', 555, 268);
     ctx.fillStyle = '#475569';
-    ctx.fillText('Aksi (Grid 3×2 Rapi & Praktis)', 740, 292);
+    ctx.fillText('Aksi (Verif/Unverif di Baris Aksi)', 720, 268);
 
     const rows = [
-      { chk: true, n: 'Ignatius Pratama Wijaya', c: '081290011223 · tama@alumni-tarki.id', u: 'SMA Tarakanita Citra Raya (Akt 1)', k: 'S2 UI · VP Engineering' },
-      { chk: true, n: 'Maria Theresia Kusuma', c: '081388124455 · rere@alumni-tarki.id', u: 'SMA Sint Carolus Bengkulu (Akt 4)', k: 'S1 Atma Jaya · Partner KAP' },
-      { chk: false, n: 'Clara Devina Halim', c: '081234567890 · clara@alumni-tarki.id', u: 'SMA Tarakanita Gading Serpong (Akt 12)', k: 'S1 NTU · Senior PM' },
+      { chk: true, n: 'Ignatius Pratama Wijaya', c: 'tama@alumni-tarki.id', u: 'Citra Raya · Teknologi Info', st: 'Terverifikasi', active: true },
+      { chk: false, n: 'Maria Theresia Kusuma', c: 'rere@alumni-tarki.id', u: 'Tarakanita 1 · Keuangan', st: 'Terverifikasi', active: false },
+      { chk: false, n: 'Rafael Dika Nugroho', c: 'rafael.dika@alumni-tarki.id', u: 'Citra Raya · Data Science', st: 'Belum Terverifikasi', active: false },
     ];
     rows.forEach((r, idx) => {
-      const ry = 328 + idx * 46;
+      const ry = 304 + idx * 52;
       if (r.chk) {
         ctx.fillStyle = '#EFF6FF';
-        ctx.fillRect(29, ry - 18, 902, 44);
+        ctx.fillRect(29, ry - 18, 902, 50);
       }
       ctx.fillStyle = '#F1F5F9';
       ctx.fillRect(29, ry - 19, 902, 1);
@@ -635,80 +826,90 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
       ctx.fillStyle = '#0A2463';
       ctx.font = 'bold 12px sans-serif';
       ctx.fillText(r.n, 70, ry);
-      if (idx === 0) {
-        drawRoundedRect(ctx, 226, ry - 12, 108, 15, 7, '#ECFDF5', '#A7F3D0');
+      if (r.active) {
+        drawRoundedRect(ctx, 214, ry - 12, 108, 15, 7, '#ECFDF5', '#A7F3D0');
         ctx.fillStyle = '#065F46';
         ctx.font = 'bold 8.5px sans-serif';
-        ctx.fillText('Sesi Anda · Dilindungi', 232, ry);
+        ctx.fillText('Sesi Anda · Dilindungi', 220, ry);
       }
       ctx.fillStyle = '#475569';
       ctx.font = '10.5px sans-serif';
       ctx.fillText(r.c, 70, ry + 15);
-      ctx.fillText(r.u, 340, ry + 5);
-      ctx.fillText(r.k, 555, ry + 5);
+      ctx.fillText(r.u, 330, ry + 5);
+
+      // Status-only badge (non-clickable)
+      const isVer = r.st === 'Terverifikasi';
+      drawRoundedRect(ctx, 545, ry - 8, 118, 22, 6, isVer ? '#ECFDF5' : '#FEF3C7', isVer ? '#A7F3D0' : '#FCD34D');
+      ctx.fillStyle = isVer ? '#065F46' : '#92400E';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillText(r.st, 554, ry + 7);
 
       // Grid 3x2 Action Buttons
-      const bx = 730;
-      // Row 1: Detail, Ubah, Verif
-      drawRoundedRect(ctx, bx, ry - 15, 52, 18, 4, '#EFF6FF', '#93C5FD');
+      const bx = 720;
+      drawRoundedRect(ctx, bx, ry - 15, 56, 18, 4, '#EFF6FF', '#93C5FD');
       ctx.fillStyle = '#1D4ED8';
       ctx.font = 'bold 9.5px sans-serif';
-      ctx.fillText('Detail', bx + 12, ry - 2);
+      ctx.fillText('Detail', bx + 14, ry - 2);
 
-      drawRoundedRect(ctx, bx + 56, ry - 15, 52, 18, 4, '#FEF3C7', '#FDE68A');
+      drawRoundedRect(ctx, bx + 60, ry - 15, 52, 18, 4, '#FEF3C7', '#FDE68A');
       ctx.fillStyle = '#B45309';
-      ctx.fillText('Ubah', bx + 70, ry - 2);
+      ctx.fillText('Ubah', bx + 74, ry - 2);
 
-      drawRoundedRect(ctx, bx + 112, ry - 15, 52, 18, 4, '#ECFDF5', '#A7F3D0');
-      ctx.fillStyle = '#047857';
-      ctx.fillText('Verif', bx + 128, ry - 2);
-
-      // Row 2: PDF, +PIC, Hapus / Terkunci
-      drawRoundedRect(ctx, bx, ry + 6, 52, 18, 4, '#F1F5F9', '#CBD5E1');
-      ctx.fillStyle = '#334155';
-      ctx.fillText('PDF', bx + 16, ry + 19);
-
-      drawRoundedRect(ctx, bx + 56, ry + 6, 52, 18, 4, '#EFF6FF', '#93C5FD');
-      ctx.fillStyle = '#0284C7';
-      ctx.fillText('+PIC', bx + 68, ry + 19);
-
-      if (idx === 0) {
-        drawRoundedRect(ctx, bx + 112, ry + 6, 52, 18, 4, '#F1F5F9', '#CBD5E1');
+      if (r.active) {
+        drawRoundedRect(ctx, bx + 116, ry - 15, 62, 18, 4, '#F1F5F9', '#CBD5E1');
         ctx.fillStyle = '#64748B';
-        ctx.fillText('Terkunci', bx + 117, ry + 19);
+        ctx.fillText('Terkunci', bx + 125, ry - 2);
       } else {
-        drawRoundedRect(ctx, bx + 112, ry + 6, 52, 18, 4, '#FEF2F2', '#FECACA');
+        drawRoundedRect(ctx, bx + 116, ry - 15, 62, 18, 4, isVer ? '#FFFBEB' : '#ECFDF5', isVer ? '#FCD34D' : '#A7F3D0');
+        ctx.fillStyle = isVer ? '#B45309' : '#047857';
+        ctx.fillText(isVer ? 'Unverif' : 'Verif', bx + 128, ry - 2);
+      }
+
+      drawRoundedRect(ctx, bx, ry + 7, 56, 18, 4, '#F1F5F9', '#CBD5E1');
+      ctx.fillStyle = '#334155';
+      ctx.fillText('PDF', bx + 18, ry + 20);
+
+      drawRoundedRect(ctx, bx + 60, ry + 7, 52, 18, 4, '#EFF6FF', '#93C5FD');
+      ctx.fillStyle = '#0284C7';
+      ctx.fillText('+PIC', bx + 72, ry + 20);
+
+      if (r.active) {
+        drawRoundedRect(ctx, bx + 116, ry + 7, 62, 18, 4, '#F1F5F9', '#CBD5E1');
+        ctx.fillStyle = '#64748B';
+        ctx.fillText('Terkunci', bx + 125, ry + 20);
+      } else {
+        drawRoundedRect(ctx, bx + 116, ry + 7, 62, 18, 4, '#FEF2F2', '#FECACA');
         ctx.fillStyle = '#B91C1C';
-        ctx.fillText('Hapus', bx + 123, ry + 19);
+        ctx.fillText('Hapus', bx + 131, ry + 20);
       }
     });
 
-    // Pagination footer bar (Max 10 rows per page)
+    // Pagination footer bar (Works in BOTH Tabel & Grid Kartu)
     ctx.fillStyle = '#F8FAFC';
-    ctx.fillRect(29, 468, 902, 44);
+    ctx.fillRect(29, 474, 902, 44);
     ctx.fillStyle = '#E2E8F0';
-    ctx.fillRect(29, 468, 902, 1);
+    ctx.fillRect(29, 474, 902, 1);
     ctx.fillStyle = '#475569';
     ctx.font = '11px sans-serif';
-    ctx.fillText('Menampilkan 1–10 dari 18 data (Maks. 10 baris per halaman)', 46, 495);
+    ctx.fillText('Menampilkan 1–10 dari 18 data · Halaman berlaku di tampilan Tabel & Grid Kartu', 46, 501);
 
-    drawRoundedRect(ctx, 740, 477, 32, 26, 6, '#FFFFFF', '#CBD5E1');
+    drawRoundedRect(ctx, 740, 483, 32, 26, 6, '#FFFFFF', '#CBD5E1');
     ctx.fillStyle = '#64748B';
-    ctx.fillText('‹', 753, 494);
-    drawRoundedRect(ctx, 778, 477, 28, 26, 6, '#0A2463');
+    ctx.fillText('‹', 753, 500);
+    drawRoundedRect(ctx, 778, 483, 28, 26, 6, '#0A2463');
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 11px sans-serif';
-    ctx.fillText('1', 789, 494);
-    drawRoundedRect(ctx, 812, 477, 28, 26, 6, '#FFFFFF', '#CBD5E1');
+    ctx.fillText('1', 789, 500);
+    drawRoundedRect(ctx, 812, 483, 28, 26, 6, '#FFFFFF', '#CBD5E1');
     ctx.fillStyle = '#334155';
-    ctx.fillText('2', 823, 494);
-    drawRoundedRect(ctx, 846, 477, 32, 26, 6, '#FFFFFF', '#CBD5E1');
-    ctx.fillText('›', 859, 494);
+    ctx.fillText('2', 823, 500);
+    drawRoundedRect(ctx, 846, 483, 32, 26, 6, '#FFFFFF', '#CBD5E1');
+    ctx.fillText('›', 859, 500);
   } else {
-    // Dedicated Screenshot: 'sync' — Tab Database, Minimize Panel/5 Tab & Code.gs, Isi Contoh Data (2/Sekolah) & Code.gs v2.27.0
+    // Dedicated Screenshot: 'sync' — Tab Database Code.gs v2.29.0, 28 Kunci, getStats & GitHub Actions APK
     ctx.fillStyle = '#0A2463';
     ctx.font = 'bold 19px sans-serif';
-    ctx.fillText('Tab Database · Minimize 5 Tab & Code.gs, Sinkron 24 Kunci & Code.gs v2.27.0', 28, 88);
+    ctx.fillText('Tab Database · Code.gs v2.29.0 (28 Kunci, getStats) & Build APK Otomatis', 28, 88);
 
     // Sync & Sample Seed Control Card
     drawRoundedRect(ctx, 28, 102, 904, 106, 12, '#FFFFFF', '#BAE6FD');
@@ -739,7 +940,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
 
     ctx.fillStyle = '#64748B';
     ctx.font = '10.5px sans-serif';
-    ctx.fillText('Sinkron terakhir: 09 Des 2026 · Panel/5 tab & Code.gs dapat di-Minimize + Pengaturan 24 kunci lengkap.', 46, 192);
+    ctx.fillText('Sinkron terakhir: 09 Des 2026 · Code.gs v2.29.0 · 5 Tab + 28 Kunci Pengaturan + Statistik Angkatan & Bidang Pekerjaan.', 46, 192);
 
     // Link Spreadsheet & Link Web App GS Configuration Card
     drawRoundedRect(ctx, 28, 220, 904, 294, 12, '#FFFFFF', '#E2E8F0');
@@ -747,7 +948,6 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     ctx.font = 'bold 13.5px sans-serif';
     ctx.fillText('Pengaturan Link Google Spreadsheet (Otomatis Masuk Code.gs) & Web App GS', 46, 246);
 
-    // Field 1: Link / ID Google Spreadsheet
     ctx.fillStyle = '#065F46';
     ctx.font = 'bold 11px sans-serif';
     ctx.fillText('1. Link / ID Google Spreadsheet (Otomatis disisipkan ke SPREADSHEET_LINK di Code.gs)', 46, 268);
@@ -761,7 +961,6 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     ctx.font = 'bold 11px sans-serif';
     ctx.fillText('Buka Database ->', 796, 297);
 
-    // Field 2: Link Web App GS
     ctx.fillStyle = '#334155';
     ctx.font = 'bold 11px sans-serif';
     ctx.fillText('2. Link Web App Google Apps Script (/exec atau shortlink s.id / bit.ly)', 46, 330);
@@ -779,15 +978,15 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText('Simpan Link GS', 798, 359);
 
-    // Blueprint Code.gs v2.27.0 preview footer
+    // Blueprint Code.gs v2.29.0 preview footer
     drawRoundedRect(ctx, 46, 386, 868, 114, 10, '#0F172A');
     ctx.fillStyle = '#38BDF8';
     ctx.font = 'bold 11px monospace';
-    ctx.fillText("google-apps-script/Code.gs (v2.27.0) · const SPREADSHEET_LINK = 'https://docs.google.com/...';", 62, 412);
+    ctx.fillText("google-apps-script/Code.gs (v2.29.0) · const SPREADSHEET_LINK = 'https://docs.google.com/...';", 62, 412);
     ctx.fillStyle = '#CBD5E1';
     ctx.font = '10.5px monospace';
-    ctx.fillText('Sinkron 5 Tab (Minimize/Tampilkan): Data_Alumni (32) + Users (10) + Info_Reuni (13) + Kategori (6) + Pengaturan (24).', 62, 438);
-    ctx.fillText('Simpan Link GS: Auto-Tarik & Keluar · Tarik Data: Tarik Tanpa Keluar · Port Lokal: 3000.', 62, 458);
+    ctx.fillText('Sinkron 5 Tab: Data_Alumni (32) + Users (10) + Info_Reuni (13) + Kategori (6) + Pengaturan (28) + ?action=getStats.', 62, 438);
+    ctx.fillText('Android APK Ready: .github/workflows/build-apk.yml (Node 22 + Java 21 + Capacitor 7 -> JEJAK-TARKI-mobile.apk).', 62, 458);
     ctx.fillStyle = '#FBBF24';
     ctx.fillText('Tip: Pengaturan Database sebelum login tersedia tersembunyi di Login (klik logo 3x atau Alt+G).', 62, 482);
   }

@@ -47,7 +47,7 @@ export function PanduanView({ session }: PanduanViewProps) {
 
   useEffect(() => {
     const map: Record<string, string> = {};
-    const ids: ScreenshotId[] = ['direktori', 'tracer', 'koordinator', 'admin', 'sync'];
+    const ids: ScreenshotId[] = ['statistik', 'direktori', 'tracer', 'koordinator', 'admin', 'sync'];
     ids.forEach((id) => {
       map[id] = renderManualScreenshotPng(id);
     });
@@ -67,17 +67,17 @@ export function PanduanView({ session }: PanduanViewProps) {
     {
       id: 'alumni',
       label: 'Alumni & Umum',
-      shortDesc: 'Beranda 13 Unit & Grafik Recharts, Direktori, Tracer Mandiri & Pengumuman Disetujui',
+      shortDesc: 'Grafik Recharts Angkatan & Bidang Pekerjaan, Direktori 13 Unit, Tracer Mandiri & Agenda Disetujui',
     },
     {
       id: 'koordinator',
       label: 'Koordinator Alumni (<Nama Sekolah>)',
-      shortDesc: 'Data Alumni & Antrean Konfirmasi Seluruh Alumni Sekolah Asal (Semua Angkatan), Edit 32 Kolom, Usul Agenda & Notifikasi Otomatis 10 Detik',
+      shortDesc: 'Antrean & Konfirmasi Semua Sekolah Asal, Filter Verifikasi, Grid/Tabel 10 Data, Grafik Bidang Kerja & Proteksi Sesi Aktif',
     },
     {
       id: 'super_admin',
       label: 'Super Admin Sekolah / Yayasan',
-      shortDesc: 'Data Alumni Per Unit Sekolah, Filter & Bulk Akun, Tukar Pengguna (Login), Minimize Panel/5 Tab & Code.gs v2.27.0 (24 Kunci)',
+      shortDesc: 'Grafik Recharts Lengkap, Filter & Aksi Verif/Unverif, Grid/Tabel 10 Data, Proteksi Hapus/Unverif, Code.gs v2.29.0 & APK',
     },
   ];
 

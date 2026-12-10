@@ -56,6 +56,7 @@ import {
   Users,
   MoreVertical,
   X,
+  XCircle,
 } from 'lucide-react';
 import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SHEETS_BLUEPRINT, buildCodeGsSource } from '../data/appsScriptBlueprint';
@@ -577,21 +578,65 @@ export function AdminDashboardView({
     setSelectedUserIds((prev) => prev.filter((id) => validUserIds.has(id)));
   }, [filteredUsers]);
 
-  const handleBatchSaveUsers = async (e: FormEvent) => {
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    tone: 'emerald' | 'amber' | 'navy' | 'red';
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
+  const [confirmActionBusy, setConfirmActionBusy] = useState(false);
+
+  const requestConfirm = (opts: {
+    title: string;
+    message: string;
+    confirmLabel: string;
+    tone?: 'emerald' | 'amber' | 'navy' | 'red';
+    onConfirm: () => Promise<void> | void;
+  }) => {
+    setConfirmAction({
+      title: opts.title,
+      message: opts.message,
+      confirmLabel: opts.confirmLabel,
+      tone: opts.tone ?? 'navy',
+      onConfirm: opts.onConfirm,
+    });
+  };
+
+  const executeConfirmAction = async () => {
+    if (!confirmAction || confirmActionBusy) return;
+    setConfirmActionBusy(true);
+    try {
+      await confirmAction.onConfirm();
+      setConfirmAction(null);
+    } finally {
+      setConfirmActionBusy(false);
+    }
+  };
+
+  const handleBatchSaveUsers = (e: FormEvent) => {
     e.preventDefault();
     if (selectedUserIds.length === 0) return;
-    setUserBatchSaving(true);
-    try {
-      const count = await superAdminBatchUpdateUsers(session, selectedUserIds, userBatchEditForm);
-      setUserBatchEditOpen(false);
-      setSelectedUserIds([]);
-      setNotice(`Berhasil memperbarui ${count} akun PIC secara massal!`);
-      await loadDashboard();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal update massal akun.');
-    } finally {
-      setUserBatchSaving(false);
-    }
+    requestConfirm({
+      title: 'Konfirmasi Perubahan Massal Akun PIC',
+      message: `Apakah Anda yakin ingin menerapkan perubahan pada ${selectedUserIds.length} akun pengurus terpilih?`,
+      confirmLabel: `Ya, Perbarui ${selectedUserIds.length} Akun`,
+      tone: 'navy',
+      onConfirm: async () => {
+        setUserBatchSaving(true);
+        try {
+          const count = await superAdminBatchUpdateUsers(session, selectedUserIds, userBatchEditForm);
+          setUserBatchEditOpen(false);
+          setSelectedUserIds([]);
+          setNotice(`Berhasil memperbarui ${count} akun PIC secara massal!`);
+          await loadDashboard();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Gagal update massal akun.');
+        } finally {
+          setUserBatchSaving(false);
+        }
+      },
+    });
   };
 
   const handleBatchDeleteUsers = async () => {
@@ -902,6 +947,8 @@ export function AdminDashboardView({
         a.kota_domisili,
         a.nama_kampus,
         a.nama_perusahaan,
+        a.bidang_industri,
+        a.jabatan_posisi,
       ]
         .join(' ')
         .toLowerCase()
@@ -917,6 +964,43 @@ export function AdminDashboardView({
     filterKampus,
     filterStatus,
   ]);
+
+  const statusFilterCounts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    let all = 0;
+    let verified = 0;
+    let unverified = 0;
+    scopedAlumniList.forEach((a) => {
+      if (hasUnitRestriction) {
+        const normAlum = String(a.unit_sekolah || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        const normUser = userUnitScope.replace(/\s+/g, ' ').trim().toLowerCase();
+        if (normAlum !== normUser) return;
+      } else if (filterSekolah !== 'ALL' && a.unit_sekolah !== filterSekolah) {
+        return;
+      }
+      if (filterAngkatan !== 'ALL' && String(a.angkatan) !== filterAngkatan) return;
+      if (filterKampus !== 'ALL' && a.nama_kampus !== filterKampus) return;
+      if (q) {
+        const hay = [
+          a.nama_lengkap,
+          a.unit_sekolah,
+          a.email,
+          a.kota_domisili,
+          a.nama_kampus,
+          a.nama_perusahaan,
+          a.bidang_industri,
+          a.jabatan_posisi,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return;
+      }
+      all++;
+      if (a.status_verifikasi === 'Terverifikasi') verified++;
+      else unverified++;
+    });
+    return { all, verified, unverified };
+  }, [scopedAlumniList, search, hasUnitRestriction, userUnitScope, filterSekolah, filterAngkatan, filterKampus]);
 
   const compareUnitOrder = useCallback((aUnitRaw?: string, bUnitRaw?: string) => {
     const aUnit = String(aUnitRaw || 'SMA Tarakanita Citra Raya').trim();
@@ -946,6 +1030,8 @@ export function AdminDashboardView({
         a.kota_domisili,
         a.nama_kampus,
         a.nama_perusahaan,
+        a.bidang_industri,
+        a.jabatan_posisi,
       ]
         .join(' ')
         .toLowerCase()
@@ -1136,130 +1222,229 @@ export function AdminDashboardView({
     [scopedAlumniList]
   );
 
-  const handleConfirmSingle = async (record: AlumniRecord) => {
-    try {
-      await adminConfirmAlumni(session, record.id_alumni);
-      setNotice(`Pendaftaran ${record.nama_lengkap} (Angkatan ${record.angkatan}) telah DIKONFIRMASI & DIVERIFIKASI!`);
-      await loadDashboard();
-      onDataMutated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mengonfirmasi data alumni.');
-    }
+  const handleConfirmSingle = (record: AlumniRecord) => {
+    requestConfirm({
+      title: 'Konfirmasi Verifikasi Alumni',
+      message: `Apakah Anda yakin ingin memverifikasi data alumni ${record.nama_lengkap} (${record.unit_sekolah || 'Sekolah Yayasan Tarakanita'} · Angkatan ${record.angkatan})? Status akan berubah menjadi Terverifikasi.`,
+      confirmLabel: 'Ya, Verifikasi',
+      tone: 'emerald',
+      onConfirm: async () => {
+        try {
+          await adminConfirmAlumni(session, record.id_alumni);
+          setNotice(`Pendaftaran ${record.nama_lengkap} (Angkatan ${record.angkatan}) telah DIKONFIRMASI & DIVERIFIKASI!`);
+          await loadDashboard();
+          onDataMutated();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Gagal mengonfirmasi data alumni.');
+        }
+      },
+    });
   };
 
-  const handleConfirmBatch = async () => {
+  const handleConfirmBatch = () => {
     if (pendingAlumni.length === 0) return;
-    try {
-      const count = await adminBatchConfirmAlumni(
-        session,
-        pendingAlumni.map((a) => a.id_alumni)
-      );
-      setNotice(`Berhasil mengonfirmasi ${count} data alumni secara massal!`);
-      await loadDashboard();
-      onDataMutated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal konfirmasi massal.');
-    }
+    requestConfirm({
+      title: 'Konfirmasi Verifikasi Massal',
+      message: `Apakah Anda yakin ingin memverifikasi seluruh ${pendingAlumni.length} data alumni yang sedang menunggu verifikasi?`,
+      confirmLabel: `Ya, Verifikasi Semua (${pendingAlumni.length})`,
+      tone: 'emerald',
+      onConfirm: async () => {
+        try {
+          const count = await adminBatchConfirmAlumni(
+            session,
+            pendingAlumni.map((a) => a.id_alumni)
+          );
+          setNotice(`Berhasil mengonfirmasi ${count} data alumni secara massal!`);
+          await loadDashboard();
+          onDataMutated();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Gagal konfirmasi massal.');
+        }
+      },
+    });
   };
 
-  const handleToggleVerify = async (record: AlumniRecord) => {
-    const nextStatus =
-      record.status_verifikasi === 'Terverifikasi' ? 'Menunggu Verifikasi' : 'Terverifikasi';
-    try {
-      await adminUpdateAlumni(session, {
-        id_alumni: record.id_alumni,
-        status_verifikasi: nextStatus,
-      });
-      setNotice(`Status ${record.nama_lengkap} diubah menjadi ${nextStatus}.`);
-      await loadDashboard();
-      onDataMutated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memperbarui status.');
+  const handleToggleVerify = (record: AlumniRecord) => {
+    const isCurrentlyVerified = record.status_verifikasi === 'Terverifikasi';
+    if (isCurrentlyVerified && isCurrentSessionAlumni(record)) {
+      setError('Data alumni tertaut dengan akun aktif Anda saat ini sehingga dilindungi dari penghapusan dan unverifikasi.');
+      return;
     }
+    const nextStatus = isCurrentlyVerified ? 'Menunggu Verifikasi' : 'Terverifikasi';
+    const nextDisplayLabel = isCurrentlyVerified ? 'Belum Terverifikasi' : 'Terverifikasi';
+    requestConfirm({
+      title: isCurrentlyVerified ? 'Konfirmasi Unverifikasi Alumni' : 'Konfirmasi Verifikasi Alumni',
+      message: isCurrentlyVerified
+        ? `Apakah Anda yakin ingin membatalkan verifikasi (unverifikasi) data alumni ${record.nama_lengkap} (${record.unit_sekolah || 'Sekolah Yayasan Tarakanita'} · Angkatan ${record.angkatan})? Statusnya akan berubah menjadi Belum Terverifikasi.`
+        : `Apakah Anda yakin ingin memverifikasi data alumni ${record.nama_lengkap} (${record.unit_sekolah || 'Sekolah Yayasan Tarakanita'} · Angkatan ${record.angkatan})? Statusnya akan berubah menjadi Terverifikasi.`,
+      confirmLabel: isCurrentlyVerified ? 'Ya, Unverifikasi' : 'Ya, Verifikasi',
+      tone: isCurrentlyVerified ? 'amber' : 'emerald',
+      onConfirm: async () => {
+        try {
+          await adminUpdateAlumni(session, {
+            id_alumni: record.id_alumni,
+            status_verifikasi: nextStatus,
+          });
+          setNotice(`Status ${record.nama_lengkap} diubah menjadi ${nextDisplayLabel}.`);
+          await loadDashboard();
+          onDataMutated();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Gagal memperbarui status.');
+        }
+      },
+    });
   };
 
-  const handleSaveAlumniEdit = async (e: FormEvent) => {
+  const handleSaveAlumniEdit = (e: FormEvent) => {
     e.preventDefault();
     if (!editingAlumni) return;
-    try {
-      await adminUpdateAlumni(session, editingAlumni);
-      setEditingAlumni(null);
-      setNotice(`Perubahan data ${editingAlumni.nama_lengkap} berhasil disimpan.`);
-      await loadDashboard();
-      onDataMutated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan perubahan.');
+    const originalRecord = alumniList.find((a) => a.id_alumni === editingAlumni.id_alumni);
+    if (
+      isCurrentSessionAlumni(editingAlumni) &&
+      originalRecord?.status_verifikasi === 'Terverifikasi' &&
+      editingAlumni.status_verifikasi === 'Menunggu Verifikasi'
+    ) {
+      setError('Data alumni tertaut dengan akun aktif Anda saat ini sehingga dilindungi dari unverifikasi.');
+      return;
     }
+    const targetAlumni = editingAlumni;
+    requestConfirm({
+      title: 'Konfirmasi Perubahan Data Alumni',
+      message: `Apakah Anda yakin ingin menyimpan perubahan data alumni ${targetAlumni.nama_lengkap} (${targetAlumni.unit_sekolah || 'Sekolah Yayasan Tarakanita'} · Angkatan ${targetAlumni.angkatan})?`,
+      confirmLabel: 'Ya, Simpan Perubahan',
+      tone: 'navy',
+      onConfirm: async () => {
+        try {
+          await adminUpdateAlumni(session, targetAlumni);
+          setEditingAlumni(null);
+          setNotice(`Perubahan data ${targetAlumni.nama_lengkap} berhasil disimpan.`);
+          await loadDashboard();
+          onDataMutated();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Gagal menyimpan perubahan.');
+        }
+      },
+    });
   };
 
-  const handleSaveAgenda = async (e: FormEvent) => {
+  const handleSaveAgenda = (e: FormEvent) => {
     e.preventDefault();
-    try {
-      await adminSaveInfoReuni(session, agendaForm);
-      setAgendaModalOpen(false);
-      setNotice(
-        isSuperAdmin
-          ? 'Pengumuman & agenda reuni berhasil dipublikasikan.'
-          : 'Usulan pengumuman & agenda reuni berhasil dikirim dan menunggu persetujuan Super Admin.'
-      );
-      await loadDashboard();
-      onDataMutated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan agenda.');
-    }
+    const targetAgenda = { ...agendaForm };
+    requestConfirm({
+      title: targetAgenda.info_id ? 'Konfirmasi Perubahan Agenda' : 'Konfirmasi Simpan Agenda',
+      message: targetAgenda.info_id
+        ? `Apakah Anda yakin ingin menyimpan perubahan agenda "${targetAgenda.judul}"?`
+        : `Apakah Anda yakin ingin ${isSuperAdmin ? 'mempublikasikan' : 'mengusulkan'} agenda "${targetAgenda.judul}"?`,
+      confirmLabel: targetAgenda.info_id ? 'Ya, Simpan Perubahan' : 'Ya, Lanjutkan',
+      tone: 'navy',
+      onConfirm: async () => {
+        try {
+          await adminSaveInfoReuni(session, targetAgenda);
+          setAgendaModalOpen(false);
+          setNotice(
+            isSuperAdmin
+              ? 'Pengumuman & agenda reuni berhasil dipublikasikan.'
+              : 'Usulan pengumuman & agenda reuni berhasil dikirim dan menunggu persetujuan Super Admin.'
+          );
+          await loadDashboard();
+          onDataMutated();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Gagal menyimpan agenda.');
+        }
+      },
+    });
   };
 
-  const handleApproveInfoReuni = async (info: InfoReuni, nextStatus: StatusPersetujuan) => {
+  const handleApproveInfoReuni = (info: InfoReuni, nextStatus: StatusPersetujuan) => {
     if (!isSuperAdmin) return;
-    setApprovingInfoId(info.info_id);
-    setError('');
-    try {
-      const res = await adminApproveInfoReuni(session, info.info_id, nextStatus);
-      setNotice(res.message);
-      await loadDashboard();
-      onDataMutated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memproses persetujuan pengumuman.');
-    } finally {
-      setApprovingInfoId(null);
-    }
+    const isApprove = nextStatus === 'Disetujui';
+    requestConfirm({
+      title: isApprove ? 'Konfirmasi Persetujuan Pengumuman' : 'Konfirmasi Penolakan Pengumuman',
+      message: isApprove
+        ? `Setujui dan publikasikan pengumuman "${info.judul}" ke halaman publik?`
+        : `Tolak usulan pengumuman "${info.judul}"?`,
+      confirmLabel: isApprove ? 'Ya, Setujui' : 'Ya, Tolak',
+      tone: isApprove ? 'emerald' : 'red',
+      onConfirm: async () => {
+        setApprovingInfoId(info.info_id);
+        setError('');
+        try {
+          const res = await adminApproveInfoReuni(session, info.info_id, nextStatus);
+          setNotice(res.message);
+          await loadDashboard();
+          onDataMutated();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Gagal memproses persetujuan pengumuman.');
+        } finally {
+          setApprovingInfoId(null);
+        }
+      },
+    });
   };
 
-  const handleDeleteAgenda = async (infoId: string) => {
-    try {
-      await adminDeleteInfoReuni(session, infoId);
-      setNotice('Agenda berhasil dihapus.');
-      await loadDashboard();
-      onDataMutated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menghapus agenda.');
-    }
+  const handleDeleteAgenda = (infoId: string) => {
+    const targetInfo = infoList.find((i) => i.info_id === infoId);
+    requestConfirm({
+      title: 'Konfirmasi Hapus Agenda',
+      message: `Yakin ingin menghapus agenda "${targetInfo?.judul || infoId}"? Tindakan ini tidak dapat dibatalkan.`,
+      confirmLabel: 'Ya, Hapus Agenda',
+      tone: 'red',
+      onConfirm: async () => {
+        try {
+          await adminDeleteInfoReuni(session, infoId);
+          setNotice('Agenda berhasil dihapus.');
+          await loadDashboard();
+          onDataMutated();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Gagal menghapus agenda.');
+        }
+      },
+    });
   };
 
-  const handleSaveUser = async (e: FormEvent) => {
+  const handleSaveUser = (e: FormEvent) => {
     e.preventDefault();
-    try {
-      await superAdminSaveUser(session, userForm);
-      setUserModalOpen(false);
-      setNotice(`Akun pengurus ${userForm.nama_lengkap} berhasil disimpan.`);
-      await loadDashboard();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menyimpan akun.');
-    }
+    const targetUser = { ...userForm };
+    requestConfirm({
+      title: targetUser.user_id ? 'Konfirmasi Perubahan Akun Pengurus' : 'Konfirmasi Tambah Akun Pengurus',
+      message: `Apakah Anda yakin ingin menyimpan data akun pengurus ${targetUser.nama_lengkap} (${targetUser.email})?`,
+      confirmLabel: 'Ya, Simpan Akun',
+      tone: 'navy',
+      onConfirm: async () => {
+        try {
+          await superAdminSaveUser(session, targetUser);
+          setUserModalOpen(false);
+          setNotice(`Akun pengurus ${targetUser.nama_lengkap} berhasil disimpan.`);
+          await loadDashboard();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Gagal menyimpan akun.');
+        }
+      },
+    });
   };
 
-  const handleResetPassword = async (e: FormEvent) => {
+  const handleResetPassword = (e: FormEvent) => {
     e.preventDefault();
     if (!resetPassTarget) return;
-    try {
-      await superAdminResetPassword(session, resetPassTarget.user_id, newPasswordInput);
-      setResetPassTarget(null);
-      setNewPasswordInput('');
-      setNotice(`Kata sandi akun ${resetPassTarget.nama_lengkap} berhasil direset.`);
-      await loadDashboard();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal mereset kata sandi.');
-    }
+    const targetUser = resetPassTarget;
+    const nextPassword = newPasswordInput;
+    requestConfirm({
+      title: 'Konfirmasi Reset Kata Sandi',
+      message: `Apakah Anda yakin ingin mengganti kata sandi akun ${targetUser.nama_lengkap} (${targetUser.email})?`,
+      confirmLabel: 'Ya, Simpan Sandi Baru',
+      tone: 'amber',
+      onConfirm: async () => {
+        try {
+          await superAdminResetPassword(session, targetUser.user_id, nextPassword);
+          setResetPassTarget(null);
+          setNewPasswordInput('');
+          setNotice(`Kata sandi akun ${targetUser.nama_lengkap} berhasil direset.`);
+          await loadDashboard();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Gagal mereset kata sandi.');
+        }
+      },
+    });
   };
 
   const [deletingAlumni, setDeletingAlumni] = useState<AlumniRecord | null>(null);
@@ -1718,7 +1903,7 @@ export function AdminDashboardView({
     }
   };
 
-  const handleGenerateAlumniAccounts = async (
+  const handleGenerateAlumniAccounts = (
     targetRecords: AlumniRecord[],
     closePickerOnSuccess = false
   ) => {
@@ -1744,49 +1929,62 @@ export function AdminDashboardView({
       return;
     }
 
-    setGeneratingAccounts(true);
-    setError('');
-    setNotice('');
-    try {
-      const res = await adminGenerateAccountsFromAlumni(session, eligibleRecords);
-      if (res.syncedAt) setLastSyncAtState(res.syncedAt);
-      if (res.lastSyncBy) setLastSyncByState(res.lastSyncBy);
-      const skipNote = skippedCount > 0 ? ` (${skippedCount} alumni dilewati karena sudah punya akun/email kosong).` : '';
-      setNotice(`${res.message}${skipNote}`);
-      if (closePickerOnSuccess) {
-        setKoordinatorPickerOpen(false);
-        setPickerSelectedIds([]);
-      }
-      await loadDashboard();
-      onDataMutated();
-    } catch (err) {
-      const errMsg = err instanceof Error ? err.message : 'Gagal membuat akun Koordinator alumni.';
-      const isAuthErr =
-        Boolean(getGasUrl()) &&
-        (errMsg.includes('Sesi lokal tidak berlaku') ||
-          errMsg.includes('Sesi tidak valid') ||
-          errMsg.includes('Tanda tangan sesi tidak valid') ||
-          errMsg.includes('Sesi berakhir'));
+    const previewNames =
+      eligibleRecords.length === 1
+        ? `${eligibleRecords[0].nama_lengkap} (${eligibleRecords[0].unit_sekolah || 'Sekolah Yayasan Tarakanita'})`
+        : `${eligibleRecords.length} alumni terpilih`;
 
-      if (isAuthErr && onRequireDatabaseAuth) {
+    requestConfirm({
+      title: 'Konfirmasi Buat Akun Koordinator Alumni',
+      message: `Apakah Anda yakin ingin membuat akun Koordinator Alumni untuk ${previewNames}?${skippedCount > 0 ? ` (${skippedCount} data sudah punya akun/email tidak valid akan dilewati.)` : ''}`,
+      confirmLabel: eligibleRecords.length === 1 ? 'Ya, Jadikan Koordinator' : `Ya, Buat ${eligibleRecords.length} Akun`,
+      tone: 'navy',
+      onConfirm: async () => {
+        setGeneratingAccounts(true);
+        setError('');
+        setNotice('');
         try {
-          const authStatus = await checkGasAuthSetup();
-          await onRequireDatabaseAuth({
-            needsAdminSetup: authStatus.hasUsers === false,
-            message:
-              authStatus.hasUsers === false
-                ? 'Database terhubung, namun tab Users kosong. Buat akun Super Admin pertama terlebih dahulu.'
-                : errMsg,
-          });
-        } catch {
-          await onRequireDatabaseAuth({ message: errMsg });
+          const res = await adminGenerateAccountsFromAlumni(session, eligibleRecords);
+          if (res.syncedAt) setLastSyncAtState(res.syncedAt);
+          if (res.lastSyncBy) setLastSyncByState(res.lastSyncBy);
+          const skipNote = skippedCount > 0 ? ` (${skippedCount} alumni dilewati karena sudah punya akun/email kosong).` : '';
+          setNotice(`${res.message}${skipNote}`);
+          if (closePickerOnSuccess) {
+            setKoordinatorPickerOpen(false);
+            setPickerSelectedIds([]);
+          }
+          await loadDashboard();
+          onDataMutated();
+        } catch (err) {
+          const errMsg = err instanceof Error ? err.message : 'Gagal membuat akun Koordinator alumni.';
+          const isAuthErr =
+            Boolean(getGasUrl()) &&
+            (errMsg.includes('Sesi lokal tidak berlaku') ||
+              errMsg.includes('Sesi tidak valid') ||
+              errMsg.includes('Tanda tangan sesi tidak valid') ||
+              errMsg.includes('Sesi berakhir'));
+
+          if (isAuthErr && onRequireDatabaseAuth) {
+            try {
+              const authStatus = await checkGasAuthSetup();
+              await onRequireDatabaseAuth({
+                needsAdminSetup: authStatus.hasUsers === false,
+                message:
+                  authStatus.hasUsers === false
+                    ? 'Database terhubung, namun tab Users kosong. Buat akun Super Admin pertama terlebih dahulu.'
+                    : errMsg,
+              });
+            } catch {
+              await onRequireDatabaseAuth({ message: errMsg });
+            }
+            return;
+          }
+          setError(errMsg);
+        } finally {
+          setGeneratingAccounts(false);
         }
-        return;
-      }
-      setError(errMsg);
-    } finally {
-      setGeneratingAccounts(false);
-    }
+      },
+    });
   };
 
   const handleOpenKoordinatorPicker = (preselectRecords?: AlumniRecord[]) => {
@@ -2174,31 +2372,50 @@ export function AdminDashboardView({
     setNotice(res.message);
   };
 
-  const handleApproveAgendaCategory = async (catName: string, nextStatus: StatusPersetujuan) => {
+  const handleApproveAgendaCategory = (catName: string, nextStatus: StatusPersetujuan) => {
     if (!isSuperAdmin) return;
-    setApprovingCatName(catName);
-    setError('');
-    try {
-      const res = await adminApproveAgendaCategory(session, catName, nextStatus);
-      setAgendaCategoryItems(res.categoryItems);
-      setCategoryRefreshTick((t) => t + 1);
-      setNotice(res.message);
-      onDataMutated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memproses persetujuan kategori.');
-    } finally {
-      setApprovingCatName(null);
-    }
+    const isApprove = nextStatus === 'Disetujui';
+    requestConfirm({
+      title: isApprove ? 'Konfirmasi Persetujuan Kategori' : 'Konfirmasi Penolakan Kategori',
+      message: isApprove
+        ? `Setujui kategori agenda "${catName}" untuk dipakai pada pengumuman?`
+        : `Tolak kategori agenda "${catName}"?`,
+      confirmLabel: isApprove ? 'Ya, Setujui' : 'Ya, Tolak',
+      tone: isApprove ? 'emerald' : 'red',
+      onConfirm: async () => {
+        setApprovingCatName(catName);
+        setError('');
+        try {
+          const res = await adminApproveAgendaCategory(session, catName, nextStatus);
+          setAgendaCategoryItems(res.categoryItems);
+          setCategoryRefreshTick((t) => t + 1);
+          setNotice(res.message);
+          onDataMutated();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Gagal memproses persetujuan kategori.');
+        } finally {
+          setApprovingCatName(null);
+        }
+      },
+    });
   };
 
-  const handleRemoveAgendaCategory = async (categoryName: string) => {
-    if (agendaForm.kategori === categoryName) {
-      setAgendaForm((prev) => ({ ...prev, kategori: DEFAULT_AGENDA_CATEGORIES[0] }));
-    }
-    const res = await adminDeleteAgendaCategory(session, categoryName);
-    setCategoryRefreshTick((t) => t + 1);
-    setNotice(res.message);
-    await loadDashboard();
+  const handleRemoveAgendaCategory = (categoryName: string) => {
+    requestConfirm({
+      title: 'Konfirmasi Hapus Kategori Agenda',
+      message: `Yakin ingin menghapus kategori kustom "${categoryName}"?`,
+      confirmLabel: 'Ya, Hapus Kategori',
+      tone: 'red',
+      onConfirm: async () => {
+        if (agendaForm.kategori === categoryName) {
+          setAgendaForm((prev) => ({ ...prev, kategori: DEFAULT_AGENDA_CATEGORIES[0] }));
+        }
+        const res = await adminDeleteAgendaCategory(session, categoryName);
+        setCategoryRefreshTick((t) => t + 1);
+        setNotice(res.message);
+        await loadDashboard();
+      },
+    });
   };
 
   const [pdfColumnModalOpen, setPdfColumnModalOpen] = useState(false);
@@ -2242,43 +2459,66 @@ export function AdminDashboardView({
     setBatchEditModalOpen(true);
   };
 
-  const handleSaveBatchEdit = async (e: FormEvent) => {
+  const handleSaveBatchEdit = (e: FormEvent) => {
     e.preventDefault();
     if (selectedIds.length === 0) return;
-    setBatchSaving(true);
-    setError('');
-    try {
-      const patch: Partial<AlumniRecord> = {};
-      if (batchEditForm.unit_sekolah) patch.unit_sekolah = batchEditForm.unit_sekolah;
-      if (batchEditForm.status_verifikasi) {
-        patch.status_verifikasi = batchEditForm.status_verifikasi as AlumniRecord['status_verifikasi'];
-      }
-      if (batchEditForm.jurusan_sma) {
-        patch.jurusan_sma = batchEditForm.jurusan_sma as AlumniRecord['jurusan_sma'];
-      }
-      if (batchEditForm.status_studi) {
-        patch.status_studi = batchEditForm.status_studi as AlumniRecord['status_studi'];
-      }
-      if (batchEditForm.status_aktivitas) {
-        patch.status_aktivitas = batchEditForm.status_aktivitas as AlumniRecord['status_aktivitas'];
-      }
-      if (batchEditForm.bersedia_mentor) {
-        patch.bersedia_mentor = batchEditForm.bersedia_mentor as AlumniRecord['bersedia_mentor'];
-      }
-      if (batchEditForm.kota_domisili.trim()) {
-        patch.kota_domisili = batchEditForm.kota_domisili.trim();
-      }
-
-      const updatedCount = await adminBatchUpdateAlumni(session, selectedIds, patch);
-      setBatchEditModalOpen(false);
-      setNotice(`${updatedCount} data alumni terpilih berhasil diperbarui secara massal.`);
-      await loadDashboard();
-      onDataMutated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memperbarui data alumni secara massal.');
-    } finally {
-      setBatchSaving(false);
+    const patch: Partial<AlumniRecord> = {};
+    if (batchEditForm.unit_sekolah) patch.unit_sekolah = batchEditForm.unit_sekolah;
+    if (batchEditForm.status_verifikasi) {
+      patch.status_verifikasi = batchEditForm.status_verifikasi as AlumniRecord['status_verifikasi'];
     }
+    if (batchEditForm.jurusan_sma) {
+      patch.jurusan_sma = batchEditForm.jurusan_sma as AlumniRecord['jurusan_sma'];
+    }
+    if (batchEditForm.status_studi) {
+      patch.status_studi = batchEditForm.status_studi as AlumniRecord['status_studi'];
+    }
+    if (batchEditForm.status_aktivitas) {
+      patch.status_aktivitas = batchEditForm.status_aktivitas as AlumniRecord['status_aktivitas'];
+    }
+    if (batchEditForm.bersedia_mentor) {
+      patch.bersedia_mentor = batchEditForm.bersedia_mentor as AlumniRecord['bersedia_mentor'];
+    }
+    if (batchEditForm.kota_domisili.trim()) {
+      patch.kota_domisili = batchEditForm.kota_domisili.trim();
+    }
+
+    if (Object.keys(patch).length === 0) {
+      setError('Pilih minimal satu kolom yang ingin diubah sebelum menyimpan Bulk Edit.');
+      return;
+    }
+
+    const isUnverifyBatch = patch.status_verifikasi === 'Menunggu Verifikasi';
+    if (isUnverifyBatch && protectedInSelection.length === selectedIds.length && Object.keys(patch).length === 1) {
+      setError('Data alumni terpilih tertaut dengan akun aktif Anda sehingga dilindungi dari unverifikasi.');
+      return;
+    }
+
+    requestConfirm({
+      title: 'Konfirmasi Bulk Edit Data Alumni',
+      message: `Apakah Anda yakin ingin menerapkan perubahan pada ${selectedIds.length} data alumni terpilih?${
+        isUnverifyBatch && protectedInSelection.length > 0
+          ? ` (${protectedInSelection.length} data akun aktif Anda otomatis dilindungi dan tidak akan di-unverifikasi.)`
+          : ''
+      }`,
+      confirmLabel: `Ya, Terapkan ke ${selectedIds.length} Alumni`,
+      tone: 'navy',
+      onConfirm: async () => {
+        setBatchSaving(true);
+        setError('');
+        try {
+          const updatedCount = await adminBatchUpdateAlumni(session, selectedIds, patch);
+          setBatchEditModalOpen(false);
+          setNotice(`${updatedCount} data alumni terpilih berhasil diperbarui secara massal.`);
+          await loadDashboard();
+          onDataMutated();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Gagal memperbarui data alumni secara massal.');
+        } finally {
+          setBatchSaving(false);
+        }
+      },
+    });
   };
 
   const confirmBatchDeleteAlumni = async () => {
@@ -2427,100 +2667,114 @@ export function AdminDashboardView({
     }
   };
 
-  const handleSaveBranding = async () => {
-    setBrandingSaving(true);
-    setError('');
-    const finalName = inputAppName.trim() || DEFAULT_APP_NAME;
-    const finalTagline = inputAppTagline.trim() || DEFAULT_APP_TAGLINE;
-    const finalCreator = inputAppCreator.trim() || DEFAULT_APP_CREATOR;
-    const finalLogo = inputLogoUrl.trim();
-    const finalBanner = inputBannerUrl.trim() || DEFAULT_BANNER_URL;
+  const handleSaveBranding = () => {
+    requestConfirm({
+      title: 'Konfirmasi Simpan Pengaturan Tampilan',
+      message: 'Apakah Anda yakin ingin menyimpan dan menerapkan perubahan branding, logo, nama, serta tata letak aplikasi?',
+      confirmLabel: 'Ya, Simpan Pengaturan',
+      tone: 'navy',
+      onConfirm: async () => {
+        setBrandingSaving(true);
+        setError('');
+        const finalName = inputAppName.trim() || DEFAULT_APP_NAME;
+        const finalTagline = inputAppTagline.trim() || DEFAULT_APP_TAGLINE;
+        const finalCreator = inputAppCreator.trim() || DEFAULT_APP_CREATOR;
+        const finalLogo = inputLogoUrl.trim();
+        const finalBanner = inputBannerUrl.trim() || DEFAULT_BANNER_URL;
 
-    updateBranding({
-      appName: finalName,
-      appTagline: finalTagline,
-      appCreator: finalCreator,
-      logoUrl: finalLogo,
-      bannerUrl: finalBanner,
+        updateBranding({
+          appName: finalName,
+          appTagline: finalTagline,
+          appCreator: finalCreator,
+          logoUrl: finalLogo,
+          bannerUrl: finalBanner,
+        });
+
+        const minTabsStr = Object.entries(minimizedSheetTabs)
+          .filter(([, v]) => Boolean(v))
+          .map(([k]) => k)
+          .join(',');
+
+        try {
+          const res = await adminSaveSettingsPatch(
+            {
+              app_name: finalName,
+              app_tagline: finalTagline,
+              app_creator: finalCreator,
+              app_logo_url: finalLogo,
+              app_banner_url: finalBanner,
+              theme_mode: getThemeModeLocal(),
+              default_direktori_view: getDirektoriGroupByUnit() ? 'grouped' : 'list',
+              pdf_export_columns: selectedPdfColumns.join(','),
+              alumni_view_mode: alumniViewMode,
+              alumni_layout_mode: alumniLayoutMode,
+              alumni_sort_key: alumniSort.key,
+              alumni_sort_dir: alumniSort.dir,
+              users_view_mode: usersViewMode,
+              users_layout_mode: usersLayoutMode,
+              users_sort_key: usersSort.key,
+              users_sort_dir: usersSort.dir,
+              blueprint_layout_mode: blueprintLayoutMode,
+              sheets_blueprint_minimized: sheetsBlueprintMinimized,
+              code_gs_minimized: codeGsMinimized,
+              alumni_tools_minimized: alumniToolsMinimized,
+              minimized_sheet_tabs: minTabsStr,
+              email_notif_enabled: emailNotifEnabled,
+              auto_sync_10m: autoSyncEnabled,
+            },
+            { throwOnError: true }
+          );
+          if (res.savedToDb) {
+            setNotice('Seluruh pengaturan tampilan, tata letak & gambar berhasil disimpan permanen ke Database Google Sheets!');
+            setBrandingNotice('Pengaturan tampilan & gambar berhasil diterapkan dan disimpan ke Database Google Sheets!');
+          } else {
+            setNotice('Pengaturan tampilan & gambar berhasil disimpan di penyimpanan lokal (Mode Demo).');
+            setBrandingNotice('Pengaturan tampilan berhasil disimpan secara lokal (Mode Demo).');
+          }
+        } catch (err) {
+          const msg =
+            err instanceof Error
+              ? err.message
+              : 'Gagal menyinkronkan pengaturan tampilan ke Database Google Sheets.';
+          setError(`Tersimpan di browser lokal, namun gagal sinkron ke Google Sheets: ${msg}`);
+        } finally {
+          setBrandingSaving(false);
+        }
+      },
     });
-
-    const minTabsStr = Object.entries(minimizedSheetTabs)
-      .filter(([, v]) => Boolean(v))
-      .map(([k]) => k)
-      .join(',');
-
-    try {
-      const res = await adminSaveSettingsPatch(
-        {
-          app_name: finalName,
-          app_tagline: finalTagline,
-          app_creator: finalCreator,
-          app_logo_url: finalLogo,
-          app_banner_url: finalBanner,
-          theme_mode: getThemeModeLocal(),
-          default_direktori_view: getDirektoriGroupByUnit() ? 'grouped' : 'list',
-          pdf_export_columns: selectedPdfColumns.join(','),
-          alumni_view_mode: alumniViewMode,
-          alumni_layout_mode: alumniLayoutMode,
-          alumni_sort_key: alumniSort.key,
-          alumni_sort_dir: alumniSort.dir,
-          users_view_mode: usersViewMode,
-          users_layout_mode: usersLayoutMode,
-          users_sort_key: usersSort.key,
-          users_sort_dir: usersSort.dir,
-          blueprint_layout_mode: blueprintLayoutMode,
-          sheets_blueprint_minimized: sheetsBlueprintMinimized,
-          code_gs_minimized: codeGsMinimized,
-          alumni_tools_minimized: alumniToolsMinimized,
-          minimized_sheet_tabs: minTabsStr,
-          email_notif_enabled: emailNotifEnabled,
-          auto_sync_10m: autoSyncEnabled,
-        },
-        { throwOnError: true }
-      );
-      if (res.savedToDb) {
-        setNotice('Seluruh pengaturan tampilan, tata letak & gambar berhasil disimpan permanen ke Database Google Sheets!');
-        setBrandingNotice('Pengaturan tampilan & gambar berhasil diterapkan dan disimpan ke Database Google Sheets!');
-      } else {
-        setNotice('Pengaturan tampilan & gambar berhasil disimpan di penyimpanan lokal (Mode Demo).');
-        setBrandingNotice('Pengaturan tampilan berhasil disimpan secara lokal (Mode Demo).');
-      }
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Gagal menyinkronkan pengaturan tampilan ke Database Google Sheets.';
-      setError(`Tersimpan di browser lokal, namun gagal sinkron ke Google Sheets: ${msg}`);
-    } finally {
-      setBrandingSaving(false);
-    }
   };
 
-  const handleResetBranding = async () => {
-    if (confirm('Kembalikan logo, nama, pembuat, dan gambar banner dashboard ke pengaturan awal resmi Yayasan Tarakanita?')) {
-      resetBranding();
-      setInputAppName(DEFAULT_APP_NAME);
-      setInputAppTagline(DEFAULT_APP_TAGLINE);
-      setInputAppCreator(DEFAULT_APP_CREATOR);
-      setInputLogoUrl(DEFAULT_LOGO_URL);
-      setInputBannerUrl(DEFAULT_BANNER_URL);
-      try {
-        await adminSaveSettingsPatch(
-          {
-            app_name: DEFAULT_APP_NAME,
-            app_tagline: DEFAULT_APP_TAGLINE,
-            app_creator: DEFAULT_APP_CREATOR,
-            app_logo_url: '',
-            app_banner_url: '',
-          },
-          { throwOnError: true }
-        );
-        setNotice('Pengaturan tampilan berhasil dikembalikan ke default Tarakanita dan disimpan ke Database.');
-      } catch {
-        setNotice('Pengaturan tampilan berhasil dikembalikan ke default Tarakanita secara lokal.');
-      }
-      setBrandingNotice('Tampilan berhasil dikembalikan ke default bawaan sistem.');
-    }
+  const handleResetBranding = () => {
+    requestConfirm({
+      title: 'Konfirmasi Reset Tampilan Default',
+      message: 'Kembalikan logo, nama, pembuat, dan gambar banner dashboard ke pengaturan awal resmi Yayasan Tarakanita?',
+      confirmLabel: 'Ya, Reset ke Default',
+      tone: 'amber',
+      onConfirm: async () => {
+        resetBranding();
+        setInputAppName(DEFAULT_APP_NAME);
+        setInputAppTagline(DEFAULT_APP_TAGLINE);
+        setInputAppCreator(DEFAULT_APP_CREATOR);
+        setInputLogoUrl(DEFAULT_LOGO_URL);
+        setInputBannerUrl(DEFAULT_BANNER_URL);
+        try {
+          await adminSaveSettingsPatch(
+            {
+              app_name: DEFAULT_APP_NAME,
+              app_tagline: DEFAULT_APP_TAGLINE,
+              app_creator: DEFAULT_APP_CREATOR,
+              app_logo_url: '',
+              app_banner_url: '',
+            },
+            { throwOnError: true }
+          );
+          setNotice('Pengaturan tampilan berhasil dikembalikan ke default Tarakanita dan disimpan ke Database.');
+        } catch {
+          setNotice('Pengaturan tampilan berhasil dikembalikan ke default Tarakanita secara lokal.');
+        }
+        setBrandingNotice('Tampilan berhasil dikembalikan ke default bawaan sistem.');
+      },
+    });
   };
 
   const handleDownloadExcelTemplate = () => {
@@ -3540,6 +3794,7 @@ export function AdminDashboardView({
             onSelectUnit={(unit) => {
               if (!hasUnitRestriction) setFilterSekolah(unit);
             }}
+            onSelectBidang={(bidang) => setSearch(bidang)}
           />
 
           {/* Filters & Export Toolbar */}
@@ -3648,9 +3903,65 @@ export function AdminDashboardView({
                 className="min-h-[42px] px-3 text-sm bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC]"
               >
                 <option value="ALL">Semua Status Verifikasi</option>
-                <option value="Terverifikasi">Terverifikasi</option>
-                <option value="Menunggu Verifikasi">Menunggu Verifikasi</option>
+                <option value="Terverifikasi">Sudah Terverifikasi</option>
+                <option value="Menunggu Verifikasi">Belum Terverifikasi</option>
               </select>
+            </div>
+
+            {/* Menu Filter Status Verifikasi */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Menu filter status verifikasi alumni">
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 mr-1">
+                  Filter Status Verifikasi:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setFilterStatus('ALL')}
+                  aria-pressed={filterStatus === 'ALL'}
+                  className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 cursor-pointer transition-colors tabular-nums ${
+                    filterStatus === 'ALL'
+                      ? 'bg-[#0A2463] dark:bg-[#3E92CC] border-[#0A2463] dark:border-[#3E92CC] text-white dark:text-slate-950 shadow-2xs'
+                      : 'bg-[#F8FAFC] dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#3E92CC]'
+                  }`}
+                >
+                  <span>Semua Status</span>
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${filterStatus === 'ALL' ? 'bg-white/20 text-white dark:bg-slate-900/20 dark:text-slate-950' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'}`}>
+                    {statusFilterCounts.all}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterStatus('Terverifikasi')}
+                  aria-pressed={filterStatus === 'Terverifikasi'}
+                  className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 cursor-pointer transition-colors tabular-nums ${
+                    filterStatus === 'Terverifikasi'
+                      ? 'bg-emerald-600 border-emerald-600 text-white shadow-2xs'
+                      : 'bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Sudah Terverifikasi</span>
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${filterStatus === 'Terverifikasi' ? 'bg-white/20 text-white' : 'bg-emerald-200/80 dark:bg-emerald-900 text-emerald-900 dark:text-emerald-200'}`}>
+                    {statusFilterCounts.verified}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterStatus('Menunggu Verifikasi')}
+                  aria-pressed={filterStatus === 'Menunggu Verifikasi'}
+                  className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-semibold border inline-flex items-center gap-1.5 cursor-pointer transition-colors tabular-nums ${
+                    filterStatus === 'Menunggu Verifikasi'
+                      ? 'bg-amber-600 border-amber-600 text-white shadow-2xs'
+                      : 'bg-amber-50/70 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 hover:bg-amber-100'
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  <span>Belum Terverifikasi</span>
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${filterStatus === 'Menunggu Verifikasi' ? 'bg-white/20 text-white' : 'bg-amber-200/80 dark:bg-amber-900 text-amber-900 dark:text-amber-200'}`}>
+                    {statusFilterCounts.unverified}
+                  </span>
+                </button>
+              </div>
             </div>
 
             {!alumniToolsMinimized && (
@@ -3811,7 +4122,7 @@ export function AdminDashboardView({
                 <CheckCheck className="w-4 h-4 text-[#F4B400]" />
                 <span>{selectedIds.length} data alumni terpilih</span>
                 {protectedInSelection.length > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-xs inline-flex items-center gap-1 font-bold" title="Data alumni tertaut akun aktif Anda otomatis dilindungi dari penghapusan massal">
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-xs inline-flex items-center gap-1 font-bold" title="Data alumni tertaut akun aktif Anda otomatis dilindungi dari penghapusan dan unverifikasi">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
                     <span>{protectedInSelection.length} Dilindungi (Akun Aktif)</span>
                   </span>
@@ -4015,7 +4326,9 @@ export function AdminDashboardView({
               <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
                 Tidak ada data alumni sesuai filter yang dipilih.
               </div>
-            ) : alumniLayoutMode === 'card' ? (
+            ) : (
+              <>
+                {alumniLayoutMode === 'card' ? (
               <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {paginatedAlumni.map((item) => {
                   const isChecked = selectedIds.includes(item.id_alumni);
@@ -4045,15 +4358,16 @@ export function AdminDashboardView({
                               )}
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleVerify(item)}
-                            className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-2xs ${item.status_verifikasi === 'Terverifikasi' ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700' : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700'}`}
-                            title="Klik untuk mengubah status verifikasi"
+                          <span
+                            className={`px-2.5 py-1 rounded-lg text-xs font-bold border inline-flex items-center gap-1.5 shrink-0 ${
+                              item.status_verifikasi === 'Terverifikasi'
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                                : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
+                            }`}
                           >
                             <span className={`w-2 h-2 rounded-full ${item.status_verifikasi === 'Terverifikasi' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
                             <span>{item.status_verifikasi === 'Terverifikasi' ? 'Terverifikasi' : 'Belum Terverifikasi'}</span>
-                          </button>
+                          </span>
                         </div>
                         <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1">
                           <p className="font-semibold text-[#3E92CC]">{item.unit_sekolah} · Angkatan {item.angkatan} ({item.tahun_lulus})</p>
@@ -4066,7 +4380,7 @@ export function AdminDashboardView({
                         {isCurrentSession ? (
                           <span
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 shadow-2xs"
-                            title="Data alumni tertaut dengan akun login aktif Anda saat ini sehingga otomatis dilindungi"
+                            title="Data alumni tertaut dengan akun login aktif Anda saat ini sehingga otomatis dilindungi dari penghapusan dan unverifikasi"
                           >
                             <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                             <span>(Sesi Anda · Dilindungi)</span>
@@ -4096,14 +4410,40 @@ export function AdminDashboardView({
                           <Edit3 className="w-3 h-3 text-amber-600" />
                           <span>Ubah</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleToggleVerify(item)}
-                          className="px-2 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 text-emerald-800 font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
-                        >
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                          <span>{item.status_verifikasi === 'Terverifikasi' ? 'Batal' : 'Verif'}</span>
-                        </button>
+                        {isCurrentSession && item.status_verifikasi === 'Terverifikasi' ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 font-semibold inline-flex items-center justify-center gap-1 cursor-not-allowed opacity-75"
+                            title="Data alumni tertaut dengan akun aktif Anda sehingga dilindungi dari penghapusan dan unverifikasi"
+                          >
+                            <Shield className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <span>Terkunci</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleVerify(item)}
+                            className={`px-2 py-1.5 rounded-lg border font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                              item.status_verifikasi === 'Terverifikasi'
+                                ? 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300'
+                                : 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
+                            }`}
+                            title={item.status_verifikasi === 'Terverifikasi' ? 'Unverifikasi data alumni' : 'Verifikasi data alumni'}
+                          >
+                            {item.status_verifikasi === 'Terverifikasi' ? (
+                              <>
+                                <XCircle className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+                                <span>Unverifikasi</span>
+                              </>
+                            ) : (
+                              <>
+                                <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                <span>Verifikasi</span>
+                              </>
+                            )}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => void exportSingleAlumniToPdf(item, { includePrivate: true })}
@@ -4155,9 +4495,8 @@ export function AdminDashboardView({
                   );
                 })}
               </div>
-            ) : (
-              <>
-                <div className="overflow-x-auto">
+                ) : (
+                  <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse min-w-[1080px]">
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-800/80 text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -4259,7 +4598,7 @@ export function AdminDashboardView({
                             </th>
                           );
                         })}
-                        <th className="py-3 px-3 text-center whitespace-nowrap min-w-[260px] w-[260px] rounded-tr-2xl">Aksi</th>
+                        <th className="py-3 px-3 text-center whitespace-nowrap min-w-[295px] w-[295px] rounded-tr-2xl">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
@@ -4452,23 +4791,20 @@ export function AdminDashboardView({
                                 {item.kota_domisili}, {item.negara_domisili}
                               </span>
                             </td>
-                            <td className="py-3.5 px-4 text-xs">
-                              <button
-                                type="button"
-                                onClick={() => handleToggleVerify(item)}
-                                className={`font-bold cursor-pointer px-2.5 py-1 rounded-lg text-xs border transition-all inline-flex items-center gap-1.5 shadow-2xs ${
+                            <td className="py-3.5 px-4 text-xs whitespace-nowrap">
+                              <span
+                                className={`font-bold px-2.5 py-1 rounded-lg text-xs border inline-flex items-center gap-1.5 ${
                                   item.status_verifikasi === 'Terverifikasi'
-                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100'
-                                    : 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-100'
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                    : 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
                                 }`}
-                                title="Klik untuk mengubah status verifikasi"
                               >
                                 <span className={`w-2 h-2 rounded-full ${item.status_verifikasi === 'Terverifikasi' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
                                 <span>{item.status_verifikasi === 'Terverifikasi' ? 'Terverifikasi' : 'Belum Terverifikasi'}</span>
-                              </button>
+                              </span>
                             </td>
-                            <td className="py-2.5 px-3 text-center align-middle whitespace-nowrap min-w-[260px] w-[260px]">
-                              <div className="grid grid-cols-3 gap-1.5 w-[250px] mx-auto text-xs font-semibold">
+                            <td className="py-2.5 px-3 text-center align-middle whitespace-nowrap min-w-[295px] w-[295px]">
+                              <div className="grid grid-cols-3 gap-1.5 w-[284px] mx-auto text-xs font-semibold">
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -4493,18 +4829,43 @@ export function AdminDashboardView({
                                   <Edit3 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                                   <span>Ubah</span>
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    void handleToggleVerify(item);
-                                  }}
-                                  className="min-h-[30px] px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
-                                  title={item.status_verifikasi === 'Terverifikasi' ? 'Batalkan Verifikasi' : 'Setujui Verifikasi'}
-                                >
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                  <span>{item.status_verifikasi === 'Terverifikasi' ? 'Batal' : 'Verif'}</span>
-                                </button>
+                                {isCurrentSession && item.status_verifikasi === 'Terverifikasi' ? (
+                                  <button
+                                    type="button"
+                                    disabled
+                                    className="min-h-[30px] px-1.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-not-allowed whitespace-nowrap opacity-75"
+                                    title="Data alumni tertaut dengan akun aktif Anda sehingga dilindungi dari penghapusan dan unverifikasi"
+                                  >
+                                    <Shield className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                    <span>Terkunci</span>
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleToggleVerify(item);
+                                    }}
+                                    className={`min-h-[30px] px-1.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
+                                      item.status_verifikasi === 'Terverifikasi'
+                                        ? 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300'
+                                        : 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
+                                    }`}
+                                    title={item.status_verifikasi === 'Terverifikasi' ? 'Unverifikasi data alumni' : 'Verifikasi data alumni'}
+                                  >
+                                    {item.status_verifikasi === 'Terverifikasi' ? (
+                                      <>
+                                        <XCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                                        <span>Unverifikasi</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                        <span>Verifikasi</span>
+                                      </>
+                                    )}
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -4580,8 +4941,9 @@ export function AdminDashboardView({
                     </tbody>
                   </table>
                 </div>
+                )}
 
-                {/* Pagination Bar (Max 10 rows) */}
+                {/* Pagination Bar (Max 10 rows per page — applies to both Table and Grid Card views) */}
                 <div className="px-4 py-3 rounded-b-2xl border-t border-slate-200 dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                   <p className="text-slate-600 dark:text-slate-300 tabular-nums">
                     Menampilkan{' '}
@@ -5786,7 +6148,7 @@ export function AdminDashboardView({
                     </span>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
-                    Masukkan <strong>Link Google Spreadsheet</strong> &amp; <strong>Link Web App Apps Script (/exec)</strong> untuk menyinkronkan seluruh data &amp; pengaturan terkecil melalui <code>Code.gs v2.27.0</code>.
+                    Masukkan <strong>Link Google Spreadsheet</strong> &amp; <strong>Link Web App Apps Script (/exec)</strong> untuk menyinkronkan seluruh data &amp; pengaturan terkecil melalui <code>Code.gs v2.29.0</code>.
                   </p>
                 </div>
               </div>
@@ -5800,7 +6162,7 @@ export function AdminDashboardView({
                   Backup &amp; Restore Database Manual (.json)
                 </p>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                  Simpan cadangan atau pulihkan seluruh data alumni, agenda, kategori, akun, dan 24 kunci pengaturan.
+                  Simpan cadangan atau pulihkan seluruh data alumni, agenda, kategori, akun, dan 28 kunci pengaturan.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -6228,7 +6590,7 @@ export function AdminDashboardView({
                     Google Apps Script (<span className="font-mono">Code.gs</span>) Lengkap
                   </h3>
                   <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-sky-50 dark:bg-sky-950/60 text-[#0A2463] dark:text-sky-200 border border-sky-200 dark:border-sky-800 font-mono">
-                    v2.27.0
+                    v2.29.0
                   </span>
                   {codeGsMinimized && (
                     <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
@@ -6237,7 +6599,7 @@ export function AdminDashboardView({
                   )}
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  Skrip <span className="font-mono font-semibold">v2.27.0</span> di bawah sudah <strong>lengkap &amp; siap pakai</strong> untuk 5 tab Google Sheets (<code>Data_Alumni</code> 32 kolom, <code>Users</code> 10 kolom, <code>Info_Reuni</code> 13 kolom + status persetujuan, <code>Kategori_Agenda</code> 6 kolom + status persetujuan, <code>Pengaturan</code> 24 kunci), pengelompokan &amp; filter cepat Data Alumni per unit sekolah, pembatasan data &amp; antrean konfirmasi Koordinator Alumni (&lt;Nama Sekolah&gt;) penuh sesuai sekolah asal (seluruh angkatan), notifikasi otomatis menutup dalam 10 detik untuk semua pengguna, filter + bulk edit/hapus akun PIC, serta sinkronisasi penuh dua arah <strong>Kirim &amp; Tarik Data</strong> hingga seluruh detail terkecil: logo, nama, tagline &amp; pembuat aplikasi, gambar banner, preferensi kolom PDF, tema, mode direktori, mode tampilan Data Alumni (grouped per unit / table), status minimize struktur 5 tab, Code.gs &amp; panel alat Data Alumni, urutan default tabel alumni &amp; akun PIC, notifikasi, auto-sync, URL tautan database, sekolah asal Koordinator, gambar agenda, persetujuan usulan Koordinator, fitur <strong>Pilih Koordinator &amp; Generate Akun Alumni</strong> otomatis, serta tombol <strong>Login</strong> tukar pengguna langsung.
+                  Skrip <span className="font-mono font-semibold">v2.29.0</span> di bawah sudah <strong>lengkap &amp; siap pakai</strong> untuk 5 tab Google Sheets (<code>Data_Alumni</code> 32 kolom, <code>Users</code> 10 kolom, <code>Info_Reuni</code> 13 kolom + status persetujuan, <code>Kategori_Agenda</code> 6 kolom + status persetujuan, <code>Pengaturan</code> 28 kunci), endpoint statistik <code>getStats</code> (persebaran Angkatan &amp; Bidang Pekerjaan), pengelompokan &amp; filter cepat Data Alumni per unit sekolah, filter status verifikasi, pembatasan data &amp; antrean konfirmasi (termasuk Konfirmasi Semua) Koordinator Alumni (&lt;Nama Sekolah&gt;) penuh sesuai sekolah asal (seluruh angkatan), proteksi akun sesi aktif dari penghapusan dan unverifikasi, notifikasi otomatis menutup dalam 10 detik untuk semua pengguna, filter + bulk edit/hapus akun PIC, serta sinkronisasi penuh dua arah <strong>Kirim &amp; Tarik Data</strong> hingga seluruh detail terkecil: logo, nama, tagline &amp; pembuat aplikasi, gambar banner, preferensi kolom PDF, tema, mode direktori, mode tampilan Data Alumni &amp; tata letak Tabel/Grid Kartu, status minimize struktur 5 tab, Code.gs &amp; panel alat Data Alumni, urutan default tabel alumni &amp; akun PIC, notifikasi, auto-sync, URL tautan database, gambar agenda, persetujuan usulan Koordinator, fitur <strong>Pilih Koordinator &amp; Generate Akun Alumni</strong> otomatis, serta tombol <strong>Login</strong> tukar pengguna langsung.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -6857,9 +7219,10 @@ export function AdminDashboardView({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Status Verifikasi
+                    Status Verifikasi {isCurrentSessionAlumni(editingAlumni) && editingAlumni.status_verifikasi === 'Terverifikasi' && '(Terkunci Akun Aktif)'}
                   </label>
                   <select
+                    disabled={isCurrentSessionAlumni(editingAlumni) && editingAlumni.status_verifikasi === 'Terverifikasi'}
                     value={editingAlumni.status_verifikasi}
                     onChange={(e) =>
                       setEditingAlumni({
@@ -6867,10 +7230,10 @@ export function AdminDashboardView({
                         status_verifikasi: e.target.value as AlumniRecord['status_verifikasi'],
                       })
                     }
-                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
+                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl disabled:opacity-65 disabled:cursor-not-allowed"
                   >
                     <option value="Terverifikasi">Terverifikasi</option>
-                    <option value="Menunggu Verifikasi">Menunggu Verifikasi</option>
+                    <option value="Menunggu Verifikasi">Belum Terverifikasi</option>
                   </select>
                 </div>
 
@@ -7954,7 +8317,7 @@ export function AdminDashboardView({
                 >
                   <option value="">-- Jangan Ubah --</option>
                   <option value="Terverifikasi">Terverifikasi</option>
-                  <option value="Menunggu Verifikasi">Menunggu Verifikasi</option>
+                  <option value="Menunggu Verifikasi">Belum Terverifikasi</option>
                 </select>
               </div>
 
@@ -8087,7 +8450,7 @@ export function AdminDashboardView({
               <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                 <span>
-                  <strong>Perlindungan Akun Aktif:</strong> {protectedInSelection.length} data alumni tertaut dengan akun aktif Anda dan <strong>otomatis dilindungi (tidak akan ikut terhapus)</strong>.
+                  <strong>Perlindungan Akun Aktif:</strong> {protectedInSelection.length} data alumni tertaut dengan akun aktif Anda dan <strong>otomatis dilindungi (tidak akan ikut terhapus atau di-unverifikasi)</strong>.
                 </span>
               </div>
             )}
@@ -8600,6 +8963,72 @@ export function AdminDashboardView({
                   </span>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: KONFIRMASI PERUBAHAN DATA & STATUS */}
+      {confirmAction && (
+        <div
+          className="fixed inset-0 z-[70] bg-slate-900/65 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-action-title"
+        >
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <h3
+              id="confirm-action-title"
+              className={`font-display text-base font-bold flex items-center gap-2 ${
+                confirmAction.tone === 'emerald'
+                  ? 'text-emerald-700 dark:text-emerald-300'
+                  : confirmAction.tone === 'amber'
+                  ? 'text-amber-700 dark:text-amber-300'
+                  : confirmAction.tone === 'red'
+                  ? 'text-red-600 dark:text-red-400'
+                  : 'text-[#0A2463] dark:text-sky-100'
+              }`}
+            >
+              {confirmAction.tone === 'emerald' ? (
+                <CheckCircle2 className="w-5 h-5 shrink-0" />
+              ) : confirmAction.tone === 'amber' ? (
+                <XCircle className="w-5 h-5 shrink-0" />
+              ) : confirmAction.tone === 'red' ? (
+                <Trash2 className="w-5 h-5 shrink-0" />
+              ) : (
+                <ShieldCheck className="w-5 h-5 shrink-0 text-[#3E92CC]" />
+              )}
+              <span>{confirmAction.title}</span>
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              {confirmAction.message}
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={confirmActionBusy}
+                onClick={() => setConfirmAction(null)}
+                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={confirmActionBusy}
+                onClick={() => void executeConfirmAction()}
+                className={`min-h-[40px] px-5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 ${
+                  confirmAction.tone === 'emerald'
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    : confirmAction.tone === 'amber'
+                    ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                    : confirmAction.tone === 'red'
+                    ? 'bg-red-600 hover:bg-red-700 text-white'
+                    : 'bg-[#0A2463] hover:bg-[#071947] dark:bg-[#3E92CC] dark:hover:bg-sky-400 text-white dark:text-slate-950'
+                }`}
+              >
+                {confirmActionBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{confirmActionBusy ? 'Memproses...' : confirmAction.confirmLabel}</span>
+              </button>
             </div>
           </div>
         </div>

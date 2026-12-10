@@ -2101,6 +2101,18 @@ export async function adminUpdateAlumni(
             : {}),
         };
 
+  if (
+    safePatch.status_verifikasi === 'Menunggu Verifikasi' &&
+    list[idx].status_verifikasi === 'Terverifikasi' &&
+    list[idx].email &&
+    session.user.email &&
+    list[idx].email.toLowerCase().trim() === session.user.email.toLowerCase().trim()
+  ) {
+    throw new Error(
+      'Data alumni tertaut dengan akun aktif Anda saat ini sehingga otomatis dilindungi dari unverifikasi.'
+    );
+  }
+
   list[idx] = {
     ...list[idx],
     ...safePatch,
@@ -2745,10 +2757,24 @@ export async function adminBatchUpdateAlumni(
     if (!isSuperAdmin && !isAlumniInUserScope(item, session.user)) {
       return item;
     }
+    const isActiveSessionRecord =
+      Boolean(item.email && session.user.email) &&
+      item.email.toLowerCase().trim() === session.user.email.toLowerCase().trim();
+    const effectivePatch = { ...cleanPatch };
+    if (
+      isActiveSessionRecord &&
+      item.status_verifikasi === 'Terverifikasi' &&
+      effectivePatch.status_verifikasi === 'Menunggu Verifikasi'
+    ) {
+      delete effectivePatch.status_verifikasi;
+    }
+    if (Object.keys(effectivePatch).length === 0) {
+      return item;
+    }
     updatedCount++;
     return normalizeRecord({
       ...item,
-      ...cleanPatch,
+      ...effectivePatch,
       updated_at: nowIso,
     });
   });

@@ -41,6 +41,7 @@ export default function App() {
   const [gasModalOpen, setGasModalOpen] = useState(false);
   const [selectedAlumni, setSelectedAlumni] = useState<AlumniRecord | null>(null);
   const [direktoriUnitFilter, setDirektoriUnitFilter] = useState<string>('ALL');
+  const [direktoriIndustriFilter, setDirektoriIndustriFilter] = useState<string>('ALL');
 
   const loadPublic = useCallback(async () => {
     setLoading(true);
@@ -89,6 +90,7 @@ export default function App() {
     }
     if (view === 'direktori') {
       setDirektoriUnitFilter('ALL');
+      setDirektoriIndustriFilter('ALL');
     }
     setActiveView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -96,6 +98,14 @@ export default function App() {
 
   const handleNavigateToUnit = (unit: string) => {
     setDirektoriUnitFilter(unit);
+    setDirektoriIndustriFilter('ALL');
+    setActiveView('direktori');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNavigateToBidang = (bidang: string) => {
+    setDirektoriUnitFilter('ALL');
+    setDirektoriIndustriFilter(bidang);
     setActiveView('direktori');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -124,6 +134,7 @@ export default function App() {
                 onNavigate={handleNavigate}
                 onSelectAlumni={(a) => setSelectedAlumni(a)}
                 onSelectUnit={handleNavigateToUnit}
+                onSelectBidang={handleNavigateToBidang}
               />
             )}
 
@@ -132,6 +143,7 @@ export default function App() {
                 alumni={alumni}
                 onSelectAlumni={(a) => setSelectedAlumni(a)}
                 initialUnitFilter={direktoriUnitFilter}
+                initialIndustriFilter={direktoriIndustriFilter}
               />
             )}
 

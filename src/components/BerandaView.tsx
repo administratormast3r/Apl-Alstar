@@ -21,6 +21,7 @@ interface BerandaViewProps {
   onNavigate: (view: AppView) => void;
   onSelectAlumni: (record: AlumniRecord) => void;
   onSelectUnit?: (unit: string) => void;
+  onSelectBidang?: (bidang: string) => void;
 }
 
 export function BerandaView({
@@ -29,6 +30,7 @@ export function BerandaView({
   onNavigate,
   onSelectAlumni,
   onSelectUnit,
+  onSelectBidang,
 }: BerandaViewProps) {
   const { appName, appTagline, bannerUrl } = useBranding();
   const [heroImgError, setHeroImgError] = useState(false);
@@ -226,9 +228,13 @@ export function BerandaView({
         </div>
       </section>
 
-      {/* Grafik Recharts Persebaran Alumni berdasarkan Angkatan & Unit Sekolah */}
+      {/* Grafik Recharts Persebaran Alumni berdasarkan Angkatan, Unit Sekolah & Bidang Pekerjaan */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <AlumniDistributionCharts alumni={alumni} onSelectUnit={handleOpenUnit} />
+        <AlumniDistributionCharts
+          alumni={alumni}
+          onSelectUnit={handleOpenUnit}
+          onSelectBidang={onSelectBidang}
+        />
       </section>
 
       {/* Jaringan 13 Unit Sekolah Yayasan Tarakanita */}

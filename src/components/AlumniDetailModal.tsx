@@ -34,6 +34,7 @@ export function AlumniDetailModal({
   onConfirmStatus,
 }: AlumniDetailModalProps) {
   const [copiedText, setCopiedText] = useState<string>('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   if (!alumni) return null;
 
@@ -70,8 +71,8 @@ export function AlumniDetailModal({
                 }`}
               >
                 {alumni.status_verifikasi === 'Terverifikasi'
-                  ? 'Terverifikasi Admin'
-                  : 'Menunggu Konfirmasi Admin'}
+                  ? 'Terverifikasi'
+                  : 'Belum Terverifikasi'}
               </span>
               {isAdminView && (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 border border-blue-200 dark:border-blue-800">
@@ -336,18 +337,18 @@ export function AlumniDetailModal({
               {isAdminView && alumni.status_verifikasi === 'Menunggu Verifikasi' && onConfirmStatus && (
                 <button
                   type="button"
-                  onClick={() => {
-                    onConfirmStatus(alumni);
-                    onClose();
-                  }}
+                  onClick={() => setConfirmOpen(true)}
                   className="min-h-[42px] px-4 py-2 rounded-xl bg-[#F4B400] hover:bg-[#DDA300] text-[#0A2463] text-xs sm:text-sm font-bold cursor-pointer transition-colors"
                 >
-                  Konfirmasi Data Ini
+                  Verifikasi Data Ini
                 </button>
               )}
               <button
                 type="button"
-                onClick={onClose}
+                onClick={() => {
+                  setConfirmOpen(false);
+                  onClose();
+                }}
                 className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition-colors"
               >
                 Tutup
@@ -356,6 +357,44 @@ export function AlumniDetailModal({
           </div>
         </div>
       </div>
+
+      {confirmOpen && (
+        <div
+          className="fixed inset-0 z-[60] bg-slate-900/65 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+            <h3 className="font-display text-base font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+              <Check className="w-5 h-5 shrink-0" />
+              <span>Konfirmasi Verifikasi Alumni</span>
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              Apakah Anda yakin ingin memverifikasi data alumni <strong>{alumni.nama_lengkap}</strong> (Angkatan {alumni.angkatan})? Status akan berubah menjadi <strong>Terverifikasi</strong>.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmOpen(false)}
+                className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmOpen(false);
+                  onConfirmStatus?.(alumni);
+                  onClose();
+                }}
+                className="min-h-[40px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Ya, Verifikasi
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

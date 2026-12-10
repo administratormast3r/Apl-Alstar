@@ -135,11 +135,13 @@ export function buildCodeGsSource(customSpreadsheetLink?: string): string {
  * JEJAK TARKI — Google Apps Script Backend API (Web App)
  * Jaringan Sekolah Yayasan Tarakanita
  *
- * Versi Script : 2.28.0 (2026-12-09)
+ * Versi Script : 2.29.0 (2026-12-09)
  * Catatan      : File ini SUDAH LENGKAP dan siap ditempel ke Apps Script.
  *                Menyimpan SELURUH data & pengaturan aplikasi hingga detail terkecil ke 5 tab Spreadsheet:
  *                Data_Alumni, Users, Info_Reuni (13 kolom + status_persetujuan), Kategori_Agenda (6 kolom + status_persetujuan),
- *                dan Pengaturan (28 kunci lengkap termasuk logo, banner, mode tampilan grup/daftar, mode tata letak Tabel/Grid Kartu pada semua tabel, pengurutan, serta status minimize panel & tab), serta fitur Tukar Pengguna (Login) khusus Super Admin.
+ *                dan Pengaturan (28 kunci lengkap termasuk logo, banner, mode tampilan grup/daftar, mode tata letak Tabel/Grid Kartu pada semua tabel, pengurutan, serta status minimize panel & tab),
+ *                fitur Tukar Pengguna (Login) khusus Super Admin, proteksi akun sesi aktif (anti-hapus & anti-unverifikasi), cakupan ketat unit Koordinator Alumni,
+ *                serta endpoint statistik persebaran Angkatan & Bidang Pekerjaan (?action=getStats).
  *
  * CARA MENGHUBUNGKAN DATABASE SPREADSHEET & DEPLOY WEB APP:
  * - Langkah 1: Buka Google Spreadsheet database Anda > klik Extensions > Apps Script, tempel seluruh script ini.
@@ -153,7 +155,7 @@ export function buildCodeGsSource(customSpreadsheetLink?: string): string {
  * - Opsional (Standalone): Isi konstanta SPREADSHEET_LINK di bawah hanya jika script tidak dibuat dari dalam Sheets.
  */
 
-const CODE_GS_VERSION = '2.28.0';
+const CODE_GS_VERSION = '2.29.0';
 const CODE_GS_RELEASE_DATE = '2026-12-09';
 const DEFAULT_PDF_COLUMNS_GS = 'no,unit_sekolah,nama_lengkap,angkatan,no_whatsapp,email,kota_domisili,status_studi,status_aktivitas,status_verifikasi';
 const DEFAULT_APP_TAGLINE_GS = 'Sistem Pendataan, Tracer Study & Jejaring Alumni Sekolah Yayasan Tarakanita';
@@ -770,6 +772,10 @@ function doGet(e) {
       return jsonResponse_(handleGetPublicData_());
     }
 
+    if (action === 'getStats') {
+      return jsonResponse_(handleGetStats_());
+    }
+
     if (action === 'lookupAlumni') {
       const identifier = (e.parameter.identifier || '').trim();
       return jsonResponse_(handleLookupAlumni_(identifier));
@@ -996,8 +1002,73 @@ function handleGetPublicData_() {
     pdfExportColumns: settingsState.pdfExportColumns,
     agendaCategories: catState.allCategories,
     customAgendaCategories: catState.customCategories,
+    statistics: buildAlumniStatistics_(alumniRows),
     alumni: publicAlumni,
     infoReuni: approvedInfo.reverse()
+  };
+}
+
+function buildAlumniStatistics_(alumniRows) {
+  const angkatanMap = {};
+  const unitMap = {};
+  const bidangMap = {};
+  const aktivitasMap = {};
+
+  for (let i = 0; i < alumniRows.length; i++) {
+    const r = alumniRows[i] || {};
+    const akt = Number(r.angkatan) || 0;
+    const unit = String(r.unit_sekolah || 'SMA Tarakanita Citra Raya').trim();
+    const act = String(r.status_aktivitas || 'Bekerja').trim() || 'Bekerja';
+    const rawBidang = String(r.bidang_industri || '').replace(/\\s+/g, ' ').trim();
+    const bidang = rawBidang || ((act === 'Bekerja' || act === 'Wirausaha') ? 'Belum Mengisi Bidang' : 'Studi Lanjut / Belum Bekerja');
+    const isVerified = r.status_verifikasi === 'Terverifikasi';
+
+    if (akt > 0) {
+      const k = String(akt);
+      if (!angkatanMap[k]) angkatanMap[k] = { angkatan: akt, total: 0, terverifikasi: 0, menunggu: 0 };
+      angkatanMap[k].total++;
+      if (isVerified) angkatanMap[k].terverifikasi++;
+      else angkatanMap[k].menunggu++;
+    }
+
+    if (!unitMap[unit]) unitMap[unit] = { unit_sekolah: unit, total: 0, terverifikasi: 0, menunggu: 0 };
+    unitMap[unit].total++;
+    if (isVerified) unitMap[unit].terverifikasi++;
+    else unitMap[unit].menunggu++;
+
+    if (!bidangMap[bidang]) bidangMap[bidang] = { bidang_industri: bidang, total: 0, bekerja: 0, wirausaha: 0, lainnya: 0 };
+    bidangMap[bidang].total++;
+    if (act === 'Bekerja') bidangMap[bidang].bekerja++;
+    else if (act === 'Wirausaha') bidangMap[bidang].wirausaha++;
+    else bidangMap[bidang].lainnya++;
+
+    aktivitasMap[act] = (aktivitasMap[act] || 0) + 1;
+  }
+
+  return {
+    totalAlumni: alumniRows.length,
+    byAngkatan: Object.keys(angkatanMap)
+      .map(function (k) { return angkatanMap[k]; })
+      .sort(function (a, b) { return a.angkatan - b.angkatan; }),
+    byUnitSekolah: Object.keys(unitMap)
+      .map(function (k) { return unitMap[k]; })
+      .sort(function (a, b) { return b.total - a.total; }),
+    byBidangPekerjaan: Object.keys(bidangMap)
+      .map(function (k) { return bidangMap[k]; })
+      .sort(function (a, b) { return b.total - a.total; }),
+    byStatusAktivitas: aktivitasMap
+  };
+}
+
+function handleGetStats_() {
+  const ss = getSpreadsheet_();
+  const alumniSheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.ALUMNI, ALUMNI_HEADERS);
+  const alumniRows = sheetToObjects_(alumniSheet);
+  return {
+    ok: true,
+    version: CODE_GS_VERSION,
+    releaseDate: CODE_GS_RELEASE_DATE,
+    statistics: buildAlumniStatistics_(alumniRows)
   };
 }
 
@@ -1429,6 +1500,17 @@ function handleAdminUpdateAlumni_(token, payload) {
     safePayload.unit_sekolah = existing.unit_sekolah;
   }
 
+  const isActiveSessionRecord =
+    Boolean(existing.email && session.email) &&
+    String(existing.email).toLowerCase().trim() === String(session.email).toLowerCase().trim();
+  if (
+    isActiveSessionRecord &&
+    existing.status_verifikasi === 'Terverifikasi' &&
+    safePayload.status_verifikasi === 'Menunggu Verifikasi'
+  ) {
+    return { ok: false, error: 'Data alumni tertaut dengan akun aktif Anda saat ini sehingga dilindungi dari penghapusan dan unverifikasi.' };
+  }
+
   const updated = Object.assign({}, existing, safePayload, {
     no_whatsapp: preservePhoneInput_(payload.no_whatsapp !== undefined ? payload.no_whatsapp : existing.no_whatsapp),
     updated_at: new Date().toISOString()
@@ -1772,7 +1854,22 @@ function handleAdminBatchUpdateAlumni_(token, idAlumnis, patch) {
       continue;
     }
 
-    const updated = Object.assign({}, existing, cleanPatch, {
+    const isActiveSessionRecord =
+      Boolean(existing.email && session.email) &&
+      String(existing.email).toLowerCase().trim() === String(session.email).toLowerCase().trim();
+    const rowPatch = Object.assign({}, cleanPatch);
+    if (
+      isActiveSessionRecord &&
+      existing.status_verifikasi === 'Terverifikasi' &&
+      rowPatch.status_verifikasi === 'Menunggu Verifikasi'
+    ) {
+      delete rowPatch.status_verifikasi;
+    }
+    if (Object.keys(rowPatch).length === 0) {
+      continue;
+    }
+
+    const updated = Object.assign({}, existing, rowPatch, {
       no_whatsapp: preservePhoneInput_(existing.no_whatsapp),
       updated_at: nowIso
     });

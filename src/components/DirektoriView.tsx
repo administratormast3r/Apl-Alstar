@@ -25,19 +25,21 @@ interface DirektoriViewProps {
   alumni: AlumniRecord[];
   onSelectAlumni: (record: AlumniRecord) => void;
   initialUnitFilter?: string;
+  initialIndustriFilter?: string;
 }
 
 export function DirektoriView({
   alumni,
   onSelectAlumni,
   initialUnitFilter,
+  initialIndustriFilter,
 }: DirektoriViewProps) {
   const [search, setSearch] = useState('');
   const [filterSekolah, setFilterSekolah] = useState<string>(initialUnitFilter || 'ALL');
   const [filterAngkatan, setFilterAngkatan] = useState<string>('ALL');
   const [filterJurusan, setFilterJurusan] = useState<string>('ALL');
   const [filterKota, setFilterKota] = useState<string>('ALL');
-  const [filterIndustri, setFilterIndustri] = useState<string>('ALL');
+  const [filterIndustri, setFilterIndustri] = useState<string>(initialIndustriFilter || 'ALL');
   const [filterStatus, setFilterStatus] = useState<string>('Terverifikasi');
   const [groupByUnit, setGroupByUnit] = useState<boolean>(() => getDirektoriGroupByUnit());
 
@@ -46,6 +48,12 @@ export function DirektoriView({
       setFilterSekolah(initialUnitFilter);
     }
   }, [initialUnitFilter]);
+
+  useEffect(() => {
+    if (initialIndustriFilter) {
+      setFilterIndustri(initialIndustriFilter);
+    }
+  }, [initialIndustriFilter]);
 
   useEffect(() => {
     const handleSettingsSync = (ev: Event) => {
@@ -202,7 +210,7 @@ export function DirektoriView({
                 ) : (
                   <span className="text-[10px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 px-1.5 py-0.5 rounded inline-flex items-center gap-1 shrink-0">
                     <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                    <span>Menunggu Konfirmasi</span>
+                    <span>Belum Terverifikasi</span>
                   </span>
                 )}
               </div>
@@ -381,9 +389,9 @@ export function DirektoriView({
               onChange={(e) => setFilterStatus(e.target.value)}
               className="w-full min-h-[42px] px-3 text-sm bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC] font-medium"
             >
-              <option value="Terverifikasi">Dikonfirmasi Admin (Utama)</option>
+              <option value="Terverifikasi">Terverifikasi</option>
               <option value="ALL">Semua Data Alumni</option>
-              <option value="Menunggu Verifikasi">Menunggu Konfirmasi</option>
+              <option value="Menunggu Verifikasi">Belum Terverifikasi</option>
             </select>
           </div>
 

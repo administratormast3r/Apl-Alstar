@@ -51,8 +51,8 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
   const capabilities = [
     {
       icon: Users,
-      title: 'Direktori 13 Unit & Grafik Persebaran Recharts',
-      desc: 'Menyajikan grafik interaktif Recharts persebaran alumni per Angkatan dan 13 Unit Sekolah Yayasan Tarakanita pada Beranda & Dashboard, serta filter berdasarkan Unit Sekolah, Angkatan, Kota, dan Profesi.',
+      title: 'Direktori 13 Unit & Grafik Statistik Recharts Lengkap',
+      desc: 'Menyajikan grafik interaktif Recharts persebaran alumni berdasarkan Angkatan (mode Verifikasi / Karier & Studi), 13 Unit Sekolah Yayasan Tarakanita, Bidang Pekerjaan / Industri, serta Komposisi Status Aktivitas & Karier. Klik batang grafik atau unit untuk langsung menyaring Direktori.',
     },
     {
       icon: GraduationCap,
@@ -61,18 +61,18 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
     },
     {
       icon: FileSpreadsheet,
-      title: 'Data Alumni: Tampilan Grid Kartu / Tabel, Tombol Aksi 3×2 & Pilih Koordinator',
-      desc: 'Tab Data Alumni dilengkapi pilihan tampilan fleksibel [Tabel | Grid Kartu], bilah Pengelompokan & Filter Cepat per Unit Sekolah, batas 10 baris per halaman, susunan tombol aksi 3×2 langsung yang rapi dan praktis (Detail, Ubah, Verif, PDF, +PIC, Hapus) tanpa dropdown bertumpuk, proteksi otomatis record alumni akun aktif pengguna (tombol Hapus terkunci & badge "(Sesi Anda · Dilindungi)"), penanda status akun, serta pembuat akun koordinator otomatis berbasis sekolah asal.',
+      title: 'Data Alumni: Filter Verifikasi, Grid Kartu/Tabel 10 Data & Konfirmasi Aman',
+      desc: 'Tab Data Alumni menyediakan Menu Filter Status Verifikasi (Semua Status, Sudah Terverifikasi, Belum Terverifikasi), tampilan [Tabel | Grid Kartu] yang sama-sama mendukung navigasi halaman per 10 data, tombol Verifikasi/Unverifikasi di baris aksi dengan dialog konfirmasi sebelum perubahan, serta proteksi penuh record alumni akun aktif agar tidak dapat dihapus maupun di-unverifikasi.',
     },
     {
       icon: Database,
-      title: 'Menu Database 5 Tab & Sinkronisasi Penuh (v2.28.0 - 28 Kunci)',
-      desc: 'Eksklusif untuk Super Admin: integrasi database dengan Google Sheets & Code.gs v2.28.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, Pengaturan 28 kunci). Seluruh preferensi tata letak (alumni_layout_mode, users_layout_mode, blueprint_layout_mode) dan berkas gambar (logo, banner, foto alumni, gambar agenda) tersimpan aman dengan kompresi otomatis (<= 42.000 karakter). Tautan cepat "Isi Contoh Data" dan "Unduh Template" terintegrasi langsung pada area Link Spreadsheet.',
+      title: 'Menu Database 5 Tab, Code.gs v2.29.0 & Build APK Android',
+      desc: 'Eksklusif untuk Super Admin: integrasi database dengan Google Sheets & Code.gs v2.29.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, Pengaturan 28 kunci, plus endpoint statistik getStats). Mendukung build aplikasi Android APK langsung melalui GitHub Actions & Capacitor.',
     },
     {
       icon: ShieldCheck,
-      title: 'Scoping Sekolah Asal Koordinator, Proteksi Sesi Pengguna Aktif & Tukar Pengguna',
-      desc: 'Peran Koordinator tampil sesuai sekolah asalnya menjadi Koordinator Alumni <Nama Sekolah> (contoh: Koordinator Alumni SMA Tarakanita Citra Raya) dengan cakupan penuh seluruh angkatan sekolah asal. Di tab Manajemen Akun PIC dan Data Alumni, akun yang sedang aktif digunakan otomatis dilindungi dari penghapusan massal maupun satuan (bertanda "(Sesi Anda)" atau "(Sesi Anda · Dilindungi)" dengan tombol Hapus dinonaktifkan/Terkunci), serta tombol Login untuk bertukar pengguna langsung.',
+      title: 'Scoping Ketat Koordinator, Proteksi Sesi Aktif & Tukar Pengguna',
+      desc: 'Koordinator Alumni <Nama Sekolah> hanya mengelola, menyaring, dan menjalankan Konfirmasi Semua untuk alumni sekolah asalnya lintas seluruh angkatan. Pada Data Alumni dan Manajemen Akun PIC, akun yang sedang aktif login dilindungi dari penghapusan maupun unverifikasi ("Sesi Anda · Dilindungi" / "Terkunci").',
     },
     {
       icon: Lock,

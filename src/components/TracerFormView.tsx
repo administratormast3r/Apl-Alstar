@@ -323,8 +323,8 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
                 }`}
               >
                 {lookupState.loadedRecord.status_verifikasi === 'Terverifikasi'
-                  ? 'Terverifikasi oleh Admin'
-                  : 'Menunggu Konfirmasi Admin'}
+                  ? 'Terverifikasi'
+                  : 'Belum Terverifikasi'}
               </span>
             </div>
           </div>
