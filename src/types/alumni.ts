@@ -53,12 +53,23 @@ export interface AlumniRecord {
   updated_at: string;
 }
 
-export type UserRole = 'Super Admin' | 'Koordinator Alumni Sekolah';
+export type UserRole = 'Super Admin' | 'Koordinator Alumni';
 
 export function normalizeUserRole(role?: string): UserRole {
-  const clean = String(role || '').trim();
-  if (clean === 'Super Admin') return 'Super Admin';
-  return 'Koordinator Alumni Sekolah';
+  const clean = String(role || '').replace(/\s+/g, ' ').trim();
+  if (clean.toLowerCase() === 'super admin') return 'Super Admin';
+  return 'Koordinator Alumni';
+}
+
+export function formatUserRoleLabel(role?: string, unitSekolah?: string): string {
+  const normalized = normalizeUserRole(role);
+  if (normalized === 'Super Admin') return 'Super Admin';
+  const unit = String(unitSekolah || '').replace(/\s+/g, ' ').trim();
+  const lower = unit.toLowerCase();
+  if (unit && lower !== 'all' && lower !== 'semua sekolah tarakanita') {
+    return `Koordinator Alumni ${unit}`;
+  }
+  return 'Koordinator Alumni';
 }
 
 export interface AdminUser {

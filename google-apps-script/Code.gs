@@ -2,7 +2,7 @@
  * JEJAK TARKI — Google Apps Script Backend API (Web App)
  * Jaringan Sekolah Yayasan Tarakanita
  *
- * Versi Script : 2.24.0 (2026-12-09)
+ * Versi Script : 2.27.0 (2026-12-09)
  * Catatan      : File ini SUDAH LENGKAP dan siap ditempel ke Apps Script.
  *                Menyimpan SELURUH data & pengaturan aplikasi hingga detail terkecil ke 5 tab Spreadsheet:
  *                Data_Alumni, Users, Info_Reuni (13 kolom + status_persetujuan), Kategori_Agenda (6 kolom + status_persetujuan),
@@ -20,7 +20,7 @@
  * - Opsional (Standalone): Isi konstanta SPREADSHEET_LINK di bawah hanya jika script tidak dibuat dari dalam Sheets.
  */
 
-const CODE_GS_VERSION = '2.25.0';
+const CODE_GS_VERSION = '2.27.0';
 const CODE_GS_RELEASE_DATE = '2026-12-09';
 const DEFAULT_PDF_COLUMNS_GS = 'no,unit_sekolah,nama_lengkap,angkatan,no_whatsapp,email,kota_domisili,status_studi,status_aktivitas,status_verifikasi';
 const DEFAULT_APP_TAGLINE_GS = 'Sistem Pendataan, Tracer Study & Jejaring Alumni Sekolah Yayasan Tarakanita';
@@ -88,9 +88,13 @@ function parseBoolSetting_(val, defaultBool) {
 }
 
 function normalizeUserRole_(role) {
-  const clean = String(role || '').trim();
-  if (clean === 'Super Admin') return 'Super Admin';
-  return 'Koordinator Alumni Sekolah';
+  const clean = String(role || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (clean === 'super admin') return 'Super Admin';
+  return 'Koordinator Alumni';
+}
+
+function normalizeUnitName_(unit) {
+  return String(unit || '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
 function normalizeApprovalStatus_(val) {
@@ -100,21 +104,31 @@ function normalizeApprovalStatus_(val) {
 }
 
 function isGlobalUnitScope_(unit) {
-  const clean = String(unit || '').trim().toLowerCase();
+  const clean = normalizeUnitName_(unit);
   return !clean || clean === 'all' || clean === 'semua sekolah tarakanita';
 }
 
+function formatUserRoleLabel_(role, unitSekolah) {
+  const canonical = normalizeUserRole_(role);
+  if (canonical === 'Super Admin') return 'Super Admin';
+  const cleanUnit = String(unitSekolah || '').replace(/\s+/g, ' ').trim();
+  if (!cleanUnit || isGlobalUnitScope_(cleanUnit)) {
+    return 'Koordinator Alumni';
+  }
+  return 'Koordinator Alumni ' + cleanUnit;
+}
+
 function isAlumniInScope_(alumni, session) {
-  if (!session || session.role === 'Super Admin') return true;
+  if (!session || normalizeUserRole_(session.role) === 'Super Admin') return true;
   const picUnit = String(session.unit_sekolah || '').trim();
   if (!isGlobalUnitScope_(picUnit)) {
-    return String((alumni && alumni.unit_sekolah) || '').trim().toLowerCase() === picUnit.toLowerCase();
+    return normalizeUnitName_(alumni && alumni.unit_sekolah) === normalizeUnitName_(picUnit);
   }
   return true;
 }
 
 function isInfoInScope_(info, session, includePublicApproved) {
-  if (!session || session.role === 'Super Admin') return true;
+  if (!session || normalizeUserRole_(session.role) === 'Super Admin') return true;
   const picUnit = String(session.unit_sekolah || '').trim();
   const picAngkatan = String(session.angkatan_pic || '').trim();
   const infoUnit = String((info && info.unit_sekolah) || '').trim();
@@ -122,7 +136,7 @@ function isInfoInScope_(info, session, includePublicApproved) {
   const isApproved = normalizeApprovalStatus_(info && info.status_persetujuan) === 'Disetujui';
 
   const hasUnitScope = !isGlobalUnitScope_(picUnit);
-  const unitMatch = !hasUnitScope || infoUnit.toLowerCase() === picUnit.toLowerCase();
+  const unitMatch = !hasUnitScope || normalizeUnitName_(infoUnit) === normalizeUnitName_(picUnit);
   const angkatanMatch = hasUnitScope || !picAngkatan || picAngkatan.toUpperCase() === 'ALL' || infoTarget === 'Angkatan ' + picAngkatan;
   if (unitMatch && angkatanMatch) return true;
 
@@ -938,7 +952,7 @@ function handleSubmitAlumni_(payload) {
       id_alumni: idAlumni,
       message: isUpdate
         ? 'Data alumni berhasil diperbarui. Status data Anda tetap tersimpan dan dapat ditinjau oleh Admin.'
-        : 'Pendaftaran alumni & Tracer Study berhasil disimpan dengan status "Menunggu Verifikasi". Admin Sekolah / Koordinator Alumni Sekolah akan mengonfirmasi data Anda sebelum diterbitkan di Direktori Resmi.'
+        : 'Pendaftaran alumni & Tracer Study berhasil disimpan dengan status "Menunggu Verifikasi". Admin Sekolah / Koordinator Alumni sekolah asal akan mengonfirmasi data Anda sebelum diterbitkan di Direktori Resmi.'
     };
   } finally {
     lock.releaseLock();
@@ -951,7 +965,7 @@ function handleSubmitAlumni_(payload) {
 
 function handleSetSpreadsheetLink_(token, spreadsheetUrl) {
   const session = verifyToken_(token);
-  if (session.role !== 'Super Admin') {
+  if (normalizeUserRole_(session.role) !== 'Super Admin') {
     return { ok: false, error: 'Hanya Super Admin yang berwenang mengubah koneksi Database Spreadsheet.' };
   }
   const raw = String(spreadsheetUrl || '').trim();
@@ -1105,14 +1119,15 @@ function handleLogin_(email, password) {
     usersSheet.getRange(userIndex + 2, passHashCol).setValue(passHash);
   }
 
-  const unitSekolah = user.unit_sekolah || 'ALL';
+  const normalizedRole = normalizeUserRole_(user.role);
+  const unitSekolah = normalizedRole === 'Super Admin' ? 'ALL' : (user.unit_sekolah || 'ALL');
   const token = issueToken_({
     user_id: user.user_id,
     email: user.email,
     nama_lengkap: user.nama_lengkap,
-    role: user.role,
+    role: normalizedRole,
     unit_sekolah: unitSekolah,
-    angkatan_pic: String(user.angkatan_pic)
+    angkatan_pic: 'ALL'
   });
 
   return {
@@ -1123,9 +1138,9 @@ function handleLogin_(email, password) {
       user_id: user.user_id,
       nama_lengkap: user.nama_lengkap,
       email: user.email,
-      role: user.role,
+      role: normalizedRole,
       unit_sekolah: unitSekolah,
-      angkatan_pic: String(user.angkatan_pic)
+      angkatan_pic: 'ALL'
     }
   };
 }
@@ -1146,7 +1161,7 @@ function handleGetAdminDashboard_(token) {
   const catState = ensureCategoriesSeeded_(ss, allInfo, [], session.nama_lengkap);
   const settingsState = ensureSettingsSeeded_(ss, props);
 
-  const isSuperAdmin = session.role === 'Super Admin';
+  const isSuperAdmin = normalizeUserRole_(session.role) === 'Super Admin';
   const filteredAlumni = isSuperAdmin
     ? allAlumni
     : allAlumni.filter(function (a) { return isAlumniInScope_(a, session); });
@@ -1161,14 +1176,15 @@ function handleGetAdminDashboard_(token) {
   let usersList = [];
   if (isSuperAdmin) {
     usersList = rawUsers.map(function (u) {
+      const uRole = normalizeUserRole_(u.role);
       return {
         user_id: u.user_id,
         nama_lengkap: u.nama_lengkap,
         email: u.email,
         password: u.password !== undefined ? String(u.password) : '',
-        role: u.role,
-        unit_sekolah: u.unit_sekolah || 'ALL',
-        angkatan_pic: String(u.angkatan_pic),
+        role: uRole,
+        unit_sekolah: uRole === 'Super Admin' ? 'ALL' : (u.unit_sekolah || 'ALL'),
+        angkatan_pic: 'ALL',
         status_akun: u.status_akun,
         last_login: u.last_login
       };
@@ -1233,22 +1249,16 @@ function handleAdminUpdateAlumni_(token, payload) {
   const existing = rows[idx];
   if (!isAlumniInScope_(existing, session)) {
     const scopeLabel = !isGlobalUnitScope_(session.unit_sekolah)
-      ? ('unit ' + session.unit_sekolah)
-      : ((session.angkatan_pic && String(session.angkatan_pic).toUpperCase() !== 'ALL') ? ('Angkatan ' + session.angkatan_pic) : 'cakupan Anda');
+      ? ('sekolah asal ' + session.unit_sekolah)
+      : 'sekolah asal Anda';
     return { ok: false, error: 'Akses ditolak: Anda hanya berwenang mengelola data alumni ' + scopeLabel };
   }
 
   const picUnit = String(session.unit_sekolah || '').trim();
-  const picAng = String(session.angkatan_pic || '').trim();
   const hasUnitScope = !isGlobalUnitScope_(picUnit);
   const safePayload = Object.assign({}, payload);
-  if (session.role !== 'Super Admin') {
-    if (hasUnitScope) {
-      safePayload.unit_sekolah = existing.unit_sekolah;
-    } else if (picAng && picAng.toUpperCase() !== 'ALL') {
-      safePayload.angkatan = existing.angkatan;
-      safePayload.tahun_lulus = existing.tahun_lulus;
-    }
+  if (normalizeUserRole_(session.role) !== 'Super Admin' && hasUnitScope) {
+    safePayload.unit_sekolah = existing.unit_sekolah;
   }
 
   const updated = Object.assign({}, existing, safePayload, {
@@ -1270,7 +1280,7 @@ function handleAdminUpdateAlumni_(token, payload) {
 
 function handleAdminSaveInfoReuni_(token, payload) {
   const session = verifyToken_(token);
-  const isSuperAdmin = session.role === 'Super Admin';
+  const isSuperAdmin = normalizeUserRole_(session.role) === 'Super Admin';
   const ss = getSpreadsheet_();
   const sheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.INFO, INFO_HEADERS);
   const headers = getSheetHeaders_(sheet, INFO_HEADERS);
@@ -1335,7 +1345,7 @@ function handleAdminSaveInfoReuni_(token, payload) {
 
 function handleAdminApproveInfoReuni_(token, infoId, nextStatus) {
   const session = verifyToken_(token);
-  if (session.role !== 'Super Admin') {
+  if (normalizeUserRole_(session.role) !== 'Super Admin') {
     return { ok: false, error: 'Hanya Super Admin yang berwenang menyetujui atau menolak pengumuman & agenda reuni.' };
   }
   const approval = normalizeApprovalStatus_(nextStatus);
@@ -1386,7 +1396,7 @@ function handleAdminDeleteInfoReuni_(token, infoId) {
   const idx = rows.findIndex(function (r) { return r.info_id === infoId; });
   if (idx === -1) return { ok: false, error: 'Pengumuman tidak ditemukan.' };
 
-  if (session.role !== 'Super Admin' && !isInfoInScope_(rows[idx], session, false)) {
+  if (normalizeUserRole_(session.role) !== 'Super Admin' && !isInfoInScope_(rows[idx], session, false)) {
     return { ok: false, error: 'Akses ditolak.' };
   }
 
@@ -1409,7 +1419,7 @@ function nextUserId_(existingRows) {
 
 function handleSuperAdminSaveUser_(token, payload) {
   const session = verifyToken_(token);
-  if (session.role !== 'Super Admin') {
+  if (normalizeUserRole_(session.role) !== 'Super Admin') {
     return { ok: false, error: 'Hanya Super Admin yang dapat mengelola akun pengguna.' };
   }
 
@@ -1425,7 +1435,7 @@ function handleSuperAdminSaveUser_(token, payload) {
     const idx = rows.findIndex(function (u) { return u.user_id === userId; });
     if (idx === -1) return { ok: false, error: 'User tidak ditemukan.' };
     const existing = rows[idx];
-    const nextRole = payload.role || existing.role;
+    const nextRole = normalizeUserRole_(payload.role || existing.role);
     const nextPass = payload.password ? String(payload.password) : (existing.password || '');
     const updated = {
       user_id: userId,
@@ -1435,7 +1445,7 @@ function handleSuperAdminSaveUser_(token, payload) {
       password_hash: payload.password ? hashPassword_(payload.password) : existing.password_hash,
       role: nextRole,
       unit_sekolah: nextRole === 'Super Admin' ? 'ALL' : String(payload.unit_sekolah || existing.unit_sekolah || 'ALL'),
-      angkatan_pic: nextRole === 'Super Admin' ? 'ALL' : String(payload.angkatan_pic || existing.angkatan_pic || 'ALL'),
+      angkatan_pic: 'ALL',
       status_akun: payload.status_akun || existing.status_akun,
       last_login: existing.last_login
     };
@@ -1469,7 +1479,7 @@ function handleSuperAdminSaveUser_(token, payload) {
 
 function handleSuperAdminResetPassword_(token, targetUserId, newPassword) {
   const session = verifyToken_(token);
-  if (session.role !== 'Super Admin') {
+  if (normalizeUserRole_(session.role) !== 'Super Admin') {
     return { ok: false, error: 'Hanya Super Admin yang berwenang mereset password.' };
   }
   if (!newPassword || newPassword.length < 6) {
@@ -1506,8 +1516,8 @@ function handleAdminDeleteAlumni_(token, idAlumni) {
   const existing = rows[idx];
   if (!isAlumniInScope_(existing, session)) {
     const scopeLabel = !isGlobalUnitScope_(session.unit_sekolah)
-      ? ('unit ' + session.unit_sekolah)
-      : ((session.angkatan_pic && String(session.angkatan_pic).toUpperCase() !== 'ALL') ? ('Angkatan ' + session.angkatan_pic) : 'cakupan Anda');
+      ? ('sekolah asal ' + session.unit_sekolah)
+      : 'sekolah asal Anda';
     return { ok: false, error: 'Akses ditolak: Anda hanya berwenang menghapus data alumni ' + scopeLabel };
   }
 
@@ -1564,7 +1574,7 @@ function handleAdminBatchUpdateAlumni_(token, idAlumnis, patch) {
   ];
   for (let a = 0; a < allowedKeys.length; a++) {
     const key = allowedKeys[a];
-    if (session.role !== 'Super Admin' && key === 'unit_sekolah' && !isGlobalUnitScope_(picUnit)) {
+    if (normalizeUserRole_(session.role) !== 'Super Admin' && key === 'unit_sekolah' && !isGlobalUnitScope_(picUnit)) {
       continue;
     }
     if (patch[key] !== undefined && String(patch[key]).trim() !== '') {
@@ -1597,7 +1607,7 @@ function handleAdminBatchUpdateAlumni_(token, idAlumnis, patch) {
 
 function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCategories, incomingSettings, incomingUsers, incomingCustomCategories, syncCategoriesExact, incomingCategoryItems) {
   const session = verifyToken_(token);
-  if (session.role !== 'Super Admin') {
+  if (normalizeUserRole_(session.role) !== 'Super Admin') {
     return { ok: false, error: 'Hanya Super Admin yang berwenang melakukan Kirim Data Ke Database.' };
   }
   const alumniInput = Array.isArray(incomingList) ? incomingList : [];
@@ -1734,7 +1744,7 @@ function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCat
     // 3. Tab Users (Super Admin: tambah pengguna baru & perbarui metadata akun yang ada tanpa menghapus password_hash)
     let userAddedCount = 0;
     let userUpdatedCount = 0;
-    if (session.role === 'Super Admin' && userInput.length > 0) {
+    if (normalizeUserRole_(session.role) === 'Super Admin' && userInput.length > 0) {
       const usersSheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.USERS, USER_HEADERS);
       const uHeaders = getSheetHeaders_(usersSheet, USER_HEADERS);
       const existingUsers = sheetToObjects_(usersSheet);
@@ -1820,9 +1830,10 @@ function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCat
 
     // 5. Tab Pengaturan & Script Properties
     ensureSettingsSeeded_(ss, props);
+    const syncRoleLabel = formatUserRoleLabel_(session.role, session.unit_sekolah);
     const settingsBatch = [
       { key: 'last_sync_at', value: nowIso, keterangan: 'Waktu kirim data terakhir oleh ' + session.nama_lengkap },
-      { key: 'last_sync_by', value: session.nama_lengkap + ' (' + session.role + ')', keterangan: 'Pengurus yang terakhir melakukan sinkronisasi' },
+      { key: 'last_sync_by', value: session.nama_lengkap + ' (' + syncRoleLabel + ')', keterangan: 'Pengurus yang terakhir melakukan sinkronisasi' },
       { key: 'code_gs_version', value: CODE_GS_VERSION, keterangan: 'Versi backend Google Apps Script JEJAK TARKI' }
     ];
     if (settingsInput) {
@@ -1913,7 +1924,7 @@ function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCat
       ok: true,
       version: CODE_GS_VERSION,
       lastSyncAt: nowIso,
-      lastSyncBy: session.nama_lengkap + ' (' + session.role + ')',
+      lastSyncBy: session.nama_lengkap + ' (' + syncRoleLabel + ')',
       syncedCount: updatedCount + addedCount,
       updatedCount: updatedCount,
       addedCount: addedCount,
@@ -1939,7 +1950,7 @@ function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCat
 
 function handleAdminSaveAgendaCategory_(token, categoryName) {
   const session = verifyToken_(token);
-  const isSuperAdmin = session.role === 'Super Admin';
+  const isSuperAdmin = normalizeUserRole_(session.role) === 'Super Admin';
   const clean = String(categoryName || '').trim();
   if (!clean) {
     return { ok: false, error: 'Nama kategori agenda tidak boleh kosong.' };
@@ -1970,7 +1981,7 @@ function handleAdminSaveAgendaCategory_(token, categoryName) {
 
 function handleAdminApproveAgendaCategory_(token, categoryName, nextStatus) {
   const session = verifyToken_(token);
-  if (session.role !== 'Super Admin') {
+  if (normalizeUserRole_(session.role) !== 'Super Admin') {
     return { ok: false, error: 'Hanya Super Admin yang berwenang menyetujui atau menolak kategori agenda.' };
   }
   const clean = String(categoryName || '').trim();
@@ -2014,7 +2025,7 @@ function handleAdminApproveAgendaCategory_(token, categoryName, nextStatus) {
 
 function handleAdminDeleteAgendaCategory_(token, categoryName) {
   const session = verifyToken_(token);
-  const isSuperAdmin = session.role === 'Super Admin';
+  const isSuperAdmin = normalizeUserRole_(session.role) === 'Super Admin';
   const clean = String(categoryName || '').trim();
   if (!clean) {
     return { ok: false, error: 'Nama kategori tidak valid.' };
@@ -2062,7 +2073,7 @@ function handleAdminDeleteAgendaCategory_(token, categoryName) {
 
 function handleAdminSetEmailNotif_(token, enabled) {
   const session = verifyToken_(token);
-  if (session.role !== 'Super Admin') {
+  if (normalizeUserRole_(session.role) !== 'Super Admin') {
     return { ok: false, error: 'Hanya Super Admin yang berwenang mengubah pengaturan notifikasi email.' };
   }
   const ss = getSpreadsheet_();
@@ -2080,7 +2091,7 @@ function handleAdminSetEmailNotif_(token, enabled) {
 
 function handleAdminSetAutoSync_(token, enabled) {
   const session = verifyToken_(token);
-  if (session.role !== 'Super Admin') {
+  if (normalizeUserRole_(session.role) !== 'Super Admin') {
     return { ok: false, error: 'Hanya Super Admin yang berwenang mengubah pengaturan Auto-Kirim 10 Menit.' };
   }
   const ss = getSpreadsheet_();
@@ -2098,7 +2109,7 @@ function handleAdminSetAutoSync_(token, enabled) {
 
 function handleAdminSetSettings_(token, settings) {
   const session = verifyToken_(token);
-  if (session.role !== 'Super Admin') {
+  if (normalizeUserRole_(session.role) !== 'Super Admin') {
     return { ok: false, error: 'Hanya Super Admin yang berwenang mengubah pengaturan tampilan & sistem.' };
   }
   const ss = getSpreadsheet_();
@@ -2186,7 +2197,7 @@ function handleAdminSetSettings_(token, settings) {
 
 function handleSuperAdminDeleteUser_(token, userId) {
   const session = verifyToken_(token);
-  if (session.role !== 'Super Admin') {
+  if (normalizeUserRole_(session.role) !== 'Super Admin') {
     return { ok: false, error: 'Hanya Super Admin yang dapat menghapus akun pengguna.' };
   }
 
@@ -2201,9 +2212,9 @@ function handleSuperAdminDeleteUser_(token, userId) {
   if (String(existing.user_id || '') === String(session.user_id || '')) {
     return { ok: false, error: 'Akun yang sedang aktif login tidak dapat dihapus.' };
   }
-  if (existing.role === 'Super Admin') {
+  if (normalizeUserRole_(existing.role) === 'Super Admin') {
     const activeSuperAdmins = rows.filter(function (u) {
-      return u.role === 'Super Admin' && u.status_akun === 'Aktif';
+      return normalizeUserRole_(u.role) === 'Super Admin' && u.status_akun === 'Aktif';
     });
     if (activeSuperAdmins.length <= 1) {
       return { ok: false, error: 'Minimal harus tersisa satu akun Super Admin aktif.' };
@@ -2216,7 +2227,7 @@ function handleSuperAdminDeleteUser_(token, userId) {
 
 function handleSuperAdminBatchUpdateUsers_(token, userIds, patch) {
   const session = verifyToken_(token);
-  if (session.role !== 'Super Admin') {
+  if (normalizeUserRole_(session.role) !== 'Super Admin') {
     return { ok: false, error: 'Hanya Super Admin yang berwenang melakukan update massal akun.' };
   }
   if (!Array.isArray(userIds) || userIds.length === 0) return { ok: true, updatedCount: 0 };
@@ -2234,11 +2245,11 @@ function handleSuperAdminBatchUpdateUsers_(token, userIds, patch) {
   for (let i = 0; i < rows.length; i++) {
     const existing = rows[i];
     if (!targetMap[existing.user_id]) continue;
-    const nextRole = patch.role !== undefined ? patch.role : existing.role;
+    const nextRole = patch.role !== undefined ? normalizeUserRole_(patch.role) : normalizeUserRole_(existing.role);
     const updated = Object.assign({}, existing);
-    if (patch.role !== undefined) updated.role = patch.role;
+    updated.role = nextRole;
     if (patch.unit_sekolah !== undefined) updated.unit_sekolah = nextRole === 'Super Admin' ? 'ALL' : patch.unit_sekolah;
-    if (patch.angkatan_pic !== undefined) updated.angkatan_pic = nextRole === 'Super Admin' ? 'ALL' : String(patch.angkatan_pic);
+    updated.angkatan_pic = 'ALL';
     if (patch.status_akun !== undefined) updated.status_akun = patch.status_akun;
     const rowArray = headers.map(function (h) { return updated[h] !== undefined ? updated[h] : ''; });
     sheet.getRange(i + 2, 1, 1, headers.length).setValues([rowArray]);
@@ -2249,7 +2260,7 @@ function handleSuperAdminBatchUpdateUsers_(token, userIds, patch) {
 
 function handleSuperAdminBatchDeleteUsers_(token, userIds) {
   const session = verifyToken_(token);
-  if (session.role !== 'Super Admin') {
+  if (normalizeUserRole_(session.role) !== 'Super Admin') {
     return { ok: false, error: 'Hanya Super Admin yang berwenang menghapus massal akun.' };
   }
   if (!Array.isArray(userIds) || userIds.length === 0) return { ok: true, deletedCount: 0 };
@@ -2265,7 +2276,7 @@ function handleSuperAdminBatchDeleteUsers_(token, userIds) {
   targetMap[session.user_id] = false;
 
   const activeSuperAdmins = rows.filter(function (u) {
-    return u.role === 'Super Admin' && u.status_akun === 'Aktif';
+    return normalizeUserRole_(u.role) === 'Super Admin' && u.status_akun === 'Aktif';
   });
   const idsToDelete = rows
     .filter(function (u) { return targetMap[u.user_id]; })
@@ -2291,7 +2302,7 @@ function handleSuperAdminBatchDeleteUsers_(token, userIds) {
 
 function handleSuperAdminSwitchUser_(token, targetUserId) {
   const session = verifyToken_(token);
-  if (session.role !== 'Super Admin') {
+  if (normalizeUserRole_(session.role) !== 'Super Admin') {
     return { ok: false, error: 'Hanya Super Admin yang berwenang bertukar pengguna (Login ke akun lain).' };
   }
 
@@ -2323,13 +2334,14 @@ function handleSuperAdminSwitchUser_(token, targetUserId) {
     usersSheet.getRange(idx + 2, lastLoginCol).setValue(nowIso);
   }
 
-  const unitSekolah = target.unit_sekolah || 'ALL';
-  const angkatanPic = String(target.angkatan_pic || 'ALL');
+  const normalizedRole = normalizeUserRole_(target.role);
+  const unitSekolah = normalizedRole === 'Super Admin' ? 'ALL' : (target.unit_sekolah || 'ALL');
+  const angkatanPic = 'ALL';
   const nextToken = issueToken_({
     user_id: target.user_id,
     email: target.email,
     nama_lengkap: target.nama_lengkap,
-    role: target.role,
+    role: normalizedRole,
     unit_sekolah: unitSekolah,
     angkatan_pic: angkatanPic
   });
@@ -2343,7 +2355,7 @@ function handleSuperAdminSwitchUser_(token, targetUserId) {
       user_id: target.user_id,
       nama_lengkap: target.nama_lengkap,
       email: target.email,
-      role: target.role,
+      role: normalizedRole,
       unit_sekolah: unitSekolah,
       angkatan_pic: angkatanPic,
       status_akun: target.status_akun,
@@ -2354,8 +2366,8 @@ function handleSuperAdminSwitchUser_(token, targetUserId) {
 
 function handleAdminGenerateAlumniUsers_(token, incomingAlumni) {
   const session = verifyToken_(token);
-  if (session.role !== 'Super Admin') {
-    return { ok: false, error: 'Hanya Super Admin yang berwenang menetapkan Koordinator Angkatan dan membuat akun alumni.' };
+  if (normalizeUserRole_(session.role) !== 'Super Admin') {
+    return { ok: false, error: 'Hanya Super Admin yang berwenang menetapkan Koordinator Alumni dan membuat akun alumni.' };
   }
   const alumniInput = Array.isArray(incomingAlumni) ? incomingAlumni : [];
   const lock = LockService.getScriptLock();
@@ -2375,7 +2387,7 @@ function handleAdminGenerateAlumniUsers_(token, incomingAlumni) {
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const isSuperAdmin = session.role === 'Super Admin';
+    const isSuperAdmin = normalizeUserRole_(session.role) === 'Super Admin';
     const defaultPass = 'tarki123';
     const defaultHash = hashPassword_(defaultPass);
 
@@ -2412,7 +2424,7 @@ function handleAdminGenerateAlumniUsers_(token, incomingAlumni) {
         email: normEmail,
         password: defaultPass,
         password_hash: defaultHash,
-        role: 'Koordinator Angkatan',
+        role: 'Koordinator Alumni',
         unit_sekolah: !isGlobalUnitScope_(alum.unit_sekolah) ? String(alum.unit_sekolah).trim() : 'SMA Tarakanita Citra Raya',
         angkatan_pic: 'ALL',
         status_akun: 'Aktif',
@@ -2443,7 +2455,7 @@ function handleAdminGenerateAlumniUsers_(token, incomingAlumni) {
     }
 
     const nowIso = new Date().toISOString();
-    const syncBy = session.nama_lengkap + ' (' + session.role + ')';
+    const syncBy = session.nama_lengkap + ' (' + formatUserRoleLabel_(session.role, session.unit_sekolah) + ')';
     upsertSettingsBatch_(ss, [
       { key: 'last_sync_at', value: nowIso, keterangan: 'Waktu sinkronisasi terakhir oleh ' + session.nama_lengkap },
       { key: 'last_sync_by', value: syncBy, keterangan: 'Pengurus yang terakhir melakukan sinkronisasi' },
@@ -2463,19 +2475,20 @@ function handleAdminGenerateAlumniUsers_(token, incomingAlumni) {
       parts.push(skippedNoEmailCount + ' alumni dilewati (email kosong/tidak valid)');
     }
     if (skippedScopeCount > 0) {
-      parts.push(skippedScopeCount + ' di luar cakupan angkatan Anda');
+      parts.push(skippedScopeCount + ' di luar cakupan sekolah asal Anda');
     }
 
     const usersPayload = isSuperAdmin
       ? userMatrix.map(function (u) {
+          const uRole = normalizeUserRole_(u.role);
           return {
             user_id: u.user_id,
             nama_lengkap: u.nama_lengkap,
             email: u.email,
             password: u.password !== undefined ? String(u.password) : '',
-            role: u.role,
-            unit_sekolah: u.unit_sekolah || 'ALL',
-            angkatan_pic: String(u.angkatan_pic || 'ALL'),
+            role: uRole,
+            unit_sekolah: uRole === 'Super Admin' ? 'ALL' : (u.unit_sekolah || 'ALL'),
+            angkatan_pic: 'ALL',
             status_akun: u.status_akun || 'Aktif',
             last_login: u.last_login || ''
           };
@@ -2818,6 +2831,7 @@ function verifyToken_(token) {
   if (Date.now() > claims.exp) {
     throw new Error('Sesi berakhir. Silakan login kembali.');
   }
+  claims.role = normalizeUserRole_(claims.role);
   return claims;
 }
 

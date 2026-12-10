@@ -14,6 +14,7 @@ import {
   DEFAULT_AGENDA_CATEGORIES,
   InfoReuni,
   StatusPersetujuan,
+  formatUserRoleLabel,
   normalizeUserRole,
 } from '../types/alumni';
 import {
@@ -810,7 +811,14 @@ export function setStoredSession(session: AuthSession | null): void {
   if (!session) {
     localStorage.removeItem(STORAGE_KEYS.SESSION);
   } else {
-    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
+    const normalized: AuthSession = {
+      ...session,
+      user: {
+        ...session.user,
+        role: normalizeUserRole(session.user.role),
+      },
+    };
+    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(normalized));
   }
 }
 
@@ -856,8 +864,12 @@ function loadStoredUsersRaw(): AdminUser[] {
   }
 }
 
+function normalizeUnitCompare(unit?: unknown): string {
+  return String(unit ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
 export function isGlobalUnitScope(unit?: unknown): boolean {
-  const clean = String(unit ?? '').trim().toLowerCase();
+  const clean = normalizeUnitCompare(unit);
   return !clean || clean === 'all' || clean === 'semua sekolah tarakanita';
 }
 
@@ -865,12 +877,11 @@ export function isAlumniInUserScope(
   alumni: { unit_sekolah?: string; angkatan?: number | string },
   user: { role: string; unit_sekolah?: string; angkatan_pic?: string }
 ): boolean {
-  if (user.role === 'Super Admin') return true;
+  if (normalizeUserRole(user.role) === 'Super Admin') return true;
   const userUnit = String(user.unit_sekolah || '').trim();
   const hasUnitScope = !isGlobalUnitScope(userUnit);
   if (hasUnitScope) {
-    const alumUnit = String(alumni.unit_sekolah || '').trim().toLowerCase();
-    return alumUnit === userUnit.toLowerCase();
+    return normalizeUnitCompare(alumni.unit_sekolah) === normalizeUnitCompare(userUnit);
   }
   return true;
 }
@@ -880,7 +891,7 @@ export function isInfoInUserScope(
   user: { role: string; unit_sekolah?: string; angkatan_pic?: string },
   includePublicApproved = false
 ): boolean {
-  if (user.role === 'Super Admin') return true;
+  if (normalizeUserRole(user.role) === 'Super Admin') return true;
   const userUnit = String(user.unit_sekolah || '').trim();
   const userAngkatan = String(user.angkatan_pic || '').trim();
   const infoUnit = String(info.unit_sekolah || '').trim();
@@ -888,7 +899,7 @@ export function isInfoInUserScope(
   const isApproved = normalizeApprovalStatus(info.status_persetujuan) === 'Disetujui';
 
   const hasUnitScope = !isGlobalUnitScope(userUnit);
-  const unitMatch = !hasUnitScope || infoUnit.toLowerCase() === userUnit.toLowerCase();
+  const unitMatch = !hasUnitScope || normalizeUnitCompare(infoUnit) === normalizeUnitCompare(userUnit);
   const angkatanMatch =
     hasUnitScope || !userAngkatan || userAngkatan.toUpperCase() === 'ALL' || infoTarget === `Angkatan ${userAngkatan}`;
 
@@ -1165,6 +1176,7 @@ function mergeUsersWithLocalPasswords(remoteUsers: AdminUser[]): AdminUser[] {
         : matchedLocal?.password || '';
     return {
       ...u,
+      role: normalizeUserRole(u.role),
       password: plain,
       unit_sekolah: u.unit_sekolah || 'ALL',
       angkatan_pic: String(u.angkatan_pic || 'ALL'),
@@ -1205,7 +1217,7 @@ export function ensureUserForAlumni(alumni: AlumniRecord): boolean {
     nama_lengkap: alumni.nama_lengkap,
     email,
     password: 'tarki123',
-    role: 'Koordinator Alumni Sekolah',
+    role: 'Koordinator Alumni',
     unit_sekolah: resolvedUnit,
     angkatan_pic: 'ALL',
     status_akun: 'Aktif',
@@ -1563,7 +1575,10 @@ export async function loginAdmin(email: string, password: string): Promise<AuthS
       email: email.trim(),
       password,
     });
-    const session: AuthSession = { token: res.token, user: res.user };
+    const session: AuthSession = {
+      token: res.token,
+      user: { ...res.user, role: normalizeUserRole(res.user?.role) },
+    };
     setStoredSession(session);
     return session;
   }
@@ -1661,7 +1676,10 @@ export async function setupFirstAdmin(payload: {
       password: payload.password,
     },
   });
-  const session: AuthSession = { token: res.token, user: res.user };
+  const session: AuthSession = {
+    token: res.token,
+    user: { ...res.user, role: normalizeUserRole(res.user?.role) },
+  };
   setStoredSession(session);
   return session;
 }
@@ -1803,7 +1821,10 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
 
     const accountDirectory: AccountDirectoryEntry[] =
       Array.isArray(res.accountDirectory) && res.accountDirectory.length > 0
-        ? res.accountDirectory
+        ? res.accountDirectory.map((entry) => ({
+            ...entry,
+            role: normalizeUserRole(entry.role),
+          }))
         : mergedUsers.length > 0
           ? buildLocalAccountDirectory(mergedUsers)
           : buildLocalAccountDirectory();
@@ -2234,7 +2255,7 @@ export async function adminDeleteAlumni(session: AuthSession, idAlumni: string):
     session.user.role !== 'Super Admin' &&
     !isAlumniInUserScope(list[idx], session.user)
   ) {
-    throw new Error('Akses ditolak: Anda hanya berwenang menghapus data alumni dari unit sekolah dan angkatan Anda.');
+    throw new Error('Akses ditolak: Anda hanya berwenang menghapus data alumni dari sekolah asal Anda.');
   }
   list.splice(idx, 1);
   saveLocal(STORAGE_KEYS.ALUMNI, list);
@@ -2367,14 +2388,17 @@ export async function superAdminSwitchUser(
         action: 'superAdminSwitchUser',
         target_user_id: cleanTargetId,
       });
-      const nextSession: AuthSession = { token: res.token, user: res.user };
+      const nextSession: AuthSession = {
+        token: res.token,
+        user: { ...res.user, role: normalizeUserRole(res.user?.role) },
+      };
       setStoredSession(nextSession);
       return nextSession;
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (msg.includes('Action POST tidak dikenali')) {
         throw new Error(
-          'Script Code.gs di Google Apps Script Anda masih versi lama dan belum mendukung Tukar Pengguna (Login) v2.24.0. Salin Code.gs v2.24.0 dari tab Database lalu Deploy > Manage deployments > New version.'
+          'Script Code.gs di Google Apps Script Anda masih versi lama dan belum mendukung Tukar Pengguna (Login) v2.27.0. Salin Code.gs v2.27.0 dari tab Database lalu Deploy > Manage deployments > New version.'
         );
       }
       throw err;
@@ -3009,7 +3033,7 @@ export async function syncPushToGas(
     const msg = err instanceof Error ? err.message : '';
     if (msg.includes('Action POST tidak dikenali')) {
       throw new Error(
-        'Script Code.gs di Google Apps Script Anda masih versi lama dan belum mendukung Kirim Data v2.24.0. Salin Code.gs v2.24.0 dari tab Database, jalankan setupInitialDatabase(), lalu Deploy > Manage deployments > New version.'
+        'Script Code.gs di Google Apps Script Anda masih versi lama dan belum mendukung Kirim Data v2.27.0. Salin Code.gs v2.27.0 dari tab Database, jalankan setupInitialDatabase(), lalu Deploy > Manage deployments > New version.'
       );
     }
     throw err;
@@ -3023,7 +3047,9 @@ export async function syncPushToGas(
   syncCategoryItemsFromGas(res.agendaCategories, res.customAgendaCategories, res.agendaCategoryItems);
 
   const syncedAt = res.lastSyncAt || new Date().toISOString();
-  const syncedBy = res.lastSyncBy || `${session.user.nama_lengkap} (${session.user.role})`;
+  const syncedBy =
+    res.lastSyncBy ||
+    `${session.user.nama_lengkap} (${formatUserRoleLabel(session.user.role, session.user.unit_sekolah)})`;
   setLastSyncAt(syncedAt);
   setLastSyncBy(syncedBy);
   const syncedTotal = res.syncedCount ?? sourceRecords.length;
@@ -3825,7 +3851,7 @@ export async function adminGenerateAccountsFromAlumni(
   message: string;
 }> {
   if (session.user.role !== 'Super Admin') {
-    throw new Error('Hanya Super Admin yang berwenang memilih Koordinator Alumni Sekolah dan membuat akun alumni.');
+    throw new Error('Hanya Super Admin yang berwenang memilih Koordinator Alumni dan membuat akun alumni.');
   }
   const isSuperAdmin = true;
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -3840,7 +3866,7 @@ export async function adminGenerateAccountsFromAlumni(
   ) => {
     const parts: string[] = [];
     if (created > 0) {
-      parts.push(`${created} akun Koordinator Alumni Sekolah baru dibuat (sandi awal: tarki123)`);
+      parts.push(`${created} akun Koordinator Alumni baru dibuat (sandi awal: tarki123)`);
     } else {
       parts.push('0 akun baru dibuat');
     }
@@ -3853,7 +3879,7 @@ export async function adminGenerateAccountsFromAlumni(
     if (skippedScope > 0) {
       parts.push(`${skippedScope} di luar cakupan`);
     }
-    return `Penetapan Koordinator Alumni Sekolah selesai: ${parts.join(', ')}.${synced ? ' Tersinkronisasi ke Database Google Sheets!' : ''}`;
+    return `Penetapan Koordinator Alumni selesai: ${parts.join(', ')}.${synced ? ' Tersinkronisasi ke Database Google Sheets!' : ''}`;
   };
 
   if (gasUrl) {
@@ -3880,6 +3906,7 @@ export async function adminGenerateAccountsFromAlumni(
           : TARAKANITA_SCHOOL_UNITS[0] || 'SMA Tarakanita Citra Raya';
         return {
           ...u,
+          role: normalizeUserRole(u.role),
           unit_sekolah: unit,
           angkatan_pic: String(u.angkatan_pic || 'ALL'),
         };
@@ -3921,7 +3948,10 @@ export async function adminGenerateAccountsFromAlumni(
         createdUsers,
         accountDirectory:
           res.accountDirectory && res.accountDirectory.length > 0
-            ? res.accountDirectory
+            ? res.accountDirectory.map((entry) => ({
+                ...entry,
+                role: normalizeUserRole(entry.role),
+              }))
             : buildLocalAccountDirectory(updatedUsersCache),
         syncedToDatabase: true,
         syncedAt: res.lastSyncAt,
@@ -3976,7 +4006,7 @@ export async function adminGenerateAccountsFromAlumni(
           nama_lengkap: a.nama_lengkap,
           email,
           password: 'tarki123',
-          role: 'Koordinator Alumni Sekolah',
+          role: 'Koordinator Alumni',
           unit_sekolah: resolvedUnit,
           angkatan_pic: 'ALL',
           status_akun: 'Aktif',
@@ -4056,7 +4086,7 @@ export async function adminGenerateAccountsFromAlumni(
       nama_lengkap: a.nama_lengkap,
       email,
       password: 'tarki123',
-      role: 'Koordinator Alumni Sekolah',
+      role: 'Koordinator Alumni',
       unit_sekolah: resolvedUnit,
       angkatan_pic: 'ALL',
       status_akun: 'Aktif',

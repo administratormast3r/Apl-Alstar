@@ -77,6 +77,12 @@ export function LoginModal({
     spreadsheetName?: string;
   } | null>(null);
 
+  useEffect(() => {
+    if (!gasStatus) return;
+    const timeout = window.setTimeout(() => setGasStatus(null), 10000);
+    return () => window.clearTimeout(timeout);
+  }, [gasStatus]);
+
   const logoTapCountRef = useRef(0);
   const logoTapTimerRef = useRef<number | null>(null);
 
@@ -326,7 +332,7 @@ export function LoginModal({
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {isSetupMode
                   ? 'Inisialisasi Super Admin untuk Database Google Sheets'
-                  : 'Khusus Pengurus Sekolah & Koordinator Angkatan'}
+                  : 'Khusus Pengurus Sekolah & Koordinator Alumni'}
               </p>
             </div>
           </div>

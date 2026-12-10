@@ -339,7 +339,7 @@ export function GoogleSheetsModal({
             'Link Web App Google Apps Script (/exec atau shortlink)',
             nowIso,
           ],
-          ['code_gs_version', '2.24.0', 'Versi skrip backend Google Apps Script aktif', nowIso],
+          ['code_gs_version', '2.27.0', 'Versi skrip backend Google Apps Script aktif', nowIso],
           ['last_sync_at', '', 'Waktu sinkronisasi database terakhir (ISO)', nowIso],
           ['last_sync_by', '', 'Nama pengurus terakhir yang menyinkronkan database', nowIso]
         );
@@ -374,7 +374,7 @@ export function GoogleSheetsModal({
                 Database
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Pengaturan koneksi Google Spreadsheet &amp; Google Apps Script (<code>Code.gs v2.24.0</code>) untuk sinkronisasi penuh 5 tab.
+                Pengaturan koneksi Google Spreadsheet &amp; Google Apps Script (<code>Code.gs v2.27.0</code>) untuk sinkronisasi penuh 5 tab.
               </p>
             </div>
           </div>

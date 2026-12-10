@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { AuthSession } from '../services/alumniService';
+import { formatUserRoleLabel } from '../types/alumni';
 import {
   ManualRoleId,
   ScreenshotId,
@@ -70,13 +71,13 @@ export function PanduanView({ session }: PanduanViewProps) {
     },
     {
       id: 'koordinator',
-      label: 'Koordinator Unit / PIC',
-      shortDesc: 'Data Alumni & Konfirmasi Khusus Unit Sekolah (Semua Angkatan), Kelompok Unit, Edit 32 Kolom, Usul Agenda & Segarkan/Keluar',
+      label: 'Koordinator Alumni (<Nama Sekolah>)',
+      shortDesc: 'Data Alumni & Antrean Konfirmasi Seluruh Alumni Sekolah Asal (Semua Angkatan), Edit 32 Kolom, Usul Agenda & Notifikasi Otomatis 10 Detik',
     },
     {
       id: 'super_admin',
       label: 'Super Admin Sekolah / Yayasan',
-      shortDesc: 'Data Alumni Per Unit Sekolah, Filter & Bulk Akun, Tukar Pengguna (Login), Minimize Panel/5 Tab & Code.gs v2.24.0 (24 Kunci)',
+      shortDesc: 'Data Alumni Per Unit Sekolah, Filter & Bulk Akun, Tukar Pengguna (Login), Minimize Panel/5 Tab & Code.gs v2.27.0 (24 Kunci)',
     },
   ];
 
@@ -103,7 +104,7 @@ export function PanduanView({ session }: PanduanViewProps) {
             <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 px-3 py-1 rounded-lg">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>
-                Anda sedang masuk sebagai {session.user.role} — panduan khusus peran Anda otomatis terpilih di bawah.
+                Anda sedang masuk sebagai {formatUserRoleLabel(session.user.role, session.user.unit_sekolah)} — panduan khusus peran Anda otomatis terpilih di bawah.
               </span>
             </p>
           )}
@@ -124,7 +125,7 @@ export function PanduanView({ session }: PanduanViewProps) {
                     activeRole === 'alumni'
                       ? 'Alumni'
                       : activeRole === 'koordinator'
-                        ? 'Koordinator'
+                        ? 'Koordinator Alumni'
                         : 'Super Admin'
                   })`}
             </span>
@@ -288,7 +289,7 @@ export function PanduanView({ session }: PanduanViewProps) {
             Butuh Semua Buku Panduan untuk Arsip Sekolah?
           </h3>
           <p className="text-xs sm:text-sm text-sky-100 dark:text-slate-300 mt-0.5">
-            Unduh PDF panduan khusus untuk masing-masing peran agar dapat dibagikan ke alumni, PIC angkatan, dan tim IT sekolah.
+            Unduh PDF panduan khusus untuk masing-masing peran agar dapat dibagikan ke alumni, Koordinator Alumni tiap sekolah, dan tim IT sekolah.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

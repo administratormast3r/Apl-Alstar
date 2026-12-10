@@ -106,7 +106,7 @@ export function AlumniDetailModal({
               <div>
                 <p className="font-semibold text-[#0A2463] dark:text-sky-200">Kebijakan Perlindungan Privasi Alumni</p>
                 <p className="mt-0.5 text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Demi kenyamanan dan keamanan, nomor telepon/WhatsApp, alamat rumah lengkap, email, dan tanggal lahir alumni tidak ditampilkan pada publik. Seluruh data tersebut tersimpan rahasia di bank data sekolah dan hanya dapat diakses oleh Admin Sekolah &amp; Koordinator Angkatan.
+                  Demi kenyamanan dan keamanan, nomor telepon/WhatsApp, alamat rumah lengkap, email, dan tanggal lahir alumni tidak ditampilkan pada publik. Seluruh data tersebut tersimpan rahasia di bank data sekolah dan hanya dapat diakses oleh Admin Sekolah &amp; Koordinator Alumni asal sekolah terkait.
                 </p>
               </div>
             </div>

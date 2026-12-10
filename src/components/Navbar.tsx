@@ -1,7 +1,7 @@
 import { BookOpen, Calendar, HelpCircle, Home, Info, Moon, Shield, Sun, Users } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useBranding, AppLogo } from '../context/BrandingContext';
-import { AppView } from '../types/alumni';
+import { AppView, formatUserRoleLabel } from '../types/alumni';
 
 interface NavbarProps {
   activeView: AppView;
@@ -135,8 +135,8 @@ export function Navbar({
                   <p className="font-bold text-[#0A2463] dark:text-sky-100 truncate max-w-[140px]">
                     {currentUser.nama_lengkap}
                   </p>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[140px]">
-                    {currentUser.role} {currentUser.unit_sekolah && currentUser.unit_sekolah !== 'ALL' ? `· ${currentUser.unit_sekolah}` : ''}
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
+                    {formatUserRoleLabel(currentUser.role, currentUser.unit_sekolah)}
                   </p>
                 </div>
               </div>

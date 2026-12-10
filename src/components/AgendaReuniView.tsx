@@ -30,7 +30,7 @@ export function AgendaReuniView({ infoReuni }: AgendaReuniViewProps) {
         </h1>
         <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
           Pengumuman resmi sekolah serta agenda pertemuan yang dipublikasikan oleh Koordinator
-          Angkatan.
+          Alumni masing-masing sekolah.
         </p>
       </div>
 

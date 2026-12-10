@@ -1,5 +1,5 @@
 import { CheckCircle2, Search, Sparkles } from 'lucide-react';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { ANGKATAN_LIST, TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
 import { lookupAlumniByContact, submitAlumniForm } from '../services/alumniService';
 import {
@@ -64,6 +64,22 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
     error: string;
     result: { mode: 'created' | 'updated'; id_alumni: string; message: string } | null;
   }>({ submitting: false, error: '', result: null });
+  const [lookupSecondsLeft, setLookupSecondsLeft] = useState(10);
+
+  useEffect(() => {
+    if (!lookupState.message) return;
+    setLookupSecondsLeft(10);
+    const interval = window.setInterval(() => {
+      setLookupSecondsLeft((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    const timeout = window.setTimeout(() => {
+      setLookupState((prev) => ({ ...prev, message: '' }));
+    }, 10000);
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(timeout);
+    };
+  }, [lookupState.message]);
 
   const handleAngkatanChange = (angkatanNum: number) => {
     const match = ANGKATAN_LIST.find((x) => x.angkatan === angkatanNum);
@@ -196,7 +212,7 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
                   <span className="w-4 h-4 rounded-full bg-amber-600 text-white text-[10px] flex items-center justify-center font-mono">2</span>
                   <span>Konfirmasi Admin</span>
                 </p>
-                <p className="text-[11px] text-amber-800 dark:text-amber-300">Humas / Koordinator Alumni Sekolah akan memverifikasi data Anda.</p>
+                <p className="text-[11px] text-amber-800 dark:text-amber-300">Humas / Koordinator Alumni sekolah asal akan memverifikasi data Anda.</p>
               </div>
 
               <div className="p-3 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 space-y-1">
@@ -244,10 +260,10 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
       <div className="p-4 rounded-2xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-xs sm:text-sm text-amber-950 dark:text-amber-100 flex items-start gap-3">
         <Sparkles className="w-5 h-5 text-[#F4B400] shrink-0 mt-0.5" />
         <div>
-          <p className="font-semibold text-[#0A2463] dark:text-amber-200">Proses Konfirmasi oleh Admin Sekolah &amp; Koordinator Alumni Sekolah</p>
+          <p className="font-semibold text-[#0A2463] dark:text-amber-200">Proses Konfirmasi oleh Admin Sekolah &amp; Koordinator Alumni (&lt;Nama Sekolah&gt;)</p>
           <p className="mt-0.5 text-slate-700 dark:text-amber-100/80 text-xs leading-relaxed">
             Data yang Anda kirim akan disimpan ke Google Spreadsheet dan berstatus <strong>Menunggu Verifikasi</strong>.
-            Admin Sekolah (Humas/IT) atau Koordinator Alumni Sekolah terkait akan memeriksa dan mengonfirmasi keabsahan data sebelum dipublikasikan secara resmi ke Direktori Alumni.
+            Admin Sekolah (Humas/IT) atau Koordinator Alumni sesuai sekolah asal akan memeriksa dan mengonfirmasi keabsahan data sebelum dipublikasikan secara resmi ke Direktori Alumni.
           </p>
         </div>
       </div>
@@ -315,9 +331,20 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
         )}
 
         {lookupState.message && (
-          <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 rounded-lg px-3 py-2">
-            {lookupState.message}
-          </p>
+          <div
+            role="status"
+            aria-live="polite"
+            className="text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 rounded-lg px-3 py-2 flex items-center justify-between gap-3"
+          >
+            <span>{lookupState.message}</span>
+            <button
+              type="button"
+              onClick={() => setLookupState((prev) => ({ ...prev, message: '' }))}
+              className="text-xs underline shrink-0 cursor-pointer tabular-nums"
+            >
+              Tutup ({lookupSecondsLeft}d)
+            </button>
+          </div>
         )}
         {lookupState.error && (
           <p className="text-xs font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 rounded-lg px-3 py-2">
@@ -511,7 +538,7 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
                 type="text"
                 value={form.alamat_lengkap}
                 onChange={(e) => setForm({ ...form, alamat_lengkap: e.target.value })}
-                placeholder="Alamat domisili (hanya terlihat oleh Admin Sekolah & Koordinator Alumni Sekolah)"
+                placeholder="Alamat domisili (hanya terlihat oleh Admin Sekolah & Koordinator Alumni asal sekolah)"
                 className="w-full min-h-[44px] px-3.5 text-sm bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC]"
               />
             </div>

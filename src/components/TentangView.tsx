@@ -66,13 +66,13 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
     },
     {
       icon: Database,
-      title: 'Menu Database 5 Tab (Minimize) & Sinkronisasi Penuh (v2.25.0)',
-      desc: 'Eksklusif untuk Super Admin: integrasi Mode Lokal maupun menu Database dengan Google Sheets & Code.gs v2.25.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom + status persetujuan, Kategori_Agenda 6 kolom + status persetujuan, Pengaturan 24 kunci). Panel alat Data Alumni (dengan Filter Data Alumni & bilah Unit Sekolah tetap tampil), Struktur 5 Tab Google Sheets, maupun kartu Code.gs Lengkap dapat di-minimize/tampilkan sesuai kebutuhan, serta mendukung Kirim & Tarik Data dua arah untuk seluruh detail terkecil: branding, app_creator, banner, kolom PDF A4, tema, mode direktori, mode tampilan & urutan Data Alumni per Unit Sekolah (alumni_view_mode), status minimize panel Data Alumni, 5 tab & Code.gs, urutan Akun PIC, notifikasi, auto-sync, URL database, usulan & persetujuan agenda, tombol Isi Contoh Data (2/Sekolah), serta Backup & Restore JSON.',
+      title: 'Menu Database 5 Tab (Minimize) & Sinkronisasi Penuh (v2.27.0)',
+      desc: 'Eksklusif untuk Super Admin: integrasi Mode Lokal maupun menu Database dengan Google Sheets & Code.gs v2.27.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom + status persetujuan, Kategori_Agenda 6 kolom + status persetujuan, Pengaturan 24 kunci). Panel alat Data Alumni (dengan Filter Data Alumni & bilah Unit Sekolah tetap tampil), Struktur 5 Tab Google Sheets, maupun kartu Code.gs Lengkap dapat di-minimize/tampilkan sesuai kebutuhan, serta mendukung Kirim & Tarik Data dua arah untuk seluruh detail terkecil: branding, app_creator, banner, kolom PDF A4, tema, mode direktori, mode tampilan & urutan Data Alumni per Unit Sekolah (alumni_view_mode), status minimize panel Data Alumni, 5 tab & Code.gs, urutan Akun PIC, notifikasi (termasuk notifikasi status antarmuka yang otomatis menutup setelah 10 detik di semua pengguna), auto-sync, URL database, sekolah asal Koordinator, usulan & persetujuan agenda, tombol Isi Contoh Data (2/Sekolah), serta Backup & Restore JSON.',
     },
     {
       icon: ShieldCheck,
-      title: 'Scoping Ketat Unit Sekolah Koordinator Alumni Sekolah, Filter & Bulk Akun, serta Tukar Pengguna',
-      desc: 'Koordinator Alumni Sekolah dibatasi ketat berdasarkan Unit Sekolah penugasan (Unit Sekolah Scoping) tanpa melihat nomor angkatan berapa: melihat, memfilter, mengedit (kolom Unit Sekolah terkunci sesuai unit PIC, sedangkan seluruh angkatan di unit tersebut dapat dikelola), mengekspor, dan mengonfirmasi seluruh alumni lintas angkatan pada unit sekolah yang sama (contoh: Koordinator SMA Tarakanita Gading Serpong berwenang penuh atas seluruh angkatan SMA Tarakanita Gading Serpong; unit sekolah lain otomatis disembunyikan); mengajukan pengumuman & kategori agenda dengan persetujuan Super Admin; serta tidak mengakses Database, Pengaturan Tampilan, Backup/Restore JSON, ataupun tombol Kirim/Tarik Data. Di Manajemen Akun PIC, tersedia Filter Bar (nama/email/unit termasuk Semua Unit ALL/peran/status) dengan pengurutan tersimpan, seleksi massal dengan Bulk Edit & Hapus Terpilih, badge visual Unit Sekolah & Angkatan yang terpisah rapi, bawaan opsi ALL (Semua Angkatan), serta khusus Super Admin tersedia tombol Login untuk langsung bertukar pengguna ke akun Koordinator atau Admin aktif lainnya.',
+      title: 'Scoping Sekolah Asal Koordinator Alumni (<Nama Sekolah>), Filter & Bulk Akun, serta Tukar Pengguna',
+      desc: 'Peran Koordinator tampil sesuai sekolah asalnya menjadi Koordinator Alumni <Nama Sekolah> (contoh: Koordinator Alumni SMA Tarakanita Citra Raya). Saat login dengan akun koordinator, tabel Data Alumni menampilkan seluruh data alumni dari sekolah asal koordinator lintas semua angkatan, dan Antrean Konfirmasi hanya menampilkan serta mengonfirmasi alumni yang berasal dari sekolah asal koordinator tersebut (sekolah lain disembunyikan). Koordinator dapat memfilter, mengedit (kolom Unit Sekolah terkunci sesuai sekolah asal), mengekspor, mengusulkan pengumuman & kategori agenda dengan persetujuan Super Admin, serta melihat notifikasi status yang menutup otomatis dalam 10 detik; tanpa akses ke Database, Pengaturan Tampilan, Backup/Restore JSON, ataupun Kirim/Tarik Data. Di Manajemen Akun PIC (khusus Super Admin), tersedia Filter Bar, seleksi massal dengan Bulk Edit & Hapus Terpilih, badge peran lengkap per sekolah, serta tombol Login untuk bertukar pengguna langsung.',
     },
     {
       icon: Lock,
@@ -162,7 +162,7 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
             <span>Kapabilitas Utama Platform</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
-            Dirancang untuk melayani kebutuhan alumni, Koordinator Alumni Sekolah (PIC), Humas Sekolah, dan Tim Akreditasi Yayasan Tarakanita.
+            Dirancang untuk melayani kebutuhan alumni, Koordinator Alumni (&lt;Nama Sekolah&gt;), Humas Sekolah, dan Tim Akreditasi Yayasan Tarakanita.
           </p>
         </div>
 
