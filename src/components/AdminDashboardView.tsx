@@ -4048,9 +4048,11 @@ export function AdminDashboardView({
                           <button
                             type="button"
                             onClick={() => handleToggleVerify(item)}
-                            className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${item.status_verifikasi === 'Terverifikasi' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-2xs ${item.status_verifikasi === 'Terverifikasi' ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700' : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700'}`}
+                            title="Klik untuk mengubah status verifikasi"
                           >
-                            {item.status_verifikasi}
+                            <span className={`w-2 h-2 rounded-full ${item.status_verifikasi === 'Terverifikasi' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                            <span>{item.status_verifikasi === 'Terverifikasi' ? 'Terverifikasi' : 'Belum Terverifikasi'}</span>
                           </button>
                         </div>
                         <div className="text-xs text-slate-600 dark:text-slate-300 space-y-1">
@@ -4454,14 +4456,15 @@ export function AdminDashboardView({
                               <button
                                 type="button"
                                 onClick={() => handleToggleVerify(item)}
-                                className={`font-semibold cursor-pointer px-2 py-0.5 rounded text-[11px] ${
+                                className={`font-bold cursor-pointer px-2.5 py-1 rounded-lg text-xs border transition-all inline-flex items-center gap-1.5 shadow-2xs ${
                                   item.status_verifikasi === 'Terverifikasi'
-                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100'
-                                    : 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100'
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100'
+                                    : 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-100'
                                 }`}
                                 title="Klik untuk mengubah status verifikasi"
                               >
-                                {item.status_verifikasi}
+                                <span className={`w-2 h-2 rounded-full ${item.status_verifikasi === 'Terverifikasi' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                                <span>{item.status_verifikasi === 'Terverifikasi' ? 'Terverifikasi' : 'Belum Terverifikasi'}</span>
                               </button>
                             </td>
                             <td className="py-2.5 px-3 text-center align-middle whitespace-nowrap min-w-[260px] w-[260px]">
