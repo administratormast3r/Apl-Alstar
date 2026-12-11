@@ -18,9 +18,12 @@ import {
   normalizeUserRole,
 } from '../types/alumni';
 import {
+  DEFAULT_APP_CREATOR,
   getStoredBranding,
+  normalizeBannerUrl,
   saveStoredBranding,
 } from '../context/BrandingContext';
+import { resolveAppApiUrl } from '../utils/appPath';
 
 const STORAGE_KEYS = {
   ALUMNI: 'jejak_tarki_alumni_v1',
@@ -190,7 +193,7 @@ export function getAllAgendaCategoryItems(infoReuni: InfoReuni[] = []): AgendaCa
       category_id: `KAT-DEF-${idx + 1}`,
       nama_kategori: name,
       jenis: 'Standar',
-      dibuat_oleh: 'Sistem JEJAK TARKI',
+      dibuat_oleh: 'Sistem ALSTAR',
       status_persetujuan: 'Disetujui',
     });
   });
@@ -848,7 +851,7 @@ async function resolveGasEndpoint(rawUrl: string): Promise<string> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 4500);
-    const res = await fetch(`/api/resolve-url?url=${encodeURIComponent(normalized)}`, {
+    const res = await fetch(resolveAppApiUrl(`api/resolve-url?url=${encodeURIComponent(normalized)}`), {
       signal: controller.signal,
     });
     clearTimeout(timer);
@@ -1073,7 +1076,7 @@ async function callGasViaProxy<T>(
   method: 'GET' | 'POST',
   body?: Record<string, unknown>
 ): Promise<T> {
-  const res = await fetch('/api/gas-proxy', {
+  const res = await fetch(resolveAppApiUrl('api/gas-proxy'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url, method, body }),
@@ -1475,14 +1478,13 @@ function applyPulledSettingsFromGas(data: {
   const candidateTagline = data.appTagline || data.app_tagline;
   if (candidateTagline) patchBranding.appTagline = candidateTagline;
 
-  const candidateCreator = data.appCreator || data.app_creator;
-  if (candidateCreator) patchBranding.appCreator = candidateCreator;
-
   if (data.logoUrl !== undefined) patchBranding.logoUrl = data.logoUrl;
   else if (data.app_logo_url !== undefined) patchBranding.logoUrl = data.app_logo_url;
 
-  if (data.bannerUrl !== undefined) patchBranding.bannerUrl = data.bannerUrl;
-  else if (data.app_banner_url !== undefined) patchBranding.bannerUrl = data.app_banner_url;
+  if (data.bannerUrl !== undefined) patchBranding.bannerUrl = normalizeBannerUrl(data.bannerUrl);
+  else if (data.app_banner_url !== undefined) {
+    patchBranding.bannerUrl = normalizeBannerUrl(data.app_banner_url);
+  }
 
   if (Object.keys(patchBranding).length > 0) {
     saveStoredBranding(patchBranding);
@@ -1980,7 +1982,7 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
       gasUrl: res.gasUrl,
       appName: res.appName,
       appTagline: res.appTagline,
-      appCreator: res.appCreator,
+      appCreator: DEFAULT_APP_CREATOR,
       logoUrl: res.logoUrl,
       bannerUrl: res.bannerUrl,
       pdfExportColumns: res.pdfExportColumns ? parsePdfColumnsList(res.pdfExportColumns) : getPdfExportColumns(),
@@ -2043,7 +2045,7 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
     gasUrl: getGasUrl(),
     appName: branding.appName,
     appTagline: branding.appTagline,
-    appCreator: branding.appCreator,
+    appCreator: DEFAULT_APP_CREATOR,
     logoUrl: branding.logoUrl,
     bannerUrl: branding.bannerUrl,
     pdfExportColumns: getPdfExportColumns(),
@@ -3164,7 +3166,7 @@ export async function syncPushToGas(
     gasUrl,
     appName: branding.appName,
     appTagline: branding.appTagline,
-    appCreator: branding.appCreator,
+    appCreator: DEFAULT_APP_CREATOR,
     logoUrl: branding.logoUrl,
     bannerUrl: branding.bannerUrl,
     pdfExportColumns: getPdfExportColumns().join(','),
@@ -3205,7 +3207,7 @@ export async function syncPushToGas(
     const msg = err instanceof Error ? err.message : '';
     if (msg.includes('Action POST tidak dikenali')) {
       throw new Error(
-        'Script Code.gs di Google Apps Script Anda masih versi lama dan belum mendukung Kirim Data v2.28.0. Salin Code.gs v2.28.0 dari tab Database, jalankan setupInitialDatabase(), lalu Deploy > Manage deployments > New version.'
+        'Script Code.gs di Google Apps Script Anda masih versi lama dan belum mendukung Kirim Data v2.32.0. Salin Code.gs v2.32.0 dari tab Database, jalankan setupInitialDatabase(), lalu Deploy > Manage deployments > New version.'
       );
     }
     throw err;
@@ -3410,7 +3412,7 @@ export async function syncPullFromGas(session: AuthSession): Promise<{
     lastSyncBy: res.lastSyncBy,
     appName: res.appName,
     appTagline: res.appTagline,
-    appCreator: res.appCreator,
+    appCreator: DEFAULT_APP_CREATOR,
     logoUrl: res.logoUrl,
     bannerUrl: res.bannerUrl,
     pdfExportColumns: syncedPdfCols,
@@ -3688,7 +3690,7 @@ export function parseDatabaseBackupJson(rawText: string): ParsedBackupPayload {
           : {}),
         ...(settingsRaw.app_name ? { app_name: String(settingsRaw.app_name) } : {}),
         ...(settingsRaw.app_tagline ? { app_tagline: String(settingsRaw.app_tagline) } : {}),
-        ...(settingsRaw.app_creator ? { app_creator: String(settingsRaw.app_creator) } : {}),
+        app_creator: DEFAULT_APP_CREATOR,
         ...(settingsRaw.logo_url !== undefined ? { logo_url: String(settingsRaw.logo_url) } : {}),
         ...(settingsRaw.banner_url !== undefined ? { banner_url: String(settingsRaw.banner_url) } : {}),
         ...(settingsRaw.spreadsheet_url ? { spreadsheet_url: String(settingsRaw.spreadsheet_url) } : {}),
@@ -3705,7 +3707,7 @@ export function parseDatabaseBackupJson(rawText: string): ParsedBackupPayload {
     !parsedSettings
   ) {
     throw new Error(
-      'File JSON tidak berisi data alumni atau agenda reuni JEJAK TARKI yang dapat dipulihkan.'
+      'File JSON tidak berisi data alumni atau agenda reuni ALSTAR yang dapat dipulihkan.'
     );
   }
 
@@ -3908,14 +3910,12 @@ export async function restoreDatabaseBackupJson(
     if (
       backup.settings.app_name ||
       backup.settings.app_tagline ||
-      backup.settings.app_creator ||
       backup.settings.logo_url !== undefined ||
       backup.settings.banner_url !== undefined
     ) {
       saveStoredBranding({
         ...(backup.settings.app_name ? { appName: backup.settings.app_name } : {}),
         ...(backup.settings.app_tagline ? { appTagline: backup.settings.app_tagline } : {}),
-        ...(backup.settings.app_creator ? { appCreator: backup.settings.app_creator } : {}),
         ...(backup.settings.logo_url !== undefined ? { logoUrl: backup.settings.logo_url } : {}),
         ...(backup.settings.banner_url !== undefined ? { bannerUrl: backup.settings.banner_url } : {}),
       });

@@ -7,14 +7,34 @@ import {
   useState,
 } from 'react';
 import { TarkiLogo } from '../components/TarkiLogo';
+import { resolveAppAssetUrl } from '../utils/appPath';
 
-export const DEFAULT_APP_NAME = 'JEJAK TARKI';
+export const DEFAULT_APP_NAME = 'ALSTAR';
 export const DEFAULT_APP_TAGLINE =
-  'Sistem Pendataan, Tracer Study & Jejaring Alumni Sekolah Yayasan Tarakanita';
+  'Alumni Sekolah Tarakanita · Sistem Pendataan, Tracer Study & Jejaring Alumni Sekolah Yayasan Tarakanita';
 export const DEFAULT_APP_CREATOR = 'Antonius Seno Pratomo, S.Kom.';
 export const DEFAULT_BANNER_URL =
-  '/src/assets/images/hero_tarakanita_campus_1796718381736.jpg';
+  '/src/assets/images/tarakanita_campus_banner_1796957475532.jpg';
 export const DEFAULT_LOGO_URL = '';
+
+const LEGACY_APP_TAGLINE =
+  'Sistem Pendataan, Tracer Study & Jejaring Alumni Sekolah Yayasan Tarakanita';
+
+export function normalizeAppName(name?: string): string {
+  const trimmed = String(name || '').trim();
+  if (!trimmed || trimmed.toUpperCase() === 'JEJAK TARKI') {
+    return DEFAULT_APP_NAME;
+  }
+  return trimmed;
+}
+
+export function normalizeAppTagline(tagline?: string): string {
+  const trimmed = String(tagline || '').trim();
+  if (!trimmed || trimmed === LEGACY_APP_TAGLINE) {
+    return DEFAULT_APP_TAGLINE;
+  }
+  return trimmed;
+}
 
 export interface BannerPreset {
   id: string;
@@ -26,29 +46,46 @@ export interface BannerPreset {
 export const BANNER_PRESETS: BannerPreset[] = [
   {
     id: 'campus',
-    title: 'Kampus Tarakanita Citra Raya (Default)',
-    desc: 'Gedung utama kampus hijau Sekolah Tarakanita',
-    url: '/src/assets/images/hero_tarakanita_campus_1796718381736.jpg',
+    title: 'Kampus Sekolah Tarakanita (Default)',
+    desc: 'Lingkungan asri kampus SMA/SMK Sekolah Yayasan Tarakanita',
+    url: '/src/assets/images/tarakanita_campus_banner_1796957475532.jpg',
   },
   {
     id: 'reuni',
-    title: 'Reuni Akbar & Temu Kangen',
-    desc: 'Suasana kebersamaan hangat temu alumni lintas angkatan',
-    url: '/src/assets/images/reuni_akbar_gathering_1796718380323.jpg',
+    title: 'Reuni Alumni Sekolah Tarakanita',
+    desc: 'Kebersamaan hangat temu alumni lintas angkatan di halaman sekolah',
+    url: '/src/assets/images/tarakanita_reuni_banner_1796957477206.jpg',
   },
   {
     id: 'career',
-    title: 'Career & Mentorship Talk',
-    desc: 'Sesi berbagi inspirasi karier, studi lanjut & industri',
-    url: '/src/assets/images/career_mentorship_talk_1796718382121.jpg',
+    title: 'Forum Karier & Mentorship Tarakanita',
+    desc: 'Berbagi inspirasi karier & studi lanjut bersama alumni narasumber',
+    url: '/src/assets/images/tarakanita_karier_banner_1796957476135.jpg',
   },
   {
     id: 'baksos',
-    title: 'Bakti Sosial & Alumni Care',
-    desc: 'Aksi nyata bela rasa dan kepedulian bagi sesama',
-    url: '/src/assets/images/baksos_alumni_care_1796718380339.jpg',
+    title: 'Tarakanita Peduli & Bakti Sosial',
+    desc: 'Aksi nyata bela rasa Compassion komunitas Alumni Tarakanita',
+    url: '/src/assets/images/tarakanita_baksos_banner_1796957476082.jpg',
   },
 ];
+
+const LEGACY_BANNER_URL_MAP: Record<string, string> = {
+  '/src/assets/images/hero_tarakanita_campus_1796718381736.jpg':
+    '/src/assets/images/tarakanita_campus_banner_1796957475532.jpg',
+  '/src/assets/images/reuni_akbar_gathering_1796718380323.jpg':
+    '/src/assets/images/tarakanita_reuni_banner_1796957477206.jpg',
+  '/src/assets/images/career_mentorship_talk_1796718382121.jpg':
+    '/src/assets/images/tarakanita_karier_banner_1796957476135.jpg',
+  '/src/assets/images/baksos_alumni_care_1796718380339.jpg':
+    '/src/assets/images/tarakanita_baksos_banner_1796957476082.jpg',
+};
+
+export function normalizeBannerUrl(url?: string): string {
+  const trimmed = String(url || '').trim();
+  if (!trimmed) return DEFAULT_BANNER_URL;
+  return LEGACY_BANNER_URL_MAP[trimmed] || trimmed;
+}
 
 export const BRANDING_STORAGE_KEYS = {
   APP_NAME: 'jejak_tarki_app_name_v1',
@@ -87,34 +124,39 @@ export function getStoredBranding(): BrandingConfig {
       bannerUrl: DEFAULT_BANNER_URL,
     };
   }
-  const appName =
-    localStorage.getItem(BRANDING_STORAGE_KEYS.APP_NAME) || DEFAULT_APP_NAME;
-  const appTagline =
-    localStorage.getItem(BRANDING_STORAGE_KEYS.APP_TAGLINE) || DEFAULT_APP_TAGLINE;
-  const appCreator =
-    localStorage.getItem(BRANDING_STORAGE_KEYS.APP_CREATOR) || DEFAULT_APP_CREATOR;
+  const appName = normalizeAppName(
+    localStorage.getItem(BRANDING_STORAGE_KEYS.APP_NAME) || DEFAULT_APP_NAME
+  );
+  const appTagline = normalizeAppTagline(
+    localStorage.getItem(BRANDING_STORAGE_KEYS.APP_TAGLINE) || DEFAULT_APP_TAGLINE
+  );
   const logoUrl =
     localStorage.getItem(BRANDING_STORAGE_KEYS.LOGO_URL) || DEFAULT_LOGO_URL;
-  const bannerUrl =
-    localStorage.getItem(BRANDING_STORAGE_KEYS.BANNER_URL) || DEFAULT_BANNER_URL;
+  const bannerUrl = normalizeBannerUrl(
+    localStorage.getItem(BRANDING_STORAGE_KEYS.BANNER_URL) || DEFAULT_BANNER_URL
+  );
 
-  return { appName, appTagline, appCreator, logoUrl, bannerUrl };
+  return {
+    appName,
+    appTagline,
+    appCreator: DEFAULT_APP_CREATOR,
+    logoUrl,
+    bannerUrl,
+  };
 }
 
 export function saveStoredBranding(config: Partial<BrandingConfig>): void {
   if (typeof window === 'undefined') return;
   if (config.appName !== undefined) {
-    const val = config.appName.trim() || DEFAULT_APP_NAME;
+    const val = normalizeAppName(config.appName);
     localStorage.setItem(BRANDING_STORAGE_KEYS.APP_NAME, val);
   }
   if (config.appTagline !== undefined) {
-    const val = config.appTagline.trim() || DEFAULT_APP_TAGLINE;
+    const val = normalizeAppTagline(config.appTagline);
     localStorage.setItem(BRANDING_STORAGE_KEYS.APP_TAGLINE, val);
   }
-  if (config.appCreator !== undefined) {
-    const val = config.appCreator.trim() || DEFAULT_APP_CREATOR;
-    localStorage.setItem(BRANDING_STORAGE_KEYS.APP_CREATOR, val);
-  }
+  // Nama pengembang aplikasi bersifat tetap (Antonius Seno Pratomo, S.Kom.)
+  localStorage.removeItem(BRANDING_STORAGE_KEYS.APP_CREATOR);
   if (config.logoUrl !== undefined) {
     const val = config.logoUrl.trim();
     if (val) {
@@ -124,7 +166,7 @@ export function saveStoredBranding(config: Partial<BrandingConfig>): void {
     }
   }
   if (config.bannerUrl !== undefined) {
-    const val = config.bannerUrl.trim();
+    const val = normalizeBannerUrl(config.bannerUrl);
     if (val) {
       localStorage.setItem(BRANDING_STORAGE_KEYS.BANNER_URL, val);
     } else {
@@ -132,7 +174,18 @@ export function saveStoredBranding(config: Partial<BrandingConfig>): void {
     }
   }
   try {
-    window.dispatchEvent(new CustomEvent('jejak-tarki-branding-sync', { detail: config }));
+    window.dispatchEvent(
+      new CustomEvent('jejak-tarki-branding-sync', {
+        detail: {
+          ...config,
+          appName: config.appName !== undefined ? normalizeAppName(config.appName) : undefined,
+          appTagline:
+            config.appTagline !== undefined ? normalizeAppTagline(config.appTagline) : undefined,
+          bannerUrl: config.bannerUrl !== undefined ? normalizeBannerUrl(config.bannerUrl) : undefined,
+          appCreator: DEFAULT_APP_CREATOR,
+        },
+      })
+    );
   } catch {
     // ignore
   }
@@ -180,18 +233,23 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     };
   }, [syncFromStorage]);
 
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.title = `${branding.appName} — ${branding.appTagline}`;
+    }
+  }, [branding.appName, branding.appTagline]);
+
   const updateBranding = useCallback((patch: Partial<BrandingConfig>) => {
     saveStoredBranding(patch);
     setBranding((prev) => ({
       ...prev,
       ...patch,
-      appName: patch.appName !== undefined ? patch.appName.trim() || DEFAULT_APP_NAME : prev.appName,
+      appName: patch.appName !== undefined ? normalizeAppName(patch.appName) : prev.appName,
       appTagline:
-        patch.appTagline !== undefined ? patch.appTagline.trim() || DEFAULT_APP_TAGLINE : prev.appTagline,
-      appCreator:
-        patch.appCreator !== undefined ? patch.appCreator.trim() || DEFAULT_APP_CREATOR : prev.appCreator,
+        patch.appTagline !== undefined ? normalizeAppTagline(patch.appTagline) : prev.appTagline,
+      appCreator: DEFAULT_APP_CREATOR,
       logoUrl: patch.logoUrl !== undefined ? patch.logoUrl.trim() : prev.logoUrl,
-      bannerUrl: patch.bannerUrl !== undefined ? patch.bannerUrl.trim() : prev.bannerUrl,
+      bannerUrl: patch.bannerUrl !== undefined ? normalizeBannerUrl(patch.bannerUrl) : prev.bannerUrl,
     }));
   }, []);
 
@@ -277,7 +335,7 @@ export function AppLogo({ size = 32, className = '', alt }: AppLogoProps) {
   if (logoUrl && !loadError) {
     return (
       <img
-        src={logoUrl}
+        src={resolveAppAssetUrl(logoUrl)}
         alt={alt || `${appName} Logo`}
         width={size}
         height={size}

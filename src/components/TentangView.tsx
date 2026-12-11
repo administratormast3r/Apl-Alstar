@@ -51,8 +51,8 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
   const capabilities = [
     {
       icon: Users,
-      title: 'Direktori 13 Unit & Grafik Statistik Recharts Lengkap',
-      desc: 'Menyajikan grafik interaktif Recharts persebaran alumni berdasarkan Angkatan (mode Verifikasi / Karier & Studi), 13 Unit Sekolah Yayasan Tarakanita, Bidang Pekerjaan / Industri, serta Komposisi Status Aktivitas & Karier. Klik batang grafik atau unit untuk langsung menyaring Direktori.',
+      title: 'Direktori 13 Unit & Grafik Statistik Recharts Interaktif',
+      desc: 'Menyajikan 4 grafik interaktif Recharts persebaran alumni berdasarkan Angkatan (mode Verifikasi / Karier & Studi), 13 Unit Sekolah Yayasan Tarakanita, Bidang Pekerjaan / Industri, serta Komposisi Status Aktivitas & Karier. Klik batang grafik Angkatan, Unit Sekolah, atau Bidang Pekerjaan untuk langsung menyaring Direktori.',
     },
     {
       icon: GraduationCap,
@@ -66,8 +66,8 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
     },
     {
       icon: Database,
-      title: 'Menu Database 5 Tab, Code.gs v2.29.0 & Build APK Android',
-      desc: 'Eksklusif untuk Super Admin: integrasi database dengan Google Sheets & Code.gs v2.29.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, Pengaturan 28 kunci, plus endpoint statistik getStats). Mendukung build aplikasi Android APK langsung melalui GitHub Actions & Capacitor.',
+      title: 'Menu Database 5 Tab, Code.gs v2.32.0, Subpath /alstar/ & Port Lokal 9630',
+      desc: 'Eksklusif untuk Super Admin: integrasi database Google Sheets & Code.gs v2.32.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, Pengaturan 28 kunci, plus endpoint getStats). Mendukung akses produksi di http://tarakanita.ddns.net/alstar/, server lokal port 9630, 4 banner bawaan Tarakanita + unggah auto-fit ke DB, dan build APK Android.',
     },
     {
       icon: ShieldCheck,
@@ -94,7 +94,7 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
                   Tentang Aplikasi Resmi
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0A2463] dark:text-sky-100">
-                  {appName}
+                  {appName === 'ALSTAR' ? 'ALSTAR (Alumni Sekolah Tarakanita)' : appName}
                 </h1>
               </div>
             </div>

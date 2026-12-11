@@ -474,7 +474,7 @@ export const INITIAL_INFO_REUNI: InfoReuni[] = [
     kontak_panitia: '6281290011223 (Kak Tama — Angkatan 1)',
     dibuat_oleh: 'Humas & IT Yayasan Tarakanita Pusat',
     created_at: '2026-11-28T09:00:00Z',
-    gambar: '/src/assets/images/reuni_akbar_gathering_1796718380323.jpg',
+    gambar: '/src/assets/images/tarakanita_reuni_banner_1796957477206.jpg',
   },
   {
     info_id: 'INF-002',
@@ -489,7 +489,7 @@ export const INITIAL_INFO_REUNI: InfoReuni[] = [
     kontak_panitia: '6281234567890 (Kak Clara — Angkatan 12)',
     dibuat_oleh: 'Humas & IT Yayasan Tarakanita Pusat',
     created_at: '2026-12-01T11:30:00Z',
-    gambar: '/src/assets/images/career_mentorship_talk_1796718382121.jpg',
+    gambar: '/src/assets/images/tarakanita_karier_banner_1796957476135.jpg',
   },
   {
     info_id: 'INF-003',
@@ -504,7 +504,7 @@ export const INITIAL_INFO_REUNI: InfoReuni[] = [
     kontak_panitia: '6281388124455 (Kak Rere — Angkatan 1)',
     dibuat_oleh: 'Ignatius Pratama Wijaya (PIC Angkatan 1)',
     created_at: '2026-12-03T15:00:00Z',
-    gambar: '/src/assets/images/baksos_alumni_care_1796718380339.jpg',
+    gambar: '/src/assets/images/tarakanita_baksos_banner_1796957476082.jpg',
   },
   {
     info_id: 'INF-004',
@@ -1113,7 +1113,7 @@ const SAMPLE_PROFILES_BY_UNIT: Record<string, [SampleProfileTemplate, SampleProf
       jabatan_posisi: 'Mahasiswi & Data Science Intern',
       nama_perusahaan: 'Pusat Riset Data Nasional',
       waktu_tunggu_kerja: '-',
-      kesan_pesan: 'Jejak Tarki menyatukan seluruh alumni unit Tarakanita dari berbagai daerah di Indonesia.',
+      kesan_pesan: 'ALSTAR (Alumni Sekolah Tarakanita) menyatukan seluruh alumni unit Tarakanita dari berbagai daerah di Indonesia.',
       bersedia_mentor: 'Ya',
     },
   ],

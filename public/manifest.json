@@ -1,15 +1,15 @@
 {
-  "name": "JEJAK TARKI — Jejaring & Tracer Study Alumni Sekolah Tarakanita",
-  "short_name": "JEJAK TARKI",
-  "description": "Portal Resmi Pendataan, Tracer Study, dan Jejaring Persaudaraan Alumni Seluruh Sekolah Yayasan Tarakanita.",
-  "start_url": "/",
+  "name": "ALSTAR — Alumni Sekolah Tarakanita",
+  "short_name": "ALSTAR",
+  "description": "ALSTAR (Alumni Sekolah Tarakanita) — Portal Resmi Pendataan, Tracer Study, dan Jejaring Persaudaraan Alumni Seluruh Sekolah Yayasan Tarakanita.",
+  "start_url": ".",
   "display": "standalone",
   "background_color": "#F8FAFC",
   "theme_color": "#0A2463",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/logo-tarki.svg",
+      "src": "./logo-tarki.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

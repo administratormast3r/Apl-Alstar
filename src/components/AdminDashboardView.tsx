@@ -73,6 +73,7 @@ import {
 } from '../context/BrandingContext';
 import { AlumniDistributionCharts } from './AlumniDistributionCharts';
 import { TarkiLogo } from './TarkiLogo';
+import { resolveAppAssetUrl } from '../utils/appPath';
 import {
   AuthSession,
   ParsedBackupPayload,
@@ -179,7 +180,7 @@ import {
   downloadExcelTemplate,
   parseAlumniExcelFile,
 } from '../utils/excelImportExport';
-import { compressImageFileToDataUrl } from '../utils/imageCompression';
+import { fitAndCompressImageFileToDataUrl } from '../utils/imageCompression';
 
 const TABLE_PAGE_SIZE = 10;
 
@@ -227,7 +228,6 @@ export function AdminDashboardView({
   const {
     appName,
     appTagline,
-    appCreator,
     logoUrl,
     bannerUrl,
     updateBranding,
@@ -240,12 +240,15 @@ export function AdminDashboardView({
   const [notice, setNotice] = useState('');
   const [noticeSecondsLeft, setNoticeSecondsLeft] = useState(10);
 
-  // Local state for branding tab editing
+  // Local state for branding tab editing (appCreator dikunci tetap ke DEFAULT_APP_CREATOR)
   const [inputAppName, setInputAppName] = useState(appName);
   const [inputAppTagline, setInputAppTagline] = useState(appTagline);
-  const [inputAppCreator, setInputAppCreator] = useState(appCreator);
   const [inputLogoUrl, setInputLogoUrl] = useState(logoUrl);
   const [inputBannerUrl, setInputBannerUrl] = useState(bannerUrl);
+  const [logoFitInfo, setLogoFitInfo] = useState('');
+  const [bannerFitInfo, setBannerFitInfo] = useState('');
+  const [alumniPhotoFitInfo, setAlumniPhotoFitInfo] = useState('');
+  const [agendaImageFitInfo, setAgendaImageFitInfo] = useState('');
   const [brandingSaving, setBrandingSaving] = useState(false);
   const [brandingNotice, setBrandingNotice] = useState('');
   const [brandingNoticeSecondsLeft, setBrandingNoticeSecondsLeft] = useState(10);
@@ -288,10 +291,9 @@ export function AdminDashboardView({
   useEffect(() => {
     setInputAppName(appName);
     setInputAppTagline(appTagline);
-    setInputAppCreator(appCreator);
     setInputLogoUrl(logoUrl);
     setInputBannerUrl(bannerUrl);
-  }, [appName, appTagline, appCreator, logoUrl, bannerUrl]);
+  }, [appName, appTagline, logoUrl, bannerUrl]);
 
   const [alumniList, setAlumniList] = useState<AlumniRecord[]>([]);
   const [infoList, setInfoList] = useState<InfoReuni[]>([]);
@@ -2074,7 +2076,7 @@ export function AdminDashboardView({
         blueprint_layout_mode: blueprintLayoutMode,
         app_name: appName,
         app_tagline: appTagline,
-        app_creator: appCreator,
+        app_creator: DEFAULT_APP_CREATOR,
         logo_url: logoUrl,
         banner_url: bannerUrl,
         spreadsheet_url: getSpreadsheetUrl(),
@@ -2578,14 +2580,21 @@ export function AdminDashboardView({
       return;
     }
     try {
-      const compressed = await compressImageFileToDataUrl(file, {
+      const fitted = await fitAndCompressImageFileToDataUrl(file, {
+        targetWidth: 256,
+        targetHeight: 256,
         maxWidth: 256,
         maxHeight: 256,
+        fitMode: 'contain',
         preferPng: true,
         maxChars: 42000,
+        label: 'logo aplikasi',
       });
-      setInputLogoUrl(compressed);
-      setBrandingNotice('Logo berhasil dikompresi ke pratinjau! Klik "Simpan Pengaturan Tampilan" untuk menyimpan ke database.');
+      setInputLogoUrl(fitted.dataUrl);
+      setLogoFitInfo(fitted.adjustmentNote);
+      setBrandingNotice(
+        `${fitted.adjustmentNote} Klik "Simpan Pengaturan Tampilan" untuk menyimpan ke database.`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memproses file logo.');
     }
@@ -2604,14 +2613,19 @@ export function AdminDashboardView({
       return;
     }
     try {
-      const compressed = await compressImageFileToDataUrl(file, {
-        maxWidth: 1024,
-        maxHeight: 420,
+      const fitted = await fitAndCompressImageFileToDataUrl(file, {
+        targetWidth: 1200,
+        targetHeight: 450,
+        fitMode: 'cover',
         preferPng: false,
         maxChars: 42000,
+        label: 'gambar banner',
       });
-      setInputBannerUrl(compressed);
-      setBrandingNotice('Gambar banner berhasil dikompresi ke pratinjau! Klik "Simpan Pengaturan Tampilan" untuk menyimpan ke database.');
+      setInputBannerUrl(fitted.dataUrl);
+      setBannerFitInfo(fitted.adjustmentNote);
+      setBrandingNotice(
+        `${fitted.adjustmentNote} Klik "Simpan Pengaturan Tampilan" untuk menyimpan ke database.`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memproses file banner.');
     }
@@ -2630,13 +2644,16 @@ export function AdminDashboardView({
       return;
     }
     try {
-      const compressed = await compressImageFileToDataUrl(file, {
-        maxWidth: 400,
-        maxHeight: 400,
+      const fitted = await fitAndCompressImageFileToDataUrl(file, {
+        targetWidth: 400,
+        targetHeight: 400,
+        fitMode: 'cover',
         preferPng: false,
         maxChars: 42000,
+        label: 'foto profil',
       });
-      setEditingAlumni((prev) => (prev ? { ...prev, foto_url: compressed } : prev));
+      setEditingAlumni((prev) => (prev ? { ...prev, foto_url: fitted.dataUrl } : prev));
+      setAlumniPhotoFitInfo(fitted.adjustmentNote);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memproses foto profil.');
     }
@@ -2655,13 +2672,16 @@ export function AdminDashboardView({
       return;
     }
     try {
-      const compressed = await compressImageFileToDataUrl(file, {
-        maxWidth: 960,
-        maxHeight: 540,
+      const fitted = await fitAndCompressImageFileToDataUrl(file, {
+        targetWidth: 960,
+        targetHeight: 540,
+        fitMode: 'cover',
         preferPng: false,
         maxChars: 42000,
+        label: 'poster agenda',
       });
-      setAgendaForm((prev) => ({ ...prev, gambar: compressed }));
+      setAgendaForm((prev) => ({ ...prev, gambar: fitted.dataUrl }));
+      setAgendaImageFitInfo(fitted.adjustmentNote);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memproses gambar poster agenda.');
     }
@@ -2670,7 +2690,7 @@ export function AdminDashboardView({
   const handleSaveBranding = () => {
     requestConfirm({
       title: 'Konfirmasi Simpan Pengaturan Tampilan',
-      message: 'Apakah Anda yakin ingin menyimpan dan menerapkan perubahan branding, logo, nama, serta tata letak aplikasi?',
+      message: 'Apakah Anda yakin ingin menyimpan dan menerapkan perubahan branding, logo, nama, banner, serta tata letak aplikasi ke database?',
       confirmLabel: 'Ya, Simpan Pengaturan',
       tone: 'navy',
       onConfirm: async () => {
@@ -2678,14 +2698,13 @@ export function AdminDashboardView({
         setError('');
         const finalName = inputAppName.trim() || DEFAULT_APP_NAME;
         const finalTagline = inputAppTagline.trim() || DEFAULT_APP_TAGLINE;
-        const finalCreator = inputAppCreator.trim() || DEFAULT_APP_CREATOR;
         const finalLogo = inputLogoUrl.trim();
         const finalBanner = inputBannerUrl.trim() || DEFAULT_BANNER_URL;
 
         updateBranding({
           appName: finalName,
           appTagline: finalTagline,
-          appCreator: finalCreator,
+          appCreator: DEFAULT_APP_CREATOR,
           logoUrl: finalLogo,
           bannerUrl: finalBanner,
         });
@@ -2700,7 +2719,7 @@ export function AdminDashboardView({
             {
               app_name: finalName,
               app_tagline: finalTagline,
-              app_creator: finalCreator,
+              app_creator: DEFAULT_APP_CREATOR,
               app_logo_url: finalLogo,
               app_banner_url: finalBanner,
               theme_mode: getThemeModeLocal(),
@@ -2729,7 +2748,7 @@ export function AdminDashboardView({
             setBrandingNotice('Pengaturan tampilan & gambar berhasil diterapkan dan disimpan ke Database Google Sheets!');
           } else {
             setNotice('Pengaturan tampilan & gambar berhasil disimpan di penyimpanan lokal (Mode Demo).');
-            setBrandingNotice('Pengaturan tampilan berhasil disimpan secara lokal (Mode Demo).');
+            setBrandingNotice('Pengaturan tampilan & gambar berhasil disimpan secara lokal (Mode Demo).');
           }
         } catch (err) {
           const msg =
@@ -2747,16 +2766,17 @@ export function AdminDashboardView({
   const handleResetBranding = () => {
     requestConfirm({
       title: 'Konfirmasi Reset Tampilan Default',
-      message: 'Kembalikan logo, nama, pembuat, dan gambar banner dashboard ke pengaturan awal resmi Yayasan Tarakanita?',
+      message: 'Kembalikan logo, nama, tagline, dan gambar banner dashboard ke pengaturan awal resmi Yayasan Tarakanita?',
       confirmLabel: 'Ya, Reset ke Default',
       tone: 'amber',
       onConfirm: async () => {
         resetBranding();
         setInputAppName(DEFAULT_APP_NAME);
         setInputAppTagline(DEFAULT_APP_TAGLINE);
-        setInputAppCreator(DEFAULT_APP_CREATOR);
         setInputLogoUrl(DEFAULT_LOGO_URL);
         setInputBannerUrl(DEFAULT_BANNER_URL);
+        setLogoFitInfo('');
+        setBannerFitInfo('');
         try {
           await adminSaveSettingsPatch(
             {
@@ -2887,7 +2907,7 @@ export function AdminDashboardView({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      {/* Hidden file pickers for logo, banner, and excel upload */}
+      {/* Hidden file pickers for logo, banner, profile photo, agenda poster, and excel upload */}
       <input
         ref={logoFileInputRef}
         type="file"
@@ -2903,6 +2923,20 @@ export function AdminDashboardView({
         className="hidden"
       />
       <input
+        ref={alumniPhotoFileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+        onChange={handleAlumniPhotoFileChange}
+        className="hidden"
+      />
+      <input
+        ref={agendaImageFileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+        onChange={handleAgendaImageFileChange}
+        className="hidden"
+      />
+      <input
         ref={excelUploadInputRef}
         type="file"
         accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
@@ -2913,12 +2947,12 @@ export function AdminDashboardView({
       {/* Visual Dashboard Banner with active branding */}
       <div className="relative rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm min-h-[160px] sm:min-h-[190px] flex items-end">
         <img
-          src={bannerUrl}
+          src={resolveAppAssetUrl(bannerUrl || DEFAULT_BANNER_URL)}
           alt={appName}
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover"
           onError={(e) => {
-            (e.currentTarget as HTMLImageElement).src = DEFAULT_BANNER_URL;
+            (e.currentTarget as HTMLImageElement).src = resolveAppAssetUrl(DEFAULT_BANNER_URL);
           }}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/40 to-slate-900/10" />
@@ -3665,7 +3699,7 @@ export function AdminDashboardView({
                       {item.no_whatsapp && (
                         <a
                           href={`https://wa.me/${normalizePhone(item.no_whatsapp)}?text=${encodeURIComponent(
-                            `Salam Tarakanita! ✨ Halo Kak ${item.nama_panggilan || item.nama_lengkap}, data pendaftaran alumni Anda di JEJAK TARKI ${item.unit_sekolah || 'Sekolah Yayasan Tarakanita'} (ID: ${item.id_alumni}) telah RESMI DIKONFIRMASI & DIVERIFIKASI oleh Pengurus. Profil Anda kini aktif di Direktori Publik. Terima kasih!`
+                            `Salam Tarakanita! ✨ Halo Kak ${item.nama_panggilan || item.nama_lengkap}, data pendaftaran alumni Anda di ALSTAR (Alumni Sekolah Tarakanita) ${item.unit_sekolah || 'Sekolah Yayasan Tarakanita'} (ID: ${item.id_alumni}) telah RESMI DIKONFIRMASI & DIVERIFIKASI oleh Pengurus. Profil Anda kini aktif di Direktori Publik. Terima kasih!`
                           )}`}
                           target="_blank"
                           rel="noopener noreferrer"
@@ -3791,6 +3825,9 @@ export function AdminDashboardView({
                   : `Cakupan khusus ${koordinatorScopeLabel}`
                 : undefined
             }
+            onSelectAngkatan={(akt) => {
+              if (!hasAngkatanRestriction) setFilterAngkatan(String(akt));
+            }}
             onSelectUnit={(unit) => {
               if (!hasUnitRestriction) setFilterSekolah(unit);
             }}
@@ -6148,7 +6185,7 @@ export function AdminDashboardView({
                     </span>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
-                    Masukkan <strong>Link Google Spreadsheet</strong> &amp; <strong>Link Web App Apps Script (/exec)</strong> untuk menyinkronkan seluruh data &amp; pengaturan terkecil melalui <code>Code.gs v2.29.0</code>.
+                    Masukkan <strong>Link Google Spreadsheet</strong> &amp; <strong>Link Web App Apps Script (/exec)</strong> untuk menyinkronkan seluruh data &amp; pengaturan terkecil melalui <code>Code.gs v2.32.0</code>.
                   </p>
                 </div>
               </div>
@@ -6590,7 +6627,7 @@ export function AdminDashboardView({
                     Google Apps Script (<span className="font-mono">Code.gs</span>) Lengkap
                   </h3>
                   <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-sky-50 dark:bg-sky-950/60 text-[#0A2463] dark:text-sky-200 border border-sky-200 dark:border-sky-800 font-mono">
-                    v2.29.0
+                    v2.32.0
                   </span>
                   {codeGsMinimized && (
                     <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
@@ -6599,7 +6636,7 @@ export function AdminDashboardView({
                   )}
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  Skrip <span className="font-mono font-semibold">v2.29.0</span> di bawah sudah <strong>lengkap &amp; siap pakai</strong> untuk 5 tab Google Sheets (<code>Data_Alumni</code> 32 kolom, <code>Users</code> 10 kolom, <code>Info_Reuni</code> 13 kolom + status persetujuan, <code>Kategori_Agenda</code> 6 kolom + status persetujuan, <code>Pengaturan</code> 28 kunci), endpoint statistik <code>getStats</code> (persebaran Angkatan &amp; Bidang Pekerjaan), pengelompokan &amp; filter cepat Data Alumni per unit sekolah, filter status verifikasi, pembatasan data &amp; antrean konfirmasi (termasuk Konfirmasi Semua) Koordinator Alumni (&lt;Nama Sekolah&gt;) penuh sesuai sekolah asal (seluruh angkatan), proteksi akun sesi aktif dari penghapusan dan unverifikasi, notifikasi otomatis menutup dalam 10 detik untuk semua pengguna, filter + bulk edit/hapus akun PIC, serta sinkronisasi penuh dua arah <strong>Kirim &amp; Tarik Data</strong> hingga seluruh detail terkecil: logo, nama, tagline &amp; pembuat aplikasi, gambar banner, preferensi kolom PDF, tema, mode direktori, mode tampilan Data Alumni &amp; tata letak Tabel/Grid Kartu, status minimize struktur 5 tab, Code.gs &amp; panel alat Data Alumni, urutan default tabel alumni &amp; akun PIC, notifikasi, auto-sync, URL tautan database, gambar agenda, persetujuan usulan Koordinator, fitur <strong>Pilih Koordinator &amp; Generate Akun Alumni</strong> otomatis, serta tombol <strong>Login</strong> tukar pengguna langsung.
+                  Skrip <span className="font-mono font-semibold">v2.32.0</span> di bawah sudah <strong>lengkap &amp; siap pakai</strong> untuk 5 tab Google Sheets (<code>Data_Alumni</code> 32 kolom, <code>Users</code> 10 kolom, <code>Info_Reuni</code> 13 kolom + status persetujuan, <code>Kategori_Agenda</code> 6 kolom + status persetujuan, <code>Pengaturan</code> 28 kunci), endpoint statistik <code>getStats</code> (persebaran Angkatan, Unit Sekolah &amp; Bidang Pekerjaan), pengelompokan &amp; filter cepat Data Alumni per unit sekolah, filter status verifikasi, pembatasan data &amp; antrean konfirmasi (termasuk Konfirmasi Semua) Koordinator Alumni (&lt;Nama Sekolah&gt;) penuh sesuai sekolah asal (seluruh angkatan), proteksi akun sesi aktif dari penghapusan dan unverifikasi, notifikasi otomatis menutup dalam 10 detik untuk semua pengguna, filter + bulk edit/hapus akun PIC, penguncian nama pengembang resmi (<strong>Antonius Seno Pratomo, S.Kom.</strong>), banner default bertema resmi Sekolah Tarakanita, serta sinkronisasi penuh dua arah <strong>Kirim &amp; Tarik Data</strong> hingga seluruh detail terkecil: logo &amp; gambar banner kustom terkompresi otomatis (auto-fit), nama &amp; tagline aplikasi, preferensi kolom PDF, tema, mode direktori, mode tampilan Data Alumni &amp; tata letak Tabel/Grid Kartu, status minimize struktur 5 tab, Code.gs &amp; panel alat Data Alumni, urutan default tabel alumni &amp; akun PIC, notifikasi, auto-sync, URL tautan database, gambar agenda, persetujuan usulan Koordinator, fitur <strong>Pilih Koordinator &amp; Generate Akun Alumni</strong> otomatis, serta tombol <strong>Login</strong> tukar pengguna langsung.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -6732,7 +6769,7 @@ export function AdminDashboardView({
                 <div className="w-9 h-9 rounded-lg bg-slate-50 dark:bg-slate-800 flex items-center justify-center overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0">
                   {inputLogoUrl ? (
                     <img
-                      src={inputLogoUrl}
+                      src={resolveAppAssetUrl(inputLogoUrl)}
                       alt={inputAppName}
                       className="w-full h-full object-contain p-0.5"
                       onError={() => {
@@ -6762,12 +6799,12 @@ export function AdminDashboardView({
             {/* Mock Dashboard Banner Preview */}
             <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm min-h-[140px] sm:min-h-[170px] flex items-end">
               <img
-                src={inputBannerUrl || DEFAULT_BANNER_URL}
+                src={resolveAppAssetUrl(inputBannerUrl || DEFAULT_BANNER_URL)}
                 alt="Pratinjau Banner"
                 referrerPolicy="no-referrer"
                 className="absolute inset-0 w-full h-full object-cover"
                 onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).src = DEFAULT_BANNER_URL;
+                  (e.currentTarget as HTMLImageElement).src = resolveAppAssetUrl(DEFAULT_BANNER_URL);
                 }}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/40 to-transparent" />
@@ -6775,7 +6812,7 @@ export function AdminDashboardView({
                 <div className="w-12 h-12 rounded-xl bg-white/95 dark:bg-slate-900/95 p-1.5 shadow flex items-center justify-center shrink-0 border border-white/20">
                   {inputLogoUrl ? (
                     <img
-                      src={inputLogoUrl}
+                      src={resolveAppAssetUrl(inputLogoUrl)}
                       alt="Logo"
                       className="w-full h-full object-contain"
                     />
@@ -6830,7 +6867,7 @@ export function AdminDashboardView({
                   <div className="w-16 h-16 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-2 shadow-xs">
                     {inputLogoUrl ? (
                       <img
-                        src={inputLogoUrl}
+                        src={resolveAppAssetUrl(inputLogoUrl)}
                         alt="Logo Terang"
                         className="max-h-full max-w-full object-contain"
                       />
@@ -6845,7 +6882,7 @@ export function AdminDashboardView({
                   <div className="w-16 h-16 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center p-2 shadow-xs">
                     {inputLogoUrl ? (
                       <img
-                        src={inputLogoUrl}
+                        src={resolveAppAssetUrl(inputLogoUrl)}
                         alt="Logo Gelap"
                         className="max-h-full max-w-full object-contain"
                       />
@@ -6876,10 +6913,18 @@ export function AdminDashboardView({
                 <input
                   type="text"
                   value={inputLogoUrl}
-                  onChange={(e) => setInputLogoUrl(e.target.value)}
+                  onChange={(e) => {
+                    setInputLogoUrl(e.target.value);
+                    setLogoFitInfo('');
+                  }}
                   placeholder="https://... atau biarkan kosong untuk logo bawaan"
                   className="w-full min-h-[42px] px-3.5 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3E92CC]"
                 />
+                {logoFitInfo && (
+                  <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                    {logoFitInfo}
+                  </p>
+                )}
               </div>
 
               {/* Upload & Reset Buttons */}
@@ -6898,6 +6943,7 @@ export function AdminDashboardView({
                     type="button"
                     onClick={() => {
                       setInputLogoUrl('');
+                      setLogoFitInfo('');
                       setBrandingNotice('Logo dikembalikan ke Logo Tarakanita Resmi bawaan. Klik Simpan untuk menerapkan.');
                     }}
                     className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
@@ -6909,7 +6955,7 @@ export function AdminDashboardView({
               </div>
 
               <div className="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl border border-slate-100 dark:border-slate-800/80">
-                <strong>Tips Logo:</strong> Format PNG transparan atau SVG berasio 1:1 (persegi) memberikan hasil paling jernih pada mode terang dan gelap.
+                <strong>Tips Logo (Auto-Fit 256×256 px):</strong> Ukuran logo yang diunggah otomatis disesuaikan agar tetap proporsional dan tersimpan ringkas ke Google Sheets saat Anda menekan <strong>Simpan Pengaturan Tampilan</strong>.
               </div>
             </section>
 
@@ -6943,7 +6989,7 @@ export function AdminDashboardView({
                   type="text"
                   value={inputAppName}
                   onChange={(e) => setInputAppName(e.target.value)}
-                  placeholder="mis. JEJAK TARKI"
+                  placeholder="mis. ALSTAR"
                   className="w-full min-h-[42px] px-3.5 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold text-[#0A2463] dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3E92CC]"
                 />
               </div>
@@ -6967,33 +7013,28 @@ export function AdminDashboardView({
                 />
               </div>
 
-              {/* Creator Input */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    Pembuat / Pengembang Aplikasi
-                  </label>
-                  <span className="text-[10px] text-slate-400">
-                    Default: {DEFAULT_APP_CREATOR}
-                  </span>
+              {/* Fixed Official Creator Attribution */}
+              <div className="p-3 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-800/70 flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Pengembang / Pembuat Resmi (Tetap)
+                  </p>
+                  <p className="font-bold text-[#0A2463] dark:text-sky-100 mt-0.5">
+                    {DEFAULT_APP_CREATOR}
+                  </p>
                 </div>
-                <input
-                  type="text"
-                  value={inputAppCreator}
-                  onChange={(e) => setInputAppCreator(e.target.value)}
-                  placeholder="mis. Antonius Seno Pratomo, S.Kom."
-                  className="w-full min-h-[42px] px-3.5 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-medium text-[#0A2463] dark:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3E92CC]"
-                />
+                <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-800 text-[10px] font-bold text-[#0A2463] dark:text-sky-200 shrink-0">
+                  Terkunci Sistem
+                </span>
               </div>
 
-              <div className="flex items-center gap-2 pt-2">
+              <div className="flex items-center gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => {
                     setInputAppName(DEFAULT_APP_NAME);
                     setInputAppTagline(DEFAULT_APP_TAGLINE);
-                    setInputAppCreator(DEFAULT_APP_CREATOR);
-                    setBrandingNotice('Nama, tagline, dan pembuat dikembalikan ke bawaan JEJAK TARKI. Klik Simpan untuk menerapkan.');
+                    setBrandingNotice('Nama dan tagline dikembalikan ke bawaan ALSTAR. Klik Simpan untuk menerapkan.');
                   }}
                   className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
@@ -7020,7 +7061,7 @@ export function AdminDashboardView({
                     Gambar Banner Dashboard &amp; Hero Beranda
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Pilih preset foto kampus/kegiatan Tarakanita berkualitas tinggi, masukkan URL eksternal, atau unggah foto dari komputer
+                    Pilih preset kegiatan Tarakanita, masukkan URL eksternal, atau unggah gambar sendiri (dimensi otomatis disesuaikan ke rasio banner 1200×450 px)
                   </p>
                 </div>
               </div>
@@ -7034,6 +7075,30 @@ export function AdminDashboardView({
                 <span>Unggah Banner Sendiri</span>
               </button>
             </div>
+
+            {/* Active Custom Uploaded Banner Highlight (when not matching a built-in preset) */}
+            {inputBannerUrl && !BANNER_PRESETS.some((p) => p.url === inputBannerUrl) && (
+              <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 flex flex-col sm:flex-row sm:items-center gap-3">
+                <div className="w-full sm:w-44 h-20 rounded-lg overflow-hidden border border-emerald-200 dark:border-emerald-800 shrink-0 bg-slate-100 dark:bg-slate-800">
+                  <img
+                    src={resolveAppAssetUrl(inputBannerUrl)}
+                    alt="Banner Kustom Terpilih"
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).src = resolveAppAssetUrl(DEFAULT_BANNER_URL);
+                    }}
+                  />
+                </div>
+                <div className="flex-1 min-w-0 space-y-1">
+                  <p className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                    Banner Kustom Aktif di Pratinjau
+                  </p>
+                  <p className="text-[11px] text-emerald-800 dark:text-emerald-300 leading-relaxed">
+                    {bannerFitInfo || 'Gambar banner kustom siap diterapkan (otomatis menyesuaikan rasio banner).'} Klik <strong>Simpan Pengaturan Tampilan</strong> untuk menyimpan ke database Google Sheets.
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Presets Grid */}
             <div className="space-y-2">
@@ -7049,7 +7114,8 @@ export function AdminDashboardView({
                       type="button"
                       onClick={() => {
                         setInputBannerUrl(preset.url);
-                        setBrandingNotice(`Banner diubah ke "${preset.title}". Klik Simpan Pengaturan Tampilan untuk menerapkan.`);
+                        setBannerFitInfo('');
+                        setBrandingNotice(`Banner diubah ke "${preset.title}". Klik Simpan Pengaturan Tampilan untuk menerapkan ke database.`);
                       }}
                       className={`relative text-left rounded-xl overflow-hidden border p-2 transition-all cursor-pointer group flex flex-col justify-between ${
                         isSelected
@@ -7059,7 +7125,7 @@ export function AdminDashboardView({
                     >
                       <div className="relative h-28 w-full rounded-lg overflow-hidden bg-slate-100 dark:bg-slate-700 mb-2">
                         <img
-                          src={preset.url}
+                          src={resolveAppAssetUrl(preset.url)}
                           alt={preset.title}
                           className="w-full h-full object-cover transition-transform group-hover:scale-105 duration-300"
                         />
@@ -7092,22 +7158,29 @@ export function AdminDashboardView({
                 <input
                   type="text"
                   value={inputBannerUrl}
-                  onChange={(e) => setInputBannerUrl(e.target.value)}
-                  placeholder="https://... atau /src/assets/images/..."
+                  onChange={(e) => {
+                    setInputBannerUrl(e.target.value);
+                    setBannerFitInfo('');
+                  }}
+                  placeholder="https://... atau klik Unggah Banner Sendiri"
                   className="flex-1 min-h-[42px] px-3.5 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3E92CC]"
                 />
                 <button
                   type="button"
                   onClick={() => {
                     setInputBannerUrl(DEFAULT_BANNER_URL);
-                    setBrandingNotice('Banner direset ke Kampus Tarakanita Citra Raya (Default). Klik Simpan untuk menerapkan.');
+                    setBannerFitInfo('');
+                    setBrandingNotice('Banner direset ke Kampus Sekolah Tarakanita (Default). Klik Simpan Pengaturan Tampilan untuk menyimpan ke database.');
                   }}
                   className="min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset ke Kampus Default</span>
+                  <span>Reset ke Banner Tarakanita</span>
                 </button>
               </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Gambar banner dengan ukuran atau rasio tidak sesuai (mis. potret/persegi/terlalu besar) otomatis disesuaikan ke proporsi banner <strong>1200×450 px</strong> dan terkompresi agar langsung tersimpan ke Google Sheets saat menekan <strong>Simpan Pengaturan Tampilan</strong>.
+              </p>
             </div>
           </section>
 
@@ -7380,19 +7453,42 @@ export function AdminDashboardView({
                   </select>
                 </div>
 
-                <div className="sm:col-span-2 lg:col-span-3">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    URL Foto Profil (Opsional)
+                <div className="sm:col-span-2 lg:col-span-3 space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Foto Profil Alumni (Opsional · otomatis disesuaikan ke 400×400 px)
                   </label>
-                  <input
-                    type="url"
-                    value={editingAlumni.foto_url || ''}
-                    onChange={(e) =>
-                      setEditingAlumni({ ...editingAlumni, foto_url: e.target.value })
-                    }
-                    placeholder="https://..."
-                    className="w-full min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-xs"
-                  />
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    {editingAlumni.foto_url && (
+                      <img
+                        src={editingAlumni.foto_url}
+                        alt={editingAlumni.nama_lengkap}
+                        className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                      />
+                    )}
+                    <input
+                      type="text"
+                      value={editingAlumni.foto_url || ''}
+                      onChange={(e) => {
+                        setAlumniPhotoFitInfo('');
+                        setEditingAlumni({ ...editingAlumni, foto_url: e.target.value });
+                      }}
+                      placeholder="https://... atau klik Unggah Foto"
+                      className="flex-1 min-h-[40px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => alumniPhotoFileInputRef.current?.click()}
+                      className="min-h-[40px] px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-200 inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                    >
+                      <Upload className="w-3.5 h-3.5 text-[#3E92CC]" />
+                      <span>Unggah Foto</span>
+                    </button>
+                  </div>
+                  {alumniPhotoFitInfo && (
+                    <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                      {alumniPhotoFitInfo}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -7941,17 +8037,42 @@ export function AdminDashboardView({
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  URL Poster / Gambar Agenda (Opsional)
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Poster / Gambar Agenda (Opsional · otomatis disesuaikan ke 960×540 px)
                 </label>
-                <input
-                  type="url"
-                  value={agendaForm.gambar}
-                  onChange={(e) => setAgendaForm({ ...agendaForm, gambar: e.target.value })}
-                  placeholder="https://... (tautan poster atau foto acara)"
-                  className="w-full min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl"
-                />
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  {agendaForm.gambar && (
+                    <img
+                      src={resolveAppAssetUrl(agendaForm.gambar)}
+                      alt="Pratinjau Poster Agenda"
+                      className="w-20 h-11 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                    />
+                  )}
+                  <input
+                    type="text"
+                    value={agendaForm.gambar}
+                    onChange={(e) => {
+                      setAgendaImageFitInfo('');
+                      setAgendaForm({ ...agendaForm, gambar: e.target.value });
+                    }}
+                    placeholder="https://... atau klik Unggah Poster"
+                    className="flex-1 min-h-[42px] px-3 bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl font-mono text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => agendaImageFileInputRef.current?.click()}
+                    className="min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-200 inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-[#3E92CC]" />
+                    <span>Unggah Poster</span>
+                  </button>
+                </div>
+                {agendaImageFitInfo && (
+                  <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                    {agendaImageFitInfo}
+                  </p>
+                )}
               </div>
             </div>
 

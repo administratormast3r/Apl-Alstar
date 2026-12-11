@@ -19,6 +19,7 @@ import { AlumniRecord, StatusAktivitas } from '../types/alumni';
 
 interface AlumniDistributionChartsProps {
   alumni: AlumniRecord[];
+  onSelectAngkatan?: (angkatan: number) => void;
   onSelectUnit?: (unit: string) => void;
   onSelectBidang?: (bidang: string) => void;
   compact?: boolean;
@@ -157,6 +158,7 @@ function CustomActivityTooltip({
 
 export function AlumniDistributionCharts({
   alumni,
+  onSelectAngkatan,
   onSelectUnit,
   onSelectBidang,
   compact = false,
@@ -178,7 +180,7 @@ export function AlumniDistributionCharts({
     const map = new Map<number, ChartPoint>();
 
     alumni.forEach((item) => {
-      const akt = Number(item.angkatan) || 0;
+      const akt = Number(String(item.angkatan ?? '').replace(/[^0-9]/g, '')) || 0;
       if (!akt) return;
       let entry = map.get(akt);
       if (!entry) {
@@ -461,6 +463,7 @@ export function AlumniDistributionCharts({
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                       {angkatanData.length} angkatan terdata · urut Angkatan ke-1 hingga terbaru
+                      {onSelectAngkatan ? ' · klik batang untuk menyaring' : ''}
                     </p>
                   </div>
                 </div>
@@ -495,11 +498,29 @@ export function AlumniDistributionCharts({
                 </div>
               </div>
 
-              <div className="w-full flex-1" style={{ height: angkatanChartHeight }}>
-                <ResponsiveContainer width="100%" height="100%">
+              <div
+                className="w-full min-w-0 shrink-0"
+                style={{ width: '100%', height: `${angkatanChartHeight}px` }}
+              >
+                <ResponsiveContainer width="100%" height={angkatanChartHeight} minWidth={0}>
                   <BarChart
                     data={angkatanData}
-                    margin={{ top: 8, right: 12, left: -16, bottom: 8 }}
+                    margin={{ top: 8, right: 12, left: -12, bottom: 8 }}
+                    onClick={(state) => {
+                      if (!onSelectAngkatan || !state) return;
+                      const lbl = state.activeLabel != null ? String(state.activeLabel) : '';
+                      const idx =
+                        typeof state.activeTooltipIndex === 'number'
+                          ? state.activeTooltipIndex
+                          : Number(state.activeTooltipIndex);
+                      const matched =
+                        angkatanData.find((d) => d.label === lbl || d.key === lbl) ||
+                        (Number.isFinite(idx) && idx >= 0 ? angkatanData[idx] : undefined);
+                      if (matched) {
+                        const aktNum = Number(matched.key);
+                        if (aktNum > 0) onSelectAngkatan(aktNum);
+                      }
+                    }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} vertical={false} />
                     <XAxis
@@ -534,6 +555,12 @@ export function AlumniDistributionCharts({
                           fill={verifiedFill}
                           radius={[0, 0, 0, 0]}
                           maxBarSize={28}
+                          className={onSelectAngkatan ? 'cursor-pointer' : undefined}
+                          onClick={(barItem) => {
+                            const rec = (barItem as { payload?: ChartPoint })?.payload;
+                            const aktNum = Number(rec?.key);
+                            if (onSelectAngkatan && aktNum > 0) onSelectAngkatan(aktNum);
+                          }}
                         />
                         <Bar
                           dataKey="menunggu"
@@ -542,6 +569,12 @@ export function AlumniDistributionCharts({
                           fill={pendingFill}
                           radius={[4, 4, 0, 0]}
                           maxBarSize={28}
+                          className={onSelectAngkatan ? 'cursor-pointer' : undefined}
+                          onClick={(barItem) => {
+                            const rec = (barItem as { payload?: ChartPoint })?.payload;
+                            const aktNum = Number(rec?.key);
+                            if (onSelectAngkatan && aktNum > 0) onSelectAngkatan(aktNum);
+                          }}
                         />
                       </>
                     ) : (
@@ -553,6 +586,12 @@ export function AlumniDistributionCharts({
                           fill={verifiedFill}
                           radius={[0, 0, 0, 0]}
                           maxBarSize={28}
+                          className={onSelectAngkatan ? 'cursor-pointer' : undefined}
+                          onClick={(barItem) => {
+                            const rec = (barItem as { payload?: ChartPoint })?.payload;
+                            const aktNum = Number(rec?.key);
+                            if (onSelectAngkatan && aktNum > 0) onSelectAngkatan(aktNum);
+                          }}
                         />
                         <Bar
                           dataKey="nonKarier"
@@ -561,6 +600,12 @@ export function AlumniDistributionCharts({
                           fill={studiFill}
                           radius={[4, 4, 0, 0]}
                           maxBarSize={28}
+                          className={onSelectAngkatan ? 'cursor-pointer' : undefined}
+                          onClick={(barItem) => {
+                            const rec = (barItem as { payload?: ChartPoint })?.payload;
+                            const aktNum = Number(rec?.key);
+                            if (onSelectAngkatan && aktNum > 0) onSelectAngkatan(aktNum);
+                          }}
                         />
                       </>
                     )}
@@ -584,6 +629,7 @@ export function AlumniDistributionCharts({
                       {hideEmptyUnitsToggle
                         ? `${activeUnitData.length} unit sekolah terisi dalam cakupan ini`
                         : `${activeUnitData.length} dari ${allUnitData.length} unit Tarakanita terisi data`}
+                      {onSelectUnit ? ' · klik batang untuk menyaring' : ''}
                     </p>
                   </div>
                 </div>
@@ -603,20 +649,27 @@ export function AlumniDistributionCharts({
                   )}
               </div>
 
-              <div className="w-full flex-1" style={{ height: unitChartHeight }}>
-                <ResponsiveContainer width="100%" height="100%">
+              <div
+                className="w-full min-w-0 shrink-0"
+                style={{ width: '100%', height: `${unitChartHeight}px` }}
+              >
+                <ResponsiveContainer width="100%" height={unitChartHeight} minWidth={0}>
                   <BarChart
                     data={displayedUnitData}
                     layout="vertical"
                     margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
                     onClick={(state) => {
-                      if (
-                        onSelectUnit &&
-                        state &&
-                        typeof state.activeLabel === 'string' &&
-                        state.activeLabel
-                      ) {
-                        onSelectUnit(state.activeLabel);
+                      if (!onSelectUnit || !state) return;
+                      const lbl = state.activeLabel != null ? String(state.activeLabel) : '';
+                      const idx =
+                        typeof state.activeTooltipIndex === 'number'
+                          ? state.activeTooltipIndex
+                          : Number(state.activeTooltipIndex);
+                      const matched =
+                        displayedUnitData.find((d) => d.label === lbl || d.fullLabel === lbl) ||
+                        (Number.isFinite(idx) && idx >= 0 ? displayedUnitData[idx] : undefined);
+                      if (matched?.fullLabel) {
+                        onSelectUnit(matched.fullLabel);
                       }
                     }}
                   >
@@ -631,12 +684,12 @@ export function AlumniDistributionCharts({
                     <YAxis
                       type="category"
                       dataKey="label"
-                      width={168}
+                      width={156}
                       tick={{ fill: tickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
                       tickFormatter={(val: string) =>
-                        val.length > 25 ? `${val.slice(0, 23)}…` : val
+                        val.length > 24 ? `${val.slice(0, 22)}…` : val
                       }
                     />
                     <Tooltip
@@ -654,6 +707,10 @@ export function AlumniDistributionCharts({
                       radius={[0, 0, 0, 0]}
                       barSize={18}
                       className={onSelectUnit ? 'cursor-pointer' : undefined}
+                      onClick={(barItem) => {
+                        const rec = (barItem as { payload?: ChartPoint })?.payload;
+                        if (onSelectUnit && rec?.fullLabel) onSelectUnit(rec.fullLabel);
+                      }}
                     />
                     <Bar
                       dataKey="menunggu"
@@ -663,6 +720,10 @@ export function AlumniDistributionCharts({
                       radius={[0, 4, 4, 0]}
                       barSize={18}
                       className={onSelectUnit ? 'cursor-pointer' : undefined}
+                      onClick={(barItem) => {
+                        const rec = (barItem as { payload?: ChartPoint })?.payload;
+                        if (onSelectUnit && rec?.fullLabel) onSelectUnit(rec.fullLabel);
+                      }}
                     />
                   </BarChart>
                 </ResponsiveContainer>
@@ -703,25 +764,27 @@ export function AlumniDistributionCharts({
                 )}
               </div>
 
-              <div className="w-full flex-1" style={{ height: bidangChartHeight }}>
-                <ResponsiveContainer width="100%" height="100%">
+              <div
+                className="w-full min-w-0 shrink-0"
+                style={{ width: '100%', height: `${bidangChartHeight}px` }}
+              >
+                <ResponsiveContainer width="100%" height={bidangChartHeight} minWidth={0}>
                   <BarChart
                     data={displayedBidangData}
                     layout="vertical"
                     margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
                     onClick={(state) => {
-                      if (
-                        onSelectBidang &&
-                        state &&
-                        typeof state.activeLabel === 'string' &&
-                        state.activeLabel
-                      ) {
-                        const matched = displayedBidangData.find(
-                          (b) => b.label === state.activeLabel
-                        );
-                        if (matched && !matched.isFallback) {
-                          onSelectBidang(matched.fullLabel);
-                        }
+                      if (!onSelectBidang || !state) return;
+                      const lbl = state.activeLabel != null ? String(state.activeLabel) : '';
+                      const idx =
+                        typeof state.activeTooltipIndex === 'number'
+                          ? state.activeTooltipIndex
+                          : Number(state.activeTooltipIndex);
+                      const matched =
+                        displayedBidangData.find((b) => b.label === lbl || b.fullLabel === lbl) ||
+                        (Number.isFinite(idx) && idx >= 0 ? displayedBidangData[idx] : undefined);
+                      if (matched && !matched.isFallback) {
+                        onSelectBidang(matched.fullLabel);
                       }
                     }}
                   >
@@ -736,7 +799,7 @@ export function AlumniDistributionCharts({
                     <YAxis
                       type="category"
                       dataKey="label"
-                      width={168}
+                      width={156}
                       tick={{ fill: tickColor, fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
@@ -758,6 +821,10 @@ export function AlumniDistributionCharts({
                       fill={verifiedFill}
                       barSize={18}
                       className={onSelectBidang ? 'cursor-pointer' : undefined}
+                      onClick={(barItem) => {
+                        const rec = (barItem as { payload?: BidangPoint })?.payload;
+                        if (onSelectBidang && rec && !rec.isFallback) onSelectBidang(rec.fullLabel);
+                      }}
                     />
                     <Bar
                       dataKey="wirausaha"
@@ -766,6 +833,10 @@ export function AlumniDistributionCharts({
                       fill={pendingFill}
                       barSize={18}
                       className={onSelectBidang ? 'cursor-pointer' : undefined}
+                      onClick={(barItem) => {
+                        const rec = (barItem as { payload?: BidangPoint })?.payload;
+                        if (onSelectBidang && rec && !rec.isFallback) onSelectBidang(rec.fullLabel);
+                      }}
                     />
                     <Bar
                       dataKey="studiLainnya"
@@ -775,6 +846,10 @@ export function AlumniDistributionCharts({
                       radius={[0, 4, 4, 0]}
                       barSize={18}
                       className={onSelectBidang ? 'cursor-pointer' : undefined}
+                      onClick={(barItem) => {
+                        const rec = (barItem as { payload?: BidangPoint })?.payload;
+                        if (onSelectBidang && rec && !rec.isFallback) onSelectBidang(rec.fullLabel);
+                      }}
                     />
                   </BarChart>
                 </ResponsiveContainer>

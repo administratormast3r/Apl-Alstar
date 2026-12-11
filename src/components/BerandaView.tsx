@@ -9,10 +9,11 @@ import {
   Shield,
   Users,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
 import { AlumniRecord, AppView, InfoReuni } from '../types/alumni';
 import { useBranding, AppLogo, DEFAULT_BANNER_URL } from '../context/BrandingContext';
+import { resolveAppAssetUrl } from '../utils/appPath';
 import { AlumniDistributionCharts } from './AlumniDistributionCharts';
 
 interface BerandaViewProps {
@@ -20,6 +21,7 @@ interface BerandaViewProps {
   infoReuni: InfoReuni[];
   onNavigate: (view: AppView) => void;
   onSelectAlumni: (record: AlumniRecord) => void;
+  onSelectAngkatan?: (angkatan: number) => void;
   onSelectUnit?: (unit: string) => void;
   onSelectBidang?: (bidang: string) => void;
 }
@@ -29,11 +31,16 @@ export function BerandaView({
   infoReuni,
   onNavigate,
   onSelectAlumni,
+  onSelectAngkatan,
   onSelectUnit,
   onSelectBidang,
 }: BerandaViewProps) {
   const { appName, appTagline, bannerUrl } = useBranding();
   const [heroImgError, setHeroImgError] = useState(false);
+
+  useEffect(() => {
+    setHeroImgError(false);
+  }, [bannerUrl]);
 
   const stats = useMemo(() => {
     const total = alumni.length;
@@ -156,7 +163,7 @@ export function BerandaView({
               <div className="relative h-64 sm:h-80 lg:h-full min-h-[290px] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800">
                 {!heroImgError ? (
                   <img
-                    src={bannerUrl || DEFAULT_BANNER_URL}
+                    src={resolveAppAssetUrl(bannerUrl || DEFAULT_BANNER_URL)}
                     alt={appName}
                     referrerPolicy="no-referrer"
                     onError={() => setHeroImgError(true)}
@@ -232,6 +239,7 @@ export function BerandaView({
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <AlumniDistributionCharts
           alumni={alumni}
+          onSelectAngkatan={onSelectAngkatan}
           onSelectUnit={handleOpenUnit}
           onSelectBidang={onSelectBidang}
         />
@@ -428,7 +436,7 @@ export function BerandaView({
               {agenda.gambar && (
                 <div className="aspect-[4/3] w-full bg-slate-100 dark:bg-slate-800 overflow-hidden border-b border-slate-100 dark:border-slate-800">
                   <img
-                    src={agenda.gambar}
+                    src={resolveAppAssetUrl(agenda.gambar)}
                     alt={agenda.judul}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"
@@ -467,7 +475,7 @@ export function BerandaView({
               Partisipasi Alumni Lintas Angkatan
             </p>
             <h2 className="font-display text-2xl sm:text-3xl font-bold leading-snug">
-              Sudahkah data studi dan karier Anda tercatat di JEJAK TARKI?
+              Sudahkah data studi dan karier Anda tercatat di {appName}?
             </h2>
             <p className="text-sm text-sky-100/90 leading-relaxed">
               Pembaruan data mandiri menggunakan fitur <strong>Cek Status &amp; Muat Data</strong>{' '}

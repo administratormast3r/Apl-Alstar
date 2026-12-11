@@ -41,6 +41,7 @@ export default function App() {
   const [gasModalOpen, setGasModalOpen] = useState(false);
   const [selectedAlumni, setSelectedAlumni] = useState<AlumniRecord | null>(null);
   const [direktoriUnitFilter, setDirektoriUnitFilter] = useState<string>('ALL');
+  const [direktoriAngkatanFilter, setDirektoriAngkatanFilter] = useState<string>('ALL');
   const [direktoriIndustriFilter, setDirektoriIndustriFilter] = useState<string>('ALL');
 
   const loadPublic = useCallback(async () => {
@@ -90,6 +91,7 @@ export default function App() {
     }
     if (view === 'direktori') {
       setDirektoriUnitFilter('ALL');
+      setDirektoriAngkatanFilter('ALL');
       setDirektoriIndustriFilter('ALL');
     }
     setActiveView(view);
@@ -98,6 +100,15 @@ export default function App() {
 
   const handleNavigateToUnit = (unit: string) => {
     setDirektoriUnitFilter(unit);
+    setDirektoriAngkatanFilter('ALL');
+    setDirektoriIndustriFilter('ALL');
+    setActiveView('direktori');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleNavigateToAngkatan = (angkatan: number) => {
+    setDirektoriUnitFilter('ALL');
+    setDirektoriAngkatanFilter(String(angkatan));
     setDirektoriIndustriFilter('ALL');
     setActiveView('direktori');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -105,6 +116,7 @@ export default function App() {
 
   const handleNavigateToBidang = (bidang: string) => {
     setDirektoriUnitFilter('ALL');
+    setDirektoriAngkatanFilter('ALL');
     setDirektoriIndustriFilter(bidang);
     setActiveView('direktori');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -133,6 +145,7 @@ export default function App() {
                 infoReuni={infoReuni}
                 onNavigate={handleNavigate}
                 onSelectAlumni={(a) => setSelectedAlumni(a)}
+                onSelectAngkatan={handleNavigateToAngkatan}
                 onSelectUnit={handleNavigateToUnit}
                 onSelectBidang={handleNavigateToBidang}
               />
@@ -143,6 +156,7 @@ export default function App() {
                 alumni={alumni}
                 onSelectAlumni={(a) => setSelectedAlumni(a)}
                 initialUnitFilter={direktoriUnitFilter}
+                initialAngkatanFilter={direktoriAngkatanFilter}
                 initialIndustriFilter={direktoriIndustriFilter}
               />
             )}
@@ -193,7 +207,7 @@ export default function App() {
       <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 mt-12 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
           <p>
-            © {new Date().getFullYear()} JEJAK TARKI · Jejaring Alumni &amp; Humas Sekolah Yayasan Tarakanita
+            © {new Date().getFullYear()} ALSTAR (Alumni Sekolah Tarakanita) · Jejaring Alumni &amp; Humas Sekolah Yayasan Tarakanita
           </p>
           <div className="flex items-center gap-4">
             <button

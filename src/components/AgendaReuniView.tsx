@@ -1,6 +1,8 @@
 import { Calendar, MapPin, MessageCircle, UserCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { getAgendaCategories } from '../services/alumniService';
+import { useBranding } from '../context/BrandingContext';
+import { resolveAppAssetUrl } from '../utils/appPath';
 import { InfoReuni } from '../types/alumni';
 
 interface AgendaReuniViewProps {
@@ -8,6 +10,7 @@ interface AgendaReuniViewProps {
 }
 
 export function AgendaReuniView({ infoReuni }: AgendaReuniViewProps) {
+  const { appName } = useBranding();
   const [selectedKategori, setSelectedKategori] = useState<string>('Semua');
 
   const categories = useMemo(
@@ -75,7 +78,7 @@ export function AgendaReuniView({ infoReuni }: AgendaReuniViewProps) {
                 {agenda.gambar && (
                   <div className="aspect-[16/9] w-full bg-slate-100 dark:bg-slate-800 overflow-hidden border-b border-slate-100 dark:border-slate-800">
                     <img
-                      src={agenda.gambar}
+                      src={resolveAppAssetUrl(agenda.gambar)}
                       alt={agenda.judul}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
@@ -114,7 +117,7 @@ export function AgendaReuniView({ infoReuni }: AgendaReuniViewProps) {
                         {hasWa && (
                           <a
                             href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
-                              `Halo Panitia, saya ingin bertanya terkait agenda "${agenda.judul}" di JEJAK TARKI.`
+                              `Halo Panitia, saya ingin bertanya terkait agenda "${agenda.judul}" di ${appName} (Alumni Sekolah Tarakanita).`
                             )}`}
                             target="_blank"
                             rel="noopener noreferrer"

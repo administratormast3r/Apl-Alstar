@@ -1,14 +1,15 @@
 /**
- * JEJAK TARKI — Google Apps Script Backend API (Web App)
+ * ALSTAR (Alumni Sekolah Tarakanita) — Google Apps Script Backend API (Web App)
  * Jaringan Sekolah Yayasan Tarakanita
  *
- * Versi Script : 2.29.0 (2026-12-09)
+ * Versi Script : 2.32.0 (2026-12-10)
  * Catatan      : File ini SUDAH LENGKAP dan siap ditempel ke Apps Script.
  *                Menyimpan SELURUH data & pengaturan aplikasi hingga detail terkecil ke 5 tab Spreadsheet:
  *                Data_Alumni, Users, Info_Reuni (13 kolom + status_persetujuan), Kategori_Agenda (6 kolom + status_persetujuan),
- *                dan Pengaturan (28 kunci lengkap termasuk logo, banner, mode tampilan grup/daftar, mode tata letak Tabel/Grid Kartu pada semua tabel, pengurutan, serta status minimize panel & tab),
+ *                dan Pengaturan (28 kunci lengkap termasuk logo & banner kustom hasil auto-fit <= 49.500 karakter — kosong memakai banner bawaan resmi Sekolah Tarakanita, pengembang resmi terkunci Antonius Seno Pratomo, S.Kom., mode tampilan grup/daftar, mode tata letak Tabel/Grid Kartu pada semua tabel, pengurutan, serta status minimize panel & tab),
  *                fitur Tukar Pengguna (Login) khusus Super Admin, proteksi akun sesi aktif (anti-hapus & anti-unverifikasi), cakupan ketat unit Koordinator Alumni,
- *                serta endpoint statistik persebaran Angkatan & Bidang Pekerjaan (?action=getStats).
+ *                serta endpoint statistik persebaran Angkatan, Unit Sekolah & Bidang Pekerjaan (?action=getStats).
+ *                Mendukung penayangan web di root maupun subpath /alstar/ (http://tarakanita.ddns.net/alstar/) dan lokal port 9630.
  *
  * CARA MENGHUBUNGKAN DATABASE SPREADSHEET & DEPLOY WEB APP:
  * - Langkah 1: Buka Google Spreadsheet database Anda > klik Extensions > Apps Script, tempel seluruh script ini.
@@ -22,10 +23,11 @@
  * - Opsional (Standalone): Isi konstanta SPREADSHEET_LINK di bawah hanya jika script tidak dibuat dari dalam Sheets.
  */
 
-const CODE_GS_VERSION = '2.29.0';
-const CODE_GS_RELEASE_DATE = '2026-12-09';
+const CODE_GS_VERSION = '2.32.0';
+const CODE_GS_RELEASE_DATE = '2026-12-10';
 const DEFAULT_PDF_COLUMNS_GS = 'no,unit_sekolah,nama_lengkap,angkatan,no_whatsapp,email,kota_domisili,status_studi,status_aktivitas,status_verifikasi';
-const DEFAULT_APP_TAGLINE_GS = 'Sistem Pendataan, Tracer Study & Jejaring Alumni Sekolah Yayasan Tarakanita';
+const DEFAULT_APP_NAME_GS = 'ALSTAR';
+const DEFAULT_APP_TAGLINE_GS = 'Alumni Sekolah Tarakanita · Sistem Pendataan, Tracer Study & Jejaring Alumni Sekolah Yayasan Tarakanita';
 const DEFAULT_APP_CREATOR_GS = 'Antonius Seno Pratomo, S.Kom.';
 
 // Kosongkan jika script dibuka dari menu Extensions > Apps Script di dalam Google Sheets Anda.
@@ -279,7 +281,7 @@ function ensureCategoriesSeeded_(ss, infoRows, extraNames, authorName, syncOptio
   }
 
   for (let d = 0; d < DEFAULT_AGENDA_CATEGORIES_GS.length; d++) {
-    queueIfMissing(DEFAULT_AGENDA_CATEGORIES_GS[d], 'Standar', 'Sistem JEJAK TARKI', 'Disetujui', nowIso);
+    queueIfMissing(DEFAULT_AGENDA_CATEGORIES_GS[d], 'Standar', 'Sistem ALSTAR', 'Disetujui', nowIso);
   }
 
   if (syncOptions && Array.isArray(syncOptions.categoryItems)) {
@@ -446,16 +448,18 @@ function ensureSettingsSeeded_(ss, props) {
     toUpsert.push({ key: 'spreadsheet_url', value: ss.getUrl(), keterangan: 'Tautan Google Spreadsheet database aktif' });
     map['spreadsheet_url'] = ss.getUrl();
   }
-  if (map['app_name'] === undefined || map['app_name'] === '') {
-    toUpsert.push({ key: 'app_name', value: 'JEJAK TARKI', keterangan: 'Nama resmi aplikasi' });
-    map['app_name'] = 'JEJAK TARKI';
+  const curAppName = String(map['app_name'] || '').trim();
+  if (!curAppName || curAppName.toUpperCase() === 'JEJAK TARKI') {
+    toUpsert.push({ key: 'app_name', value: DEFAULT_APP_NAME_GS, keterangan: 'Nama resmi aplikasi (ALSTAR — Alumni Sekolah Tarakanita)' });
+    map['app_name'] = DEFAULT_APP_NAME_GS;
   }
-  if (map['app_tagline'] === undefined || map['app_tagline'] === '') {
+  const curTagline = String(map['app_tagline'] || '').trim();
+  if (!curTagline || curTagline === 'Sistem Pendataan, Tracer Study & Jejaring Alumni Sekolah Yayasan Tarakanita') {
     toUpsert.push({ key: 'app_tagline', value: DEFAULT_APP_TAGLINE_GS, keterangan: 'Tagline / subjudul resmi aplikasi' });
     map['app_tagline'] = DEFAULT_APP_TAGLINE_GS;
   }
-  if (map['app_creator'] === undefined || map['app_creator'] === '') {
-    toUpsert.push({ key: 'app_creator', value: DEFAULT_APP_CREATOR_GS, keterangan: 'Nama pembuat / pengembang resmi aplikasi' });
+  if (String(map['app_creator'] || '').trim() !== DEFAULT_APP_CREATOR_GS) {
+    toUpsert.push({ key: 'app_creator', value: DEFAULT_APP_CREATOR_GS, keterangan: 'Nama pembuat / pengembang resmi aplikasi (terkunci sistem)' });
     map['app_creator'] = DEFAULT_APP_CREATOR_GS;
   }
   if (map['app_logo_url'] === undefined) {
@@ -463,7 +467,7 @@ function ensureSettingsSeeded_(ss, props) {
     map['app_logo_url'] = '';
   }
   if (map['app_banner_url'] === undefined) {
-    toUpsert.push({ key: 'app_banner_url', value: '', keterangan: 'URL atau preset banner dashboard / beranda (kosong = banner default)' });
+    toUpsert.push({ key: 'app_banner_url', value: '', keterangan: 'URL atau preset banner Sekolah Tarakanita / kustom (kosong = banner default Sekolah Tarakanita)' });
     map['app_banner_url'] = '';
   }
   if (map['pdf_export_columns'] === undefined || map['pdf_export_columns'] === '') {
@@ -536,7 +540,7 @@ function ensureSettingsSeeded_(ss, props) {
     map['last_sync_by'] = '';
   }
   if (String(map['code_gs_version'] || '') !== CODE_GS_VERSION) {
-    toUpsert.push({ key: 'code_gs_version', value: CODE_GS_VERSION, keterangan: 'Versi backend Google Apps Script JEJAK TARKI' });
+    toUpsert.push({ key: 'code_gs_version', value: CODE_GS_VERSION, keterangan: 'Versi backend Google Apps Script ALSTAR' });
   }
 
   if (toUpsert.length > 0) {
@@ -573,9 +577,9 @@ function ensureSettingsSeeded_(ss, props) {
     lastSyncAt: map['last_sync_at'] ? String(map['last_sync_at']) : '',
     lastSyncBy: map['last_sync_by'] ? String(map['last_sync_by']) : '',
     gasUrl: map['gas_web_app_url'] ? String(map['gas_web_app_url']) : '',
-    appName: String(map['app_name'] || 'JEJAK TARKI'),
+    appName: String(map['app_name'] || DEFAULT_APP_NAME_GS),
     appTagline: String(map['app_tagline'] || DEFAULT_APP_TAGLINE_GS),
-    appCreator: String(map['app_creator'] || DEFAULT_APP_CREATOR_GS),
+    appCreator: DEFAULT_APP_CREATOR_GS,
     logoUrl: String(map['app_logo_url'] || ''),
     bannerUrl: String(map['app_banner_url'] || ''),
     pdfExportColumns: String(map['pdf_export_columns'] || DEFAULT_PDF_COLUMNS_GS)
@@ -597,7 +601,7 @@ function setupInitialDatabase() {
   ensureSheetWithHeaders_(ss, SHEET_NAMES.USERS, USER_HEADERS);
   const infoSheet = ensureSheetWithHeaders_(ss, SHEET_NAMES.INFO, INFO_HEADERS);
   const infoRows = sheetToObjects_(infoSheet);
-  ensureCategoriesSeeded_(ss, infoRows, [], 'Sistem JEJAK TARKI');
+  ensureCategoriesSeeded_(ss, infoRows, [], 'Sistem ALSTAR');
   ensureSettingsSeeded_(ss, props);
 }
 
@@ -789,7 +793,7 @@ function handleGetPublicData_() {
   const existingUsers = getExistingUsers_(usersSheet);
   const alumniRows = sheetToObjects_(alumniSheet);
   const infoRows = sheetToObjects_(infoSheet);
-  const catState = ensureCategoriesSeeded_(ss, infoRows, [], 'Sistem JEJAK TARKI');
+  const catState = ensureCategoriesSeeded_(ss, infoRows, [], 'Sistem ALSTAR');
   const settingsState = ensureSettingsSeeded_(ss, props);
 
   const publicAlumni = alumniRows.map(function (row) {
@@ -1981,7 +1985,7 @@ function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCat
     const settingsBatch = [
       { key: 'last_sync_at', value: nowIso, keterangan: 'Waktu kirim data terakhir oleh ' + session.nama_lengkap },
       { key: 'last_sync_by', value: session.nama_lengkap + ' (' + syncRoleLabel + ')', keterangan: 'Pengurus yang terakhir melakukan sinkronisasi' },
-      { key: 'code_gs_version', value: CODE_GS_VERSION, keterangan: 'Versi backend Google Apps Script JEJAK TARKI' }
+      { key: 'code_gs_version', value: CODE_GS_VERSION, keterangan: 'Versi backend Google Apps Script ALSTAR' }
     ];
     if (settingsInput) {
       if (typeof settingsInput.emailNotifEnabled === 'boolean') {
@@ -2015,7 +2019,7 @@ function handleAdminSyncPush_(token, incomingList, incomingInfoList, incomingCat
         settingsBatch.push({ key: 'app_tagline', value: String(settingsInput.appTagline || '').trim(), keterangan: 'Tagline / subjudul resmi aplikasi' });
       }
       if (settingsInput.appCreator !== undefined) {
-        settingsBatch.push({ key: 'app_creator', value: String(settingsInput.appCreator || '').trim() || DEFAULT_APP_CREATOR_GS, keterangan: 'Nama pembuat / pengembang resmi aplikasi' });
+        settingsBatch.push({ key: 'app_creator', value: DEFAULT_APP_CREATOR_GS, keterangan: 'Nama pembuat / pengembang resmi aplikasi (terkunci sistem)' });
       }
       if (settingsInput.logoUrl !== undefined) {
         settingsBatch.push({ key: 'app_logo_url', value: String(settingsInput.logoUrl || '').trim(), keterangan: 'URL atau Base64 custom logo aplikasi' });
@@ -2298,7 +2302,7 @@ function handleAdminSetSettings_(token, settings) {
       entries.push({ key: 'app_tagline', value: String(settings.app_tagline || '').trim(), keterangan: 'Tagline / subjudul resmi aplikasi' });
     }
     if (settings.app_creator !== undefined) {
-      entries.push({ key: 'app_creator', value: String(settings.app_creator || '').trim() || DEFAULT_APP_CREATOR_GS, keterangan: 'Nama pembuat / pengembang resmi aplikasi' });
+      entries.push({ key: 'app_creator', value: DEFAULT_APP_CREATOR_GS, keterangan: 'Nama pembuat / pengembang resmi aplikasi (terkunci sistem)' });
     }
     if (settings.app_logo_url !== undefined) {
       entries.push({ key: 'app_logo_url', value: String(settings.app_logo_url || '').trim(), keterangan: 'URL atau Base64 custom logo aplikasi' });
@@ -2630,7 +2634,7 @@ function handleAdminGenerateAlumniUsers_(token, incomingAlumni) {
     upsertSettingsBatch_(ss, [
       { key: 'last_sync_at', value: nowIso, keterangan: 'Waktu sinkronisasi terakhir oleh ' + session.nama_lengkap },
       { key: 'last_sync_by', value: syncBy, keterangan: 'Pengurus yang terakhir melakukan sinkronisasi' },
-      { key: 'code_gs_version', value: CODE_GS_VERSION, keterangan: 'Versi backend Google Apps Script JEJAK TARKI' }
+      { key: 'code_gs_version', value: CODE_GS_VERSION, keterangan: 'Versi backend Google Apps Script ALSTAR' }
     ]);
 
     const parts = [];
@@ -2698,7 +2702,7 @@ function sendFonnteNotification_(alumni, isUpdate) {
   const pesan =
     'Salam Tarakanita! ✨\n\n' +
     'Terima kasih Kak *' + alumni.nama_lengkap + '* (' + (alumni.unit_sekolah || 'Sekolah Tarakanita') + ' · Angkatan ' + alumni.angkatan + ') ' +
-    'telah melakukan ' + actionText + ' pada *JEJAK TARKI*.\n\n' +
+    'telah melakukan ' + actionText + ' pada *ALSTAR (Alumni Sekolah Tarakanita)*.\n\n' +
     '• ID Alumni: ' + alumni.id_alumni + '\n' +
     '• Domisili: ' + alumni.kota_domisili + '\n' +
     '• Status: ' + alumni.status_aktivitas + '\n\n' +
@@ -2728,13 +2732,13 @@ function sendEmailNotification_(alumni, isUpdate, isForceDisabled) {
   }
   if (!alumni.email) return;
   const subject = isUpdate
-    ? '[JEJAK TARKI] Konfirmasi Pembaruan Data Alumni — ' + alumni.nama_lengkap
-    : '[JEJAK TARKI] Selamat Datang di Jejaring Alumni Sekolah Yayasan Tarakanita';
+    ? '[ALSTAR] Konfirmasi Pembaruan Data Alumni — ' + alumni.nama_lengkap
+    : '[ALSTAR] Selamat Datang di Jejaring Alumni Sekolah Yayasan Tarakanita';
 
   const body =
     'Salam Tarakanita,\n\n' +
     'Terima kasih Kak ' + alumni.nama_lengkap + ' (' + (alumni.unit_sekolah || 'Sekolah Tarakanita') + ' · Angkatan ' + alumni.angkatan + ') ' +
-    'telah melengkapi data pada portal JEJAK TARKI.\n\n' +
+    'telah melengkapi data pada portal ALSTAR (Alumni Sekolah Tarakanita).\n\n' +
     'ID Alumni: ' + alumni.id_alumni + '\n' +
     'Domisili: ' + alumni.kota_domisili + ', ' + alumni.negara_domisili + '\n\n' +
     'Hormat kami,\nTim Humas & Pengurus Alumni Yayasan Tarakanita';
@@ -2752,7 +2756,7 @@ function sendAdminConfirmationNotification_(alumni, adminName) {
   if (fonnteToken && waNumber) {
     const pesan =
       'Salam Tarakanita! ✨\n\n' +
-      'Data profil Anda pada *JEJAK TARKI* telah *RESMI DIKONFIRMASI* oleh ' + (adminName || 'Admin Sekolah') + '.\n' +
+      'Data profil Anda pada *ALSTAR (Alumni Sekolah Tarakanita)* telah *RESMI DIKONFIRMASI* oleh ' + (adminName || 'Admin Sekolah') + '.\n' +
       '• ID Alumni: ' + alumni.id_alumni + '\n' +
       '• Unit: ' + (alumni.unit_sekolah || 'Sekolah Tarakanita') + '\n' +
       'Profil Anda kini aktif di Direktori Publik.';
@@ -2773,8 +2777,8 @@ function sendAdminConfirmationNotification_(alumni, adminName) {
     try {
       MailApp.sendEmail(
         alumni.email,
-        '[JEJAK TARKI] Data Alumni Anda Telah Terverifikasi',
-        'Halo Kak ' + alumni.nama_lengkap + ', data Anda di JEJAK TARKI (ID: ' + alumni.id_alumni + ') telah dikonfirmasi oleh ' + (adminName || 'Admin Tarakanita') + '.'
+        '[ALSTAR] Data Alumni Anda Telah Terverifikasi',
+        'Halo Kak ' + alumni.nama_lengkap + ', data Anda di ALSTAR — Alumni Sekolah Tarakanita (ID: ' + alumni.id_alumni + ') telah dikonfirmasi oleh ' + (adminName || 'Admin Tarakanita') + '.'
       );
     } catch (e) {
       Logger.log('Email confirm error: ' + e.message);

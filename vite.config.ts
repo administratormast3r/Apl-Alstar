@@ -6,12 +6,13 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    base: './',
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // Copies src/assets into dist/ so relative URLs like
+      // "src/assets/images/..." (e.g. generate_image output) still resolve
+      // in production builds (at both / and /alstar/). Do not remove.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -30,6 +31,25 @@ export default defineConfig(() => {
       {
         name: 'gas-proxy-and-shortlink-dev-middleware',
         configureServer(server) {
+          // Support serving under http://tarakanita.ddns.net/alstar/ and http://localhost:9630/alstar/ in dev mode
+          server.middlewares.use((req, res, next) => {
+            const rawUrl = req.url || '/';
+            const qIndex = rawUrl.indexOf('?');
+            const pathname = qIndex >= 0 ? rawUrl.slice(0, qIndex) : rawUrl;
+            const query = qIndex >= 0 ? rawUrl.slice(qIndex) : '';
+            if (pathname === '/alstar') {
+              res.statusCode = 301;
+              res.setHeader('Location', `/alstar/${query}`);
+              res.end();
+              return;
+            }
+            if (pathname.startsWith('/alstar/')) {
+              const stripped = pathname.slice('/alstar'.length) || '/';
+              req.url = `${stripped}${query}`;
+            }
+            next();
+          });
+
           const isDisallowedHost = (host: string) => {
             const lower = host.toLowerCase();
             return (

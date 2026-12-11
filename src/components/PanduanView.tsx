@@ -20,12 +20,14 @@ import {
   renderManualScreenshotPng,
 } from '../utils/userManualGenerator';
 import { TarkiLogo } from './TarkiLogo';
+import { useBranding } from '../context/BrandingContext';
 
 interface PanduanViewProps {
   session: AuthSession | null;
 }
 
 export function PanduanView({ session }: PanduanViewProps) {
+  const { appName } = useBranding();
   const defaultRole: ManualRoleId = useMemo(() => {
     if (!session) return 'alumni';
     return session.user.role === 'Super Admin' ? 'super_admin' : 'koordinator';
@@ -67,17 +69,17 @@ export function PanduanView({ session }: PanduanViewProps) {
     {
       id: 'alumni',
       label: 'Alumni & Umum',
-      shortDesc: 'Grafik Recharts Angkatan & Bidang Pekerjaan, Direktori 13 Unit, Tracer Mandiri & Agenda Disetujui',
+      shortDesc: 'Grafik Interaktif Angkatan, Unit Sekolah & Bidang Pekerjaan, Banner Tarakanita, Direktori 13 Unit & Tracer + Foto Auto-Fit',
     },
     {
       id: 'koordinator',
       label: 'Koordinator Alumni (<Nama Sekolah>)',
-      shortDesc: 'Antrean & Konfirmasi Semua Sekolah Asal, Filter Verifikasi, Grid/Tabel 10 Data, Grafik Bidang Kerja & Proteksi Sesi Aktif',
+      shortDesc: 'Grafik Sekolah Asal (Angkatan & Unit), Antrean & Konfirmasi Semua, Filter Verifikasi, Grid/Tabel 10 Data & Poster Auto-Fit',
     },
     {
       id: 'super_admin',
       label: 'Super Admin Sekolah / Yayasan',
-      shortDesc: 'Grafik Recharts Lengkap, Filter & Aksi Verif/Unverif, Grid/Tabel 10 Data, Proteksi Hapus/Unverif, Code.gs v2.29.0 & APK',
+      shortDesc: 'Banner Default Tarakanita & Upload Auto-Fit ke DB, Grafik Interaktif, Code.gs v2.32.0, URL /alstar/, Port Lokal 9630 & APK',
     },
   ];
 
@@ -93,7 +95,7 @@ export function PanduanView({ session }: PanduanViewProps) {
                 Dokumentasi &amp; Buku Panduan Resmi
               </p>
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0A2463] dark:text-sky-100">
-                Buku Panduan Pengguna JEJAK TARKI
+                Buku Panduan Pengguna {appName} (Alumni Sekolah Tarakanita)
               </h1>
             </div>
           </div>

@@ -1,4 +1,4 @@
-name: Build Android APK (JEJAK TARKI)
+name: Build Android APK (ALSTAR)
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build-android-apk:
-    name: Build APK Mobile JEJAK TARKI
+    name: Build APK Mobile ALSTAR
     runs-on: ubuntu-latest
 
     steps:
@@ -135,13 +135,13 @@ jobs:
             exit 1
           fi
           mkdir -p release-apk
-          cp "$APK_SOURCE" release-apk/JEJAK-TARKI-mobile.apk
-          ls -lh release-apk/JEJAK-TARKI-mobile.apk
+          cp "$APK_SOURCE" release-apk/ALSTAR-mobile.apk
+          ls -lh release-apk/ALSTAR-mobile.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v6
         with:
-          name: JEJAK-TARKI-Android-APK
-          path: release-apk/JEJAK-TARKI-mobile.apk
+          name: ALSTAR-Android-APK
+          path: release-apk/ALSTAR-mobile.apk
           if-no-files-found: error
           retention-days: 30

@@ -25,6 +25,7 @@ interface DirektoriViewProps {
   alumni: AlumniRecord[];
   onSelectAlumni: (record: AlumniRecord) => void;
   initialUnitFilter?: string;
+  initialAngkatanFilter?: string;
   initialIndustriFilter?: string;
 }
 
@@ -32,11 +33,12 @@ export function DirektoriView({
   alumni,
   onSelectAlumni,
   initialUnitFilter,
+  initialAngkatanFilter,
   initialIndustriFilter,
 }: DirektoriViewProps) {
   const [search, setSearch] = useState('');
   const [filterSekolah, setFilterSekolah] = useState<string>(initialUnitFilter || 'ALL');
-  const [filterAngkatan, setFilterAngkatan] = useState<string>('ALL');
+  const [filterAngkatan, setFilterAngkatan] = useState<string>(initialAngkatanFilter || 'ALL');
   const [filterJurusan, setFilterJurusan] = useState<string>('ALL');
   const [filterKota, setFilterKota] = useState<string>('ALL');
   const [filterIndustri, setFilterIndustri] = useState<string>(initialIndustriFilter || 'ALL');
@@ -44,14 +46,20 @@ export function DirektoriView({
   const [groupByUnit, setGroupByUnit] = useState<boolean>(() => getDirektoriGroupByUnit());
 
   useEffect(() => {
-    if (initialUnitFilter) {
-      setFilterSekolah(initialUnitFilter);
+    if (initialUnitFilter !== undefined) {
+      setFilterSekolah(initialUnitFilter || 'ALL');
     }
   }, [initialUnitFilter]);
 
   useEffect(() => {
-    if (initialIndustriFilter) {
-      setFilterIndustri(initialIndustriFilter);
+    if (initialAngkatanFilter !== undefined) {
+      setFilterAngkatan(initialAngkatanFilter || 'ALL');
+    }
+  }, [initialAngkatanFilter]);
+
+  useEffect(() => {
+    if (initialIndustriFilter !== undefined) {
+      setFilterIndustri(initialIndustriFilter || 'ALL');
     }
   }, [initialIndustriFilter]);
 

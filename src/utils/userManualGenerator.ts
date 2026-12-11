@@ -24,26 +24,27 @@ export interface RoleManualSpec {
 export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
   {
     roleId: 'alumni',
-    title: 'Buku Panduan Alumni & Pengunjung Umum',
-    subtitle: 'Panduan Statistik Recharts (Angkatan & Bidang Pekerjaan), Direktori 13 Unit, Tracer Study Mandiri & Tentang Aplikasi',
+    title: 'Buku Panduan Alumni & Pengunjung Umum · ALSTAR',
+    subtitle: 'Panduan Grafik Interaktif Angkatan & Unit Sekolah, Banner Resmi Tarakanita, Direktori 13 Unit & Tracer Mandiri + Foto Auto-Fit',
     targetAudience: 'Seluruh Lulusan 13 Unit Sekolah Yayasan Tarakanita (Angkatan 1 s.d. Terbaru)',
     accessSummary: [
-      'Melihat grafik interaktif Recharts persebaran alumni berdasarkan Angkatan (mode Verifikasi / Karier & Studi), 13 Unit Sekolah, Bidang Pekerjaan / Industri, dan Komposisi Status Aktivitas di Beranda.',
-      'Mengklik batang grafik Unit Sekolah atau Bidang Pekerjaan di Beranda untuk langsung membuka Direktori yang tersaring sesuai pilihan tersebut.',
+      'Mengakses portal ALSTAR (Alumni Sekolah Tarakanita) melalui http://tarakanita.ddns.net/alstar/, server lokal port default 9630 (http://localhost:9630/alstar/), maupun aplikasi Android.',
+      'Melihat grafik interaktif Recharts persebaran alumni berdasarkan Angkatan (mode Verifikasi / Karier & Studi), 13 Unit Sekolah Yayasan Tarakanita, Bidang Pekerjaan / Industri, dan Komposisi Status Aktivitas di Beranda.',
+      'Mengklik batang grafik Angkatan, Unit Sekolah, atau Bidang Pekerjaan di Beranda untuk langsung membuka Direktori yang tersaring sesuai pilihan tersebut.',
       'Menyaring Direktori menggunakan filter "Pilih Unit Sekolah", Angkatan, Kota Domisili, Bidang Industri, serta mode "Kelompok Unit Sekolah" atau "Grid Gabungan".',
-      'Mengisi atau memperbarui formulir Tracer Study Mandiri dengan fitur "Cek Status & Muat Data" anti-duplikasi serta melihat pengumuman Agenda yang telah disetujui.',
-      'Membaca informasi latar belakang, pembuat aplikasi (Antonius Seno Pratomo, S.Kom.), nilai inti Cc5, daftar 13 unit sekolah, dan komitmen privasi di menu "Tentang".',
+      'Mengisi atau memperbarui formulir Tracer Study Mandiri dengan fitur "Cek Status & Muat Data" anti-duplikasi serta mengunggah Foto Profil (otomatis disesuaikan ke 400×400 px).',
+      'Membaca informasi latar belakang ALSTAR, pembuat resmi terkunci sistem (Antonius Seno Pratomo, S.Kom.), nilai inti Cc5, dan komitmen privasi di menu "Tentang".',
     ],
     chapters: [
       {
-        title: '1. Beranda 13 Unit & Visualisasi Grafik Recharts (Angkatan & Bidang Pekerjaan)',
-        caption: 'Tangkapan Layar: Beranda — Grafik Statistik Recharts Persebaran Alumni per Angkatan, Bidang Pekerjaan & Status Aktivitas',
+        title: '1. Beranda 13 Unit, Banner Tarakanita & Grafik Interaktif Angkatan / Unit',
+        caption: 'Tangkapan Layar: Beranda — Grafik Statistik Recharts Interaktif Persebaran Alumni per Angkatan, Unit Sekolah & Bidang Pekerjaan',
         screenshotId: 'statistik',
         steps: [
-          'Pada halaman Beranda, tersedia 4 panel grafik interaktif (Recharts): Persebaran Alumni per Angkatan (dilengkapi tombol mode Verifikasi vs Karier & Studi), Persebaran per Unit Sekolah, Persebaran Berdasarkan Bidang Pekerjaan, dan Komposisi Status Aktivitas & Karier.',
+          'Pada halaman Beranda (menampilkan banner resmi bertema Sekolah Yayasan Tarakanita atau banner kustom pilihan Super Admin), tersedia 4 panel grafik interaktif Recharts: Persebaran Alumni per Angkatan (mode Verifikasi vs Karier & Studi), per Unit Sekolah, Bidang Pekerjaan, dan Status Aktivitas.',
           'Arahkan kursor pada grafik untuk melihat rincian angka terverifikasi, studi lanjut, bekerja, maupun wirausaha beserta persentasenya.',
-          'Klik salah satu batang pada grafik Unit Sekolah atau Bidang Pekerjaan (atau kartu di bagian Jaringan 13 Unit Sekolah) untuk langsung membuka menu Direktori dalam kondisi tersaring.',
-          'Menu "Agenda" menayangkan kegiatan yang sudah disetujui pengurus, sedangkan menu "Tentang" memuat informasi resmi platform & pembuat sistem (Antonius Seno Pratomo, S.Kom.).',
+          'Klik salah satu batang pada grafik Persebaran per Angkatan, Persebaran per Unit Sekolah, atau Bidang Pekerjaan (maupun kartu Jaringan 13 Unit Sekolah) untuk langsung membuka Direktori dalam kondisi tersaring.',
+          'Menu "Agenda" menayangkan kegiatan yang sudah disetujui pengurus, sedangkan menu "Tentang" memuat informasi platform & pengembang resmi (Antonius Seno Pratomo, S.Kom.).',
         ],
       },
       {
@@ -58,50 +59,50 @@ export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
         ],
       },
       {
-        title: '3. Mengisi & Memperbarui Data Tracer Study Mandiri',
-        caption: 'Tangkapan Layar: Formulir Pendataan Mandiri — Pilihan Unit Sekolah & Cek Status Anti-Duplikasi',
+        title: '3. Mengisi & Memperbarui Data Tracer Study Mandiri (Plus Unggah Foto Auto-Fit)',
+        caption: 'Tangkapan Layar: Formulir Pendataan Mandiri — Pilihan Unit Sekolah, Foto Auto-Fit & Cek Status Anti-Duplikasi',
         screenshotId: 'tracer',
         steps: [
           'Pilih menu "Isi Tracer". Jika sudah pernah terdaftar, masukkan Email atau Nomor WhatsApp pada kolom "Cek Status & Muat Data" agar data lama otomatis termuat tanpa membuat duplikasi.',
-          'Pada Bagian A, wajib pilih unit asal dari 13 unit resmi pada kolom "Pilih Unit Sekolah (Asal Yayasan Tarakanita) *", lalu lengkapi Angkatan/Tahun Lulus, Jurusan, serta kontak aktif.',
+          'Pada Bagian A, wajib pilih unit asal dari 13 unit resmi pada kolom "Pilih Unit Sekolah (Asal Yayasan Tarakanita) *", lengkapi kontak, serta unggah Foto Profil bila berkenan (dimensi otomatis disesuaikan ke 400×400 px).',
           'Lengkapi Bagian B (Pendidikan Lanjutan), Bagian C (Status Aktivitas, Bidang Industri / Sektor Pekerjaan, Jabatan, Perusahaan), dan Bagian D (Kesan/Pesan serta kesediaan menjadi mentor).',
-          'Klik "Kirim Data Tracer Study". Data Anda masuk ke Antrean Konfirmasi milik Super Admin dan Koordinator Alumni sekolah asal Anda, sementara notifikasi hasil cek status akan menutup otomatis setelah 10 detik.',
+          'Klik "Simpan Data & Tracer Study". Data Anda masuk ke Antrean Konfirmasi milik Super Admin dan Koordinator Alumni sekolah asal Anda, sementara notifikasi hasil cek status akan menutup otomatis setelah 10 detik.',
         ],
       },
     ],
   },
   {
     roleId: 'koordinator',
-    title: 'Buku Panduan Koordinator Alumni (<Nama Sekolah>)',
-    subtitle: 'Panduan peran Koordinator Alumni <Nama Sekolah>: Antrean & Konfirmasi Semua khusus sekolah asal, Filter Verifikasi, Grid/Tabel 10 Data & Grafik Bidang Pekerjaan',
+    title: 'Buku Panduan Koordinator Alumni (<Nama Sekolah>) · ALSTAR',
+    subtitle: 'Panduan peran Koordinator Alumni <Nama Sekolah>: Grafik Angkatan & Unit, Antrean & Konfirmasi Semua Sekolah Asal, Filter Verifikasi & Poster Auto-Fit',
     targetAudience: 'Koordinator Alumni <Nama Sekolah> (contoh: Koordinator Alumni SMA Tarakanita Citra Raya)',
     accessSummary: [
-      'Login melalui "Masuk Pengurus" menggunakan akun Koordinator Alumni. Nama peran tampil lengkap sesuai sekolah asal, misalnya "Koordinator Alumni SMA Tarakanita Citra Raya".',
+      'Login melalui "Masuk Pengurus" pada ALSTAR (http://tarakanita.ddns.net/alstar/ atau lokal port default 9630) menggunakan akun Koordinator Alumni. Nama peran tampil lengkap sesuai sekolah asal.',
       'Antrean Konfirmasi & "Konfirmasi Semua": hanya menampilkan dan memverifikasi alumni baru yang berasal dari sekolah asal koordinator tersebut (lintas semua angkatan) — tidak pernah mengonfirmasi alumni dari unit sekolah lain.',
-      'Tab Data Alumni menampilkan statistik Recharts (Angkatan & Bidang Pekerjaan khusus sekolah asal), Menu Filter Status Verifikasi (Semua Status, Sudah Terverifikasi, Belum Terverifikasi), serta tampilan [Tabel | Grid Kartu] yang sama-sama mendukung navigasi halaman per 10 data.',
+      'Tab Data Alumni menampilkan statistik Recharts (klik batang Angkatan atau Bidang Pekerjaan untuk menyaring data sekolah asal), Menu Filter Status Verifikasi, switcher [Tabel | Grid Kartu] per 10 data per halaman, serta tombol Unggah Foto Profil Auto-Fit (400×400 px) di modal Edit.',
       'Tombol Verifikasi/Unverifikasi berada di baris aksi (kolom Status hanya menampilkan informasi Terverifikasi / Belum Terverifikasi), dan setiap perubahan data, status, atau penghapusan selalu memunculkan dialog konfirmasi terlebih dahulu.',
-      'Perlindungan Akun Aktif: record alumni yang tertaut dengan akun yang sedang login dilindungi penuh dari penghapusan dan unverifikasi ("Terkunci"). Tab Database, Manajemen Akun PIC, Backup/Restore JSON, dan Pengaturan Tampilan disembunyikan.',
+      'Tab Kelola Agenda mendukung unggah Poster Agenda dengan penyesuaian dimensi otomatis ke rasio 16:9 (960×540 px). Record alumni akun sesi aktif dilindungi penuh ("Terkunci"); Tab Database, Manajemen Akun PIC, Backup/Restore JSON, dan Pengaturan Tampilan disembunyikan.',
     ],
     chapters: [
       {
-        title: '1. Antrean Konfirmasi & Konfirmasi Semua (Khusus Sekolah Asal)',
+        title: '1. Antrean Konfirmasi, Konfirmasi Semua & Usulan Agenda Poster Auto-Fit',
         caption: 'Tangkapan Layar: Dashboard Koordinator Alumni — Antrean & Konfirmasi Semua Khusus Sekolah Asal',
         screenshotId: 'koordinator',
         steps: [
           'Login melalui "Masuk Pengurus". Pada header tampil peran lengkap (misal "Koordinator Alumni SMA Tarakanita Citra Raya"), tombol "Segarkan" & "Keluar", serta info status Auto-Kirim Database.',
           'Tab "Antrean Konfirmasi" secara otomatis menyaring pendaftar alumni baru yang berasal dari sekolah asal koordinator saja (lintas seluruh angkatan). Alumni dari sekolah lain disembunyikan dan ditolak sistem.',
           'Klik "Konfirmasi & Setujui" pada kartu alumni, atau tekan "Konfirmasi Semua" untuk memverifikasi seluruh pendaftar dari sekolah asal Anda sekaligus — akan muncul pesan konfirmasi terlebih dahulu dan notifikasi sukses otomatis menutup dalam 10 detik.',
-          'Pada tab "Kelola Agenda", Anda dapat mengusulkan pengumuman reuni maupun kategori baru untuk sekolah asal Anda (status "Menunggu Persetujuan Admin" hingga disetujui Super Admin).',
+          'Pada tab "Kelola Agenda", Anda dapat mengusulkan pengumuman reuni sekaligus menekan "Unggah Poster" (ukuran gambar yang tidak sesuai otomatis dipangkas proporsional ke 960×540 px; status menunggu persetujuan Super Admin).',
         ],
       },
       {
-        title: '2. Data Alumni Sekolah Asal: Grafik Bidang Pekerjaan, Filter Verifikasi & Grid Kartu 10 Data',
+        title: '2. Data Alumni Sekolah Asal: Grafik Interaktif, Filter Verifikasi & Grid Kartu 10 Data',
         caption: 'Tangkapan Layar: Tab Data Alumni — Filter Status Verifikasi, Tombol Verif/Unverif di Aksi, Proteksi Sesi Aktif & Pagination Grid/Tabel',
         screenshotId: 'admin',
         steps: [
-          'Tab "Data Alumni" menampilkan grafik Recharts persebaran Angkatan, Unit Sekolah, Bidang Pekerjaan, dan Status Aktivitas khusus alumni sekolah asal Anda. Klik batang bidang pekerjaan untuk menyaring daftar secara cepat.',
-          'Gunakan "Filter Status Verifikasi" (Semua Status, Sudah Terverifikasi, Belum Terverifikasi) dan switcher tampilan [Tabel | Grid Kartu]. Baik tampilan Tabel maupun Grid Kartu mendukung tombol navigasi halaman (Sebelumnya / Nomor Halaman / Berikutnya) per 10 data.',
-          'Kolom Status hanya menampilkan label "Terverifikasi" atau "Belum Terverifikasi", sedangkan tombol "Verifikasi" / "Unverifikasi" berada di barisan tombol aksi 3×2 bersama Detail, Ubah, PDF, dan Hapus — setiap perubahan memunculkan pesan konfirmasi terlebih dahulu.',
+          'Tab "Data Alumni" menampilkan grafik Recharts persebaran Angkatan, Unit Sekolah, Bidang Pekerjaan, dan Status Aktivitas khusus alumni sekolah asal Anda. Klik batang Angkatan atau Bidang Pekerjaan untuk menyaring daftar secara cepat.',
+          'Gunakan "Filter Status Verifikasi" (Semua Status, Sudah Terverifikasi, Belum Terverifikasi) dan switcher tampilan [Tabel | Grid Kartu]. Baik tampilan Tabel maupun Grid Kartu mendukung tombol navigasi halaman per 10 data.',
+          'Kolom Status hanya menampilkan label "Terverifikasi" atau "Belum Terverifikasi", sedangkan tombol "Verifikasi" / "Unverifikasi" berada di barisan tombol aksi 3×2 bersama Detail, Ubah (termasuk Unggah Foto Auto-Fit 400×400 px), PDF, dan Hapus — setiap perubahan memunculkan pesan konfirmasi terlebih dahulu.',
           'Record alumni yang tertaut dengan akun yang sedang aktif login otomatis dilindungi ("Sesi Anda · Dilindungi") sehingga tombol Hapus maupun Unverifikasi terkunci ("Terkunci").',
         ],
       },
@@ -109,25 +110,25 @@ export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
   },
   {
     roleId: 'super_admin',
-    title: 'Buku Panduan Super Admin Sekolah & Yayasan',
-    subtitle: 'Statistik Recharts Angkatan & Bidang Pekerjaan, Filter Verifikasi, Grid/Tabel 10 Halaman, Proteksi Hapus & Unverifikasi, & Code.gs v2.29.0',
+    title: 'Buku Panduan Super Admin Sekolah & Yayasan · ALSTAR',
+    subtitle: 'Banner Default Tarakanita & Auto-Fit ke DB, Grafik Interaktif, Code.gs v2.32.0, Subpath /alstar/, Port 9630 & Build APK',
     targetAudience: 'Tim Humas, IT Sekolah, & Pengurus Pusat Yayasan Tarakanita',
     accessSummary: [
-      'Akses penuh lintas 13 Unit Sekolah & Angkatan 1–22: grafik Recharts Angkatan (Verifikasi / Karier & Studi), Unit Sekolah, Bidang Pekerjaan, dan Status Aktivitas; menyetujui antrean alumni & usulan agenda dari Koordinator Alumni.',
-      'Tab Data Alumni menyediakan Menu Filter Status Verifikasi (Semua Status, Sudah Terverifikasi, Belum Terverifikasi), switcher [Tabel | Grid Kartu] dengan navigasi halaman per 10 data pada kedua mode tampilan, serta kolom Status informatif + tombol Verifikasi/Unverifikasi di barisan aksi 3×2 dengan dialog konfirmasi sebelum setiap perubahan.',
-      'Perlindungan Akun Sesi Aktif: record alumni maupun akun PIC yang tertaut dengan sesi login aktif dilindungi penuh agar tidak dapat dihapus maupun di-unverifikasi (tombol terkunci & badge "Sesi Anda · Dilindungi").',
-      'Mengontrol tombol Kirim/Tarik Data Database, Auto-Kirim 10 Menit, Notifikasi Email Alumni Baru, Penetapan Koordinator (+PIC / Pilih Koordinator), Tukar Pengguna (Login), Backup/Restore JSON, serta Minimize panel/tab.',
-      'Sinkronisasi penuh Database Google Sheets melalui Code.gs v2.29.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, Pengaturan 28 kunci, plus endpoint ?action=getStats) dan build Android APK otomatis via GitHub Actions.',
+      'Akses penuh lintas 13 Unit Sekolah & Angkatan 1–22 di ALSTAR (Alumni Sekolah Tarakanita): grafik Recharts interaktif Angkatan, Unit Sekolah, Bidang Pekerjaan, dan Status Aktivitas; menyetujui antrean alumni & usulan agenda dari Koordinator Alumni.',
+      'Tab Data Alumni & Kelola Agenda: Filter Status Verifikasi, switcher [Tabel | Grid Kartu] per 10 data per halaman, kolom Status informatif + tombol Verifikasi/Unverifikasi di baris aksi 3×2, proteksi sesi aktif ("Terkunci"), serta unggah Foto Profil (400×400) & Poster Agenda (960×540) auto-fit.',
+      'Tab Pengaturan Tampilan: tersedia 4 pilihan banner bawaan resmi Sekolah Yayasan Tarakanita ("Kampus Sekolah Tarakanita", "Reuni Alumni Sekolah Tarakanita", "Forum Karier & Mentorship Tarakanita", "Tarakanita Peduli") maupun unggah Banner & Logo sendiri auto-fit ke database via "Simpan Pengaturan Tampilan". Nama pengembang resmi terkunci permanen ke Antonius Seno Pratomo, S.Kom. tanpa kolom input.',
+      'Mengontrol Kirim/Tarik Data Database, Auto-Kirim 10 Menit, Notifikasi Email Alumni Baru, Pilih Koordinator (+PIC), Tukar Pengguna (Login), Backup/Restore JSON, serta menjalankan aplikasi melalui http://tarakanita.ddns.net/alstar/ atau server lokal port default 9630 (npm run local / npm start).',
+      'Sinkronisasi penuh Database Google Sheets melalui Code.gs v2.32.0 (5 tab, 28 kunci Pengaturan, endpoint ?action=getStats) dan build Android APK (ALSTAR-mobile.apk) langsung via GitHub Actions.',
     ],
     chapters: [
       {
-        title: '1. Grafik Statistik Recharts: Angkatan, Unit Sekolah & Bidang Pekerjaan',
-        caption: 'Tangkapan Layar: Statistik Interaktif Recharts — Persebaran Angkatan, Bidang Pekerjaan & Komposisi Karier',
+        title: '1. Grafik Statistik Recharts Interaktif: Angkatan, Unit Sekolah & Bidang Pekerjaan',
+        caption: 'Tangkapan Layar: Statistik Interaktif Recharts — Persebaran Angkatan, Unit Sekolah, Bidang Pekerjaan & Komposisi Karier',
         screenshotId: 'statistik',
         steps: [
-          'Di bagian atas tab Data Alumni maupun Beranda, pantau grafik Persebaran per Angkatan (dapat beralih antara mode Verifikasi dan mode Karier & Studi) serta Persebaran per Unit Sekolah.',
+          'Di bagian atas Beranda maupun tab Data Alumni, pantau grafik Persebaran per Angkatan (dapat beralih antara mode Verifikasi dan mode Karier & Studi) serta Persebaran per Unit Sekolah.',
           'Pantau grafik horizontal Persebaran Alumni Berdasarkan Bidang Pekerjaan (Bekerja, Wirausaha, Studi/Lainnya) dengan toggle Top 8 vs Semua Bidang, serta grafik donat Komposisi Status Aktivitas & Karier.',
-          'Klik batang Unit Sekolah atau Bidang Pekerjaan untuk langsung memfilter daftar alumni di tabel atau Direktori.',
+          'Klik batang Angkatan, Unit Sekolah, atau Bidang Pekerjaan langsung pada grafik untuk menyaring daftar alumni di Direktori maupun tabel dashboard.',
         ],
       },
       {
@@ -136,9 +137,9 @@ export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
         screenshotId: 'admin',
         steps: [
           'Gunakan bilah "Filter Status Verifikasi" (Semua Status, Sudah Terverifikasi, Belum Terverifikasi) yang menampilkan jumlah real-time sesuai filter unit/angkatan/pencarian.',
-          'Beralih antara tampilan [Tabel | Grid Kartu]; kedua tampilan kini sama-sama dilengkapi navigasi halaman (maksimal 10 data per halaman) agar seluruh data halaman berikutnya dapat diakses.',
-          'Kolom/badge Status hanya menampilkan informasi "Terverifikasi" atau "Belum Terverifikasi", sementara tombol "Verif" / "Unverif" berada di barisan aksi 3×2 (Detail, Ubah, Verif/Unverif, PDF, +PIC, Hapus) dan selalu meminta konfirmasi sebelum menyimpan perubahan.',
-          'Record alumni yang tertaut dengan akun sesi login saat ini dilindungi ("Sesi Anda · Dilindungi"): tidak bisa dihapus maupun di-unverifikasi (baik melalui tombol aksi baris, form edit, maupun Bulk Edit/Hapus Massal).',
+          'Beralih antara tampilan [Tabel | Grid Kartu]; kedua tampilan sama-sama dilengkapi navigasi halaman (maksimal 10 data per halaman) agar seluruh data halaman berikutnya dapat diakses.',
+          'Kolom/badge Status hanya menampilkan informasi "Terverifikasi" atau "Belum Terverifikasi", sementara tombol "Verif" / "Unverif" berada di barisan aksi 3×2 dan selalu meminta konfirmasi sebelum menyimpan perubahan.',
+          'Record alumni yang tertaut dengan akun sesi login saat ini dilindungi ("Sesi Anda · Dilindungi"): tidak bisa dihapus maupun di-unverifikasi (baik di baris tabel/kartu, form edit, maupun aksi massal).',
         ],
       },
       {
@@ -148,19 +149,19 @@ export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
         steps: [
           'Super Admin dapat mengonfirmasi pendaftar alumni dari seluruh 13 unit sekolah melalui tab "Antrean Konfirmasi" (satuan maupun "Konfirmasi Semua" dengan dialog konfirmasi), sedangkan Koordinator Alumni hanya mengonfirmasi unit sekolah asalnya.',
           'Di tab "Manajemen Akun PIC", gunakan Filter Bar, switcher [Tabel | Grid Kartu], Bulk Edit/Hapus, serta tombol "Login" untuk bertukar pengguna ke akun Koordinator.',
-          'Di tab "Kelola Agenda", klik "Setujui" atau "Tolak" pada usulan pengumuman atau kategori agenda baru dari Koordinator Alumni.',
-          'Tip Keamanan Login: klik logo JEJAK TARKI 3 kali atau tekan Alt+G pada modal Login untuk membuka pengaturan Link Google Script tersembunyi sebelum masuk.',
+          'Di tab "Kelola Agenda", klik "Setujui" atau "Tolak" pada usulan pengumuman atau kategori agenda baru dari Koordinator Alumni, dan unggah poster agenda dengan auto-fit 960×540 px.',
+          'Tip Keamanan Login: klik logo ALSTAR 3 kali atau tekan Alt+G pada modal Login untuk membuka pengaturan Link Google Script tersembunyi sebelum masuk.',
         ],
       },
       {
-        title: '4. Tab Database Code.gs v2.29.0 (28 Kunci), Endpoint getStats & Build APK Android',
-        caption: 'Tangkapan Layar: Tab Database (Code.gs v2.29.0) — Sinkronisasi 5 Tab, Endpoint Statistik & Integrasi APK',
+        title: '4. Pengaturan Banner Tarakanita, Database Code.gs v2.32.0, Subpath /alstar/, Port 9630 & APK',
+        caption: 'Tangkapan Layar: Tab Database (Code.gs v2.32.0), URL /alstar/ & Banner Tarakanita Auto-Fit — Port 9630 & Build APK',
         screenshotId: 'sync',
         steps: [
-          'Tab "Database" dan "Pengaturan Tampilan" eksklusif untuk Super Admin. Gunakan tautan "Isi Contoh Data", "Unduh Template", dan "Buka Database Google Sheets" pada kotak Link Spreadsheet.',
-          'Seluruh 5 tab (Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, dan Pengaturan 28 kunci termasuk preferensi tata letak tabel/kartu) tersinkronisasi dua arah melalui Code.gs v2.29.0.',
-          'Code.gs v2.29.0 juga menyediakan endpoint GET ?action=getStats untuk mengambil rekap statistik Angkatan, Unit Sekolah, Bidang Pekerjaan, dan Status Aktivitas langsung dari Spreadsheet.',
-          'Untuk distribusi mobile Android, workflow GitHub Actions (.github/workflows/build-apk.yml) secara otomatis membuild APK (JEJAK-TARKI-mobile.apk) menggunakan Node 22, Java 21, dan Capacitor 7.',
+          'Pada tab "Pengaturan Tampilan", pilih salah satu dari 4 preset banner resmi Sekolah Tarakanita atau klik "Unggah Banner Sendiri" / "Unggah File Logo" — gambar yang ukurannya/rasionya tidak sesuai disesuaikan otomatis (Banner 1200×450 px, Logo 256×256 px, <= 42.000 karakter) dan tersimpan ke Google Sheets saat menekan "Simpan Pengaturan Tampilan". Nama pengembang tetap terkunci ke Antonius Seno Pratomo, S.Kom.',
+          'Pada tab "Database", tautkan Link Spreadsheet & Web App Apps Script. Seluruh 5 tab (Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, dan Pengaturan 28 kunci) tersinkronisasi dua arah melalui Code.gs v2.32.0 (dilengkapi endpoint GET ?action=getStats).',
+          'Untuk menjalankan aplikasi secara lokal di komputer sekolah/pengembang, jalankan "npm run local" atau "npm run build && npm start" lalu akses http://localhost:9630/alstar/ (atau http://localhost:9630). Di server publik, aplikasi siap diakses langsung pada alamat http://tarakanita.ddns.net/alstar/ (Express router mendukung subpath /alstar/ maupun /).',
+          'Untuk distribusi mobile Android, workflow GitHub Actions (.github/workflows/build-apk.yml) secara otomatis membuild APK (ALSTAR-mobile.apk) menggunakan Node 22, Java 21, SDK 35, dan Capacitor 7.',
         ],
       },
     ],
@@ -242,7 +243,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
 
   ctx.fillStyle = '#0A2463';
   ctx.font = 'bold 18px sans-serif';
-  ctx.fillText('JEJAK TARKI', 66, 34);
+  ctx.fillText('ALSTAR', 66, 34);
 
   const navLabels = ['Beranda', 'Direktori', 'Isi Tracer', 'Agenda', 'Panduan', 'Tentang'];
   let navX = 230;
@@ -281,7 +282,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     ctx.fillText('Persebaran Alumni per Angkatan', 46, 146);
     ctx.fillStyle = '#64748B';
     ctx.font = '10.5px sans-serif';
-    ctx.fillText('22 angkatan terdata · Angkatan 1 s.d. terbaru', 46, 162);
+    ctx.fillText('22 angkatan terdata · klik batang untuk menyaring', 46, 162);
 
     // Toggle pill [Verifikasi | Karier & Studi]
     drawRoundedRect(ctx, 316, 132, 68, 22, 6, '#0A2463');
@@ -633,10 +634,15 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
       ctx.fillText(f.v, fx + 12, fy + 36);
     });
 
+    drawRoundedRect(ctx, 46, 468, 250, 34, 8, '#F0F9FF', '#3E92CC');
+    ctx.fillStyle = '#0A2463';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('Unggah Foto (Auto-Fit 400×400 px)', 62, 489);
+
     drawRoundedRect(ctx, 684, 468, 230, 36, 9, '#F4B400');
     ctx.fillStyle = '#0A2463';
     ctx.font = 'bold 13px sans-serif';
-    ctx.fillText('Kirim Data Tracer Study', 725, 490);
+    ctx.fillText('Simpan Data & Tracer Study', 712, 490);
   } else if (screenId === 'koordinator') {
     ctx.fillStyle = '#0A2463';
     ctx.font = 'bold 18px sans-serif';
@@ -906,16 +912,16 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     drawRoundedRect(ctx, 846, 483, 32, 26, 6, '#FFFFFF', '#CBD5E1');
     ctx.fillText('›', 859, 500);
   } else {
-    // Dedicated Screenshot: 'sync' — Tab Database Code.gs v2.29.0, 28 Kunci, getStats & GitHub Actions APK
+    // Dedicated Screenshot: 'sync' — Tab Database Code.gs v2.32.0, Banner Tarakanita Auto-Fit, Subpath /alstar/, Port 9630 & APK
     ctx.fillStyle = '#0A2463';
-    ctx.font = 'bold 19px sans-serif';
-    ctx.fillText('Tab Database · Code.gs v2.29.0 (28 Kunci, getStats) & Build APK Otomatis', 28, 88);
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('Tab Database (Code.gs v2.32.0), URL /alstar/ & Banner Tarakanita Auto-Fit', 28, 88);
 
     // Sync & Sample Seed Control Card
     drawRoundedRect(ctx, 28, 102, 904, 106, 12, '#FFFFFF', '#BAE6FD');
     ctx.fillStyle = '#0A2463';
     ctx.font = 'bold 13px sans-serif';
-    ctx.fillText('Kontrol Sinkronisasi Dua Arah & Tombol Database (Eksklusif Super Admin)', 46, 126);
+    ctx.fillText('Kontrol Sinkronisasi Dua Arah & Banner Tarakanita Auto-Fit (Eksklusif Super Admin)', 46, 126);
 
     drawRoundedRect(ctx, 46, 138, 174, 34, 8, '#0A2463');
     ctx.fillStyle = '#FFFFFF';
@@ -926,21 +932,21 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     ctx.fillStyle = '#0A2463';
     ctx.fillText('Tarik Data Dari Database', 243, 159);
 
-    drawRoundedRect(ctx, 414, 138, 212, 34, 8, '#F0F9FF', '#3E92CC');
+    drawRoundedRect(ctx, 414, 138, 206, 34, 8, '#F0F9FF', '#3E92CC');
     ctx.fillStyle = '#0A2463';
-    ctx.fillText('Isi Contoh Data (2/Sekolah)', 438, 159);
+    ctx.fillText('Unggah / Preset Tarakanita', 436, 159);
 
-    drawRoundedRect(ctx, 634, 138, 156, 34, 8, '#ECFDF5', '#6EE7B7');
+    drawRoundedRect(ctx, 628, 138, 170, 34, 8, '#ECFDF5', '#6EE7B7');
     ctx.fillStyle = '#065F46';
-    ctx.fillText('Auto-Kirim 10m: AKTIF', 654, 159);
+    ctx.fillText('Simpan Pengaturan -> DB', 645, 159);
 
-    drawRoundedRect(ctx, 798, 138, 118, 34, 8, '#059669');
+    drawRoundedRect(ctx, 806, 138, 110, 34, 8, '#059669');
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('Buka Database', 816, 159);
+    ctx.fillText('Buka Database', 822, 159);
 
     ctx.fillStyle = '#64748B';
     ctx.font = '10.5px sans-serif';
-    ctx.fillText('Sinkron terakhir: 09 Des 2026 · Code.gs v2.29.0 · 5 Tab + 28 Kunci Pengaturan + Statistik Angkatan & Bidang Pekerjaan.', 46, 192);
+    ctx.fillText('Sinkron terakhir: 10 Des 2026 · Code.gs v2.32.0 · Pengembang Tetap: Antonius Seno Pratomo, S.Kom. · Lokal Port 9630.', 46, 192);
 
     // Link Spreadsheet & Link Web App GS Configuration Card
     drawRoundedRect(ctx, 28, 220, 904, 294, 12, '#FFFFFF', '#E2E8F0');
@@ -978,15 +984,15 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText('Simpan Link GS', 798, 359);
 
-    // Blueprint Code.gs v2.29.0 preview footer
+    // Blueprint Code.gs v2.32.0 preview footer
     drawRoundedRect(ctx, 46, 386, 868, 114, 10, '#0F172A');
     ctx.fillStyle = '#38BDF8';
     ctx.font = 'bold 11px monospace';
-    ctx.fillText("google-apps-script/Code.gs (v2.29.0) · const SPREADSHEET_LINK = 'https://docs.google.com/...';", 62, 412);
+    ctx.fillText("google-apps-script/Code.gs (v2.32.0) · Pengembang Terkunci: Antonius Seno Pratomo, S.Kom.", 62, 412);
     ctx.fillStyle = '#CBD5E1';
     ctx.font = '10.5px monospace';
-    ctx.fillText('Sinkron 5 Tab: Data_Alumni (32) + Users (10) + Info_Reuni (13) + Kategori (6) + Pengaturan (28) + ?action=getStats.', 62, 438);
-    ctx.fillText('Android APK Ready: .github/workflows/build-apk.yml (Node 22 + Java 21 + Capacitor 7 -> JEJAK-TARKI-mobile.apk).', 62, 458);
+    ctx.fillText('Web Publik: http://tarakanita.ddns.net/alstar/ · Lokal: http://localhost:9630/alstar/ (port 9630).', 62, 438);
+    ctx.fillText('Banner Auto-Fit (1200x450) -> Google Sheets · APK: ALSTAR-mobile.apk (.github/workflows/build-apk.yml).', 62, 458);
     ctx.fillStyle = '#FBBF24';
     ctx.fillText('Tip: Pengaturan Database sebelum login tersedia tersembunyi di Login (klik logo 3x atau Alt+G).', 62, 482);
   }
@@ -1012,7 +1018,7 @@ export async function downloadUserManualPdf(roleId: ManualRoleId): Promise<void>
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
-  doc.text('DOKUMEN BUKU PANDUAN PENGGUNA · JEJAK TARKI', logoData ? 45 : 14, 14);
+  doc.text('DOKUMEN BUKU PANDUAN PENGGUNA · ALSTAR (Alumni Sekolah Tarakanita)', logoData ? 45 : 14, 14);
   doc.setFontSize(16);
   doc.text(spec.title, logoData ? 45 : 14, 23);
   doc.setFont('helvetica', 'normal');
@@ -1088,11 +1094,11 @@ export async function downloadUserManualPdf(roleId: ManualRoleId): Promise<void>
     doc.setFontSize(8);
     doc.setTextColor(148, 163, 184);
     doc.text(
-      `JEJAK TARKI · Buku Panduan (${spec.roleId.toUpperCase()}) · Pembuat: Antonius Seno Pratomo, S.Kom. · Hal ${p}/${pageCount}`,
+      `ALSTAR (Alumni Sekolah Tarakanita) · Buku Panduan (${spec.roleId.toUpperCase()}) · Pembuat: Antonius Seno Pratomo, S.Kom. · Hal ${p}/${pageCount}`,
       14,
       289
     );
   }
 
-  doc.save(`buku-panduan-jejak-tarki-${spec.roleId}.pdf`);
+  doc.save(`buku-panduan-alstar-${spec.roleId}.pdf`);
 }

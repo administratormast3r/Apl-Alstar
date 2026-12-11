@@ -1,7 +1,8 @@
-import { CheckCircle2, Search, Sparkles } from 'lucide-react';
-import { FormEvent, useEffect, useState } from 'react';
+import { CheckCircle2, Search, Sparkles, Upload } from 'lucide-react';
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { ANGKATAN_LIST, TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
 import { lookupAlumniByContact, submitAlumniForm } from '../services/alumniService';
+import { fitAndCompressImageFileToDataUrl } from '../utils/imageCompression';
 import {
   AlumniRecord,
   JalurMasuk,
@@ -65,6 +66,43 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
     result: { mode: 'created' | 'updated'; id_alumni: string; message: string } | null;
   }>({ submitting: false, error: '', result: null });
   const [lookupSecondsLeft, setLookupSecondsLeft] = useState(10);
+  const [photoFitInfo, setPhotoFitInfo] = useState('');
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  const handlePhotoFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setSubmitState((prev) => ({
+        ...prev,
+        error: 'File foto profil harus berupa gambar (JPG, PNG, atau WebP).',
+      }));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setSubmitState((prev) => ({ ...prev, error: 'Ukuran file foto profil maksimal 5 MB.' }));
+      return;
+    }
+    try {
+      const fitted = await fitAndCompressImageFileToDataUrl(file, {
+        targetWidth: 400,
+        targetHeight: 400,
+        fitMode: 'cover',
+        preferPng: false,
+        maxChars: 42000,
+        label: 'foto profil',
+      });
+      setForm((prev) => ({ ...prev, foto_url: fitted.dataUrl }));
+      setPhotoFitInfo(fitted.adjustmentNote);
+      setSubmitState((prev) => ({ ...prev, error: '' }));
+    } catch (err) {
+      setSubmitState((prev) => ({
+        ...prev,
+        error: err instanceof Error ? err.message : 'Gagal memproses foto profil.',
+      }));
+    }
+  };
 
   useEffect(() => {
     if (!lookupState.message) return;
@@ -597,6 +635,51 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
                 placeholder="https://linkedin.com/in/username"
                 className="w-full min-h-[44px] px-3.5 text-sm bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC]"
               />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                Foto Profil Alumni (Opsional · otomatis disesuaikan ke 400×400 px)
+              </label>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                onChange={handlePhotoFileChange}
+                className="hidden"
+              />
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                {form.foto_url && (
+                  <img
+                    src={form.foto_url}
+                    alt="Pratinjau Foto Profil"
+                    className="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                  />
+                )}
+                <input
+                  type="text"
+                  value={form.foto_url}
+                  onChange={(e) => {
+                    setForm({ ...form, foto_url: e.target.value });
+                    setPhotoFitInfo('');
+                  }}
+                  placeholder="https://... atau klik Unggah Foto di samping"
+                  className="flex-1 min-h-[44px] px-3.5 text-xs sm:text-sm font-mono bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC]"
+                />
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-200 inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                >
+                  <Upload className="w-3.5 h-3.5 text-[#3E92CC]" />
+                  <span>Unggah Foto</span>
+                </button>
+              </div>
+              {photoFitInfo && (
+                <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-1">
+                  {photoFitInfo}
+                </p>
+              )}
             </div>
           </div>
         </section>

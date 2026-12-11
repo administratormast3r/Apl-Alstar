@@ -36,7 +36,10 @@ function isPrivateOrLocalHost(hostname: string): boolean {
   return false;
 }
 
+app.set('trust proxy', true);
 app.use(express.json({ limit: '15mb' }));
+
+const appRouter = express.Router();
 
 async function resolveShortlinkTarget(rawUrl: string): Promise<string> {
   let current = rawUrl.trim();
@@ -82,7 +85,7 @@ async function resolveShortlinkTarget(rawUrl: string): Promise<string> {
   return current;
 }
 
-app.get('/api/resolve-url', async (req, res) => {
+appRouter.get('/api/resolve-url', async (req, res) => {
   const target = String(req.query.url || '').trim();
   if (!target) {
     res.status(400).json({ ok: false, error: 'Parameter url wajib diisi.' });
@@ -99,7 +102,7 @@ app.get('/api/resolve-url', async (req, res) => {
   }
 });
 
-app.post('/api/gas-proxy', async (req, res) => {
+appRouter.post('/api/gas-proxy', async (req, res) => {
   const { url, method, body } = (req.body || {}) as {
     url?: string;
     method?: 'GET' | 'POST';
@@ -221,13 +224,13 @@ app.post('/api/gas-proxy', async (req, res) => {
 
 if (!fs.existsSync(distDir)) {
   console.warn(
-    '[JEJAK TARKI] Folder dist/ belum ditemukan. Jalankan "npm run build" terlebih dahulu sebelum menjalankan server produksi lokal.'
+    '[ALSTAR] Folder dist/ belum ditemukan. Jalankan "npm run build" terlebih dahulu sebelum menjalankan server produksi lokal.'
   );
 }
 
-app.use(express.static(distDir));
+appRouter.use(express.static(distDir));
 
-app.get('*', (_req, res) => {
+appRouter.get('*', (_req, res) => {
   const indexHtml = path.join(distDir, 'index.html');
   if (fs.existsSync(indexHtml)) {
     res.sendFile(indexHtml);
@@ -238,6 +241,23 @@ app.get('*', (_req, res) => {
   }
 });
 
+// Redirect /alstar (tanpa trailing slash) ke /alstar/ agar aset relatif & subpath selalu akurat
+app.use((req, res, next) => {
+  if (req.method === 'GET' && req.path === '/alstar' && !req.originalUrl.startsWith('/alstar/')) {
+    const qIdx = req.originalUrl.indexOf('?');
+    const query = qIdx >= 0 ? req.originalUrl.slice(qIdx) : '';
+    res.redirect(301, `/alstar/${query}`);
+    return;
+  }
+  next();
+});
+
+// Layani aplikasi di subpath /alstar/ (http://tarakanita.ddns.net/alstar/) sekaligus root /
+app.use('/alstar', appRouter);
+app.use('/', appRouter);
+
 app.listen(PORT, HOST, () => {
-  console.log(`JEJAK TARKI Local Server berjalan di http://localhost:${PORT} (bind ${HOST}:${PORT})`);
+  console.log(
+    `ALSTAR (Alumni Sekolah Tarakanita) Server berjalan di http://localhost:${PORT} dan http://localhost:${PORT}/alstar/ (bind ${HOST}:${PORT})`
+  );
 });
