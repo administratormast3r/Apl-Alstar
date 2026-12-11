@@ -33,7 +33,7 @@
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem('jejak_tarki_theme_v1');
+          var saved = localStorage.getItem('alstar_theme_v1') || localStorage.getItem('jejak_tarki_theme_v1');
           var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           if (saved === 'dark' || (!saved && prefersDark)) {
             document.documentElement.classList.add('dark');

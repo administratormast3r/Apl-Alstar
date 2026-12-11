@@ -66,8 +66,8 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
     },
     {
       icon: Database,
-      title: 'Menu Database 5 Tab, Code.gs v2.32.0, Subpath /alstar/ & Port Lokal 9630',
-      desc: 'Eksklusif untuk Super Admin: integrasi database Google Sheets & Code.gs v2.32.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, Pengaturan 28 kunci, plus endpoint getStats). Mendukung akses produksi di http://tarakanita.ddns.net/alstar/, server lokal port 9630, 4 banner bawaan Tarakanita + unggah auto-fit ke DB, dan build APK Android.',
+      title: 'Menu Database 5 Tab, Code.gs v2.33.0, Subpath /alstar/ & Port Lokal 9630',
+      desc: 'Eksklusif untuk Super Admin: integrasi database Google Sheets & Code.gs v2.33.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, Pengaturan 28 kunci, plus endpoint getStats). Mendukung akses produksi di http://tarakanita.ddns.net/alstar/, server lokal port 9630, 4 banner bawaan Tarakanita + unggah auto-fit ke DB, dan build APK Android.',
     },
     {
       icon: ShieldCheck,

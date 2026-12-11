@@ -26,36 +26,87 @@ import {
 import { resolveAppApiUrl } from '../utils/appPath';
 
 const STORAGE_KEYS = {
-  ALUMNI: 'jejak_tarki_alumni_v1',
-  USERS: 'jejak_tarki_users_v1',
-  INFO: 'jejak_tarki_info_v1',
-  AGENDA_CATEGORIES: 'jejak_tarki_agenda_categories_v1',
-  AGENDA_CATEGORY_META: 'jejak_tarki_agenda_category_meta_v1',
-  GAS_URL: 'jejak_tarki_gas_url_v1',
-  RESOLVED_GAS_URL: 'jejak_tarki_resolved_gas_url_v1',
-  SPREADSHEET_URL: 'jejak_tarki_spreadsheet_url_v1',
-  EMAIL_NOTIF_ENABLED: 'jejak_tarki_email_notif_v1',
-  AUTO_SYNC_10M: 'jejak_tarki_auto_sync_10m_v1',
-  THEME_MODE: 'jejak_tarki_theme_v1',
-  DIREKTORI_VIEW: 'jejak_tarki_direktori_view_v1',
-  LAST_SYNC_AT: 'jejak_tarki_last_sync_at_v1',
-  LAST_SYNC_BY: 'jejak_tarki_last_sync_by_v1',
-  PDF_COLUMNS: 'jejak_tarki_pdf_columns_v1',
-  SHEETS_BLUEPRINT_MINIMIZED: 'jejak_tarki_sheets_blueprint_min_v1',
-  CODE_GS_MINIMIZED: 'jejak_tarki_code_gs_min_v1',
-  ALUMNI_TOOLS_MINIMIZED: 'jejak_tarki_alumni_tools_minimized_v1',
-  MINIMIZED_SHEET_TABS: 'jejak_tarki_minimized_sheet_tabs_v1',
-  ALUMNI_SORT_KEY: 'jejak_tarki_alumni_sort_key_v1',
-  ALUMNI_SORT_DIR: 'jejak_tarki_alumni_sort_dir_v1',
-  ALUMNI_VIEW_MODE: 'jejak_tarki_alumni_view_mode_v1',
-  ALUMNI_LAYOUT_MODE: 'jejak_tarki_alumni_layout_mode_v1',
-  USERS_SORT_KEY: 'jejak_tarki_users_sort_key_v1',
-  USERS_SORT_DIR: 'jejak_tarki_users_sort_dir_v1',
-  USERS_VIEW_MODE: 'jejak_tarki_users_view_mode_v1',
-  USERS_LAYOUT_MODE: 'jejak_tarki_users_layout_mode_v1',
-  BLUEPRINT_LAYOUT_MODE: 'jejak_tarki_blueprint_layout_mode_v1',
-  SESSION: 'jejak_tarki_session_v1',
+  ALUMNI: 'alstar_alumni_v1',
+  USERS: 'alstar_users_v1',
+  INFO: 'alstar_info_v1',
+  AGENDA_CATEGORIES: 'alstar_agenda_categories_v1',
+  AGENDA_CATEGORY_META: 'alstar_agenda_category_meta_v1',
+  GAS_URL: 'alstar_gas_url_v1',
+  RESOLVED_GAS_URL: 'alstar_resolved_gas_url_v1',
+  SPREADSHEET_URL: 'alstar_spreadsheet_url_v1',
+  EMAIL_NOTIF_ENABLED: 'alstar_email_notif_v1',
+  AUTO_SYNC_10M: 'alstar_auto_sync_10m_v1',
+  THEME_MODE: 'alstar_theme_v1',
+  DIREKTORI_VIEW: 'alstar_direktori_view_v1',
+  LAST_SYNC_AT: 'alstar_last_sync_at_v1',
+  LAST_SYNC_BY: 'alstar_last_sync_by_v1',
+  PDF_COLUMNS: 'alstar_pdf_columns_v1',
+  SHEETS_BLUEPRINT_MINIMIZED: 'alstar_sheets_blueprint_min_v1',
+  CODE_GS_MINIMIZED: 'alstar_code_gs_min_v1',
+  ALUMNI_TOOLS_MINIMIZED: 'alstar_alumni_tools_minimized_v1',
+  MINIMIZED_SHEET_TABS: 'alstar_minimized_sheet_tabs_v1',
+  ALUMNI_SORT_KEY: 'alstar_alumni_sort_key_v1',
+  ALUMNI_SORT_DIR: 'alstar_alumni_sort_dir_v1',
+  ALUMNI_VIEW_MODE: 'alstar_alumni_view_mode_v1',
+  ALUMNI_LAYOUT_MODE: 'alstar_alumni_layout_mode_v1',
+  USERS_SORT_KEY: 'alstar_users_sort_key_v1',
+  USERS_SORT_DIR: 'alstar_users_sort_dir_v1',
+  USERS_VIEW_MODE: 'alstar_users_view_mode_v1',
+  USERS_LAYOUT_MODE: 'alstar_users_layout_mode_v1',
+  BLUEPRINT_LAYOUT_MODE: 'alstar_blueprint_layout_mode_v1',
+  SESSION: 'alstar_session_v1',
 };
+
+const LEGACY_STORAGE_MAP: Record<string, string> = {
+  alstar_alumni_v1: 'jejak_tarki_alumni_v1',
+  alstar_users_v1: 'jejak_tarki_users_v1',
+  alstar_info_v1: 'jejak_tarki_info_v1',
+  alstar_agenda_categories_v1: 'jejak_tarki_agenda_categories_v1',
+  alstar_agenda_category_meta_v1: 'jejak_tarki_agenda_category_meta_v1',
+  alstar_gas_url_v1: 'jejak_tarki_gas_url_v1',
+  alstar_resolved_gas_url_v1: 'jejak_tarki_resolved_gas_url_v1',
+  alstar_spreadsheet_url_v1: 'jejak_tarki_spreadsheet_url_v1',
+  alstar_email_notif_v1: 'jejak_tarki_email_notif_v1',
+  alstar_auto_sync_10m_v1: 'jejak_tarki_auto_sync_10m_v1',
+  alstar_theme_v1: 'jejak_tarki_theme_v1',
+  alstar_direktori_view_v1: 'jejak_tarki_direktori_view_v1',
+  alstar_last_sync_at_v1: 'jejak_tarki_last_sync_at_v1',
+  alstar_last_sync_by_v1: 'jejak_tarki_last_sync_by_v1',
+  alstar_pdf_columns_v1: 'jejak_tarki_pdf_columns_v1',
+  alstar_sheets_blueprint_min_v1: 'jejak_tarki_sheets_blueprint_min_v1',
+  alstar_code_gs_min_v1: 'jejak_tarki_code_gs_min_v1',
+  alstar_alumni_tools_minimized_v1: 'jejak_tarki_alumni_tools_minimized_v1',
+  alstar_minimized_sheet_tabs_v1: 'jejak_tarki_minimized_sheet_tabs_v1',
+  alstar_alumni_sort_key_v1: 'jejak_tarki_alumni_sort_key_v1',
+  alstar_alumni_sort_dir_v1: 'jejak_tarki_alumni_sort_dir_v1',
+  alstar_alumni_view_mode_v1: 'jejak_tarki_alumni_view_mode_v1',
+  alstar_alumni_layout_mode_v1: 'jejak_tarki_alumni_layout_mode_v1',
+  alstar_users_sort_key_v1: 'jejak_tarki_users_sort_key_v1',
+  alstar_users_sort_dir_v1: 'jejak_tarki_users_sort_dir_v1',
+  alstar_users_view_mode_v1: 'jejak_tarki_users_view_mode_v1',
+  alstar_users_layout_mode_v1: 'jejak_tarki_users_layout_mode_v1',
+  alstar_blueprint_layout_mode_v1: 'jejak_tarki_blueprint_layout_mode_v1',
+  alstar_session_v1: 'jejak_tarki_session_v1',
+};
+
+export function getStorageItem(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const val = localStorage.getItem(key);
+    if (val !== null) return val;
+    const legacyKey = LEGACY_STORAGE_MAP[key];
+    if (legacyKey) {
+      const legacyVal = localStorage.getItem(legacyKey);
+      if (legacyVal !== null) {
+        localStorage.setItem(key, legacyVal);
+        return legacyVal;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
 
 export const DEFAULT_PDF_EXPORT_COLUMNS = [
   'no',
@@ -74,6 +125,13 @@ function emitWindowEvent(name: string, detail?: unknown): void {
   if (typeof window === 'undefined') return;
   try {
     window.dispatchEvent(detail !== undefined ? new CustomEvent(name, { detail }) : new Event(name));
+    if (name.startsWith('alstar-')) {
+      const legacyName = name.replace('alstar-', 'jejak-tarki-');
+      window.dispatchEvent(detail !== undefined ? new CustomEvent(legacyName, { detail }) : new Event(legacyName));
+    } else if (name.startsWith('jejak-tarki-')) {
+      const modernName = name.replace('jejak-tarki-', 'alstar-');
+      window.dispatchEvent(detail !== undefined ? new CustomEvent(modernName, { detail }) : new Event(modernName));
+    }
   } catch {
     // ignore
   }
@@ -378,38 +436,101 @@ export function normalizeConnectionUrl(raw: string): string {
   return `https://${trimmed}`;
 }
 
-export function getGasUrl(): string {
-  return localStorage.getItem(STORAGE_KEYS.GAS_URL) || '';
+export async function persistDatabaseConfigToServer(
+  gasUrl?: string,
+  spreadsheetUrl?: string
+): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    const payload = {
+      gasUrl: gasUrl !== undefined ? gasUrl : getGasUrl(),
+      spreadsheetUrl: spreadsheetUrl !== undefined ? spreadsheetUrl : getSpreadsheetUrl(),
+    };
+    await fetch(resolveAppApiUrl('api/server-config'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    // ignore
+  }
 }
 
-export function setGasUrl(url: string): void {
+export async function syncDatabaseConfigFromServer(): Promise<{
+  spreadsheetUrl: string;
+  gasUrl: string;
+} | null> {
+  if (typeof window === 'undefined') return null;
+  try {
+    const res = await fetch(resolveAppApiUrl('api/server-config'));
+    if (!res.ok) return null;
+    const data = (await res.json()) as { spreadsheetUrl?: string; gasUrl?: string };
+    const remoteGas = String(data.gasUrl || '').trim();
+    const remoteSs = String(data.spreadsheetUrl || '').trim();
+    let changed = false;
+
+    if (remoteGas && remoteGas !== getGasUrl()) {
+      localStorage.setItem(STORAGE_KEYS.GAS_URL, normalizeConnectionUrl(remoteGas));
+      localStorage.removeItem(STORAGE_KEYS.RESOLVED_GAS_URL);
+      changed = true;
+    }
+    if (remoteSs && remoteSs !== getSpreadsheetUrl()) {
+      localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, remoteSs);
+      changed = true;
+    }
+    if (changed) {
+      emitWindowEvent('alstar-connection-changed');
+    }
+    return {
+      gasUrl: getGasUrl(),
+      spreadsheetUrl: getSpreadsheetUrl(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function getGasUrl(): string {
+  return getStorageItem(STORAGE_KEYS.GAS_URL) || '';
+}
+
+export function setGasUrl(url: string, syncServer = true): void {
   const normalized = normalizeConnectionUrl(url);
   localStorage.removeItem(STORAGE_KEYS.RESOLVED_GAS_URL);
+  localStorage.removeItem('jejak_tarki_resolved_gas_url_v1');
   if (!normalized) {
     localStorage.removeItem(STORAGE_KEYS.GAS_URL);
+    localStorage.removeItem('jejak_tarki_gas_url_v1');
   } else {
     localStorage.setItem(STORAGE_KEYS.GAS_URL, normalized);
   }
-  emitWindowEvent('jejak-tarki-connection-changed');
+  emitWindowEvent('alstar-connection-changed');
+  if (syncServer) {
+    void persistDatabaseConfigToServer(normalized, getSpreadsheetUrl());
+  }
 }
 
 export function getSpreadsheetUrl(): string {
-  return localStorage.getItem(STORAGE_KEYS.SPREADSHEET_URL) || '';
+  return getStorageItem(STORAGE_KEYS.SPREADSHEET_URL) || '';
 }
 
-export function setSpreadsheetUrl(url: string): void {
+export function setSpreadsheetUrl(url: string, syncServer = true): void {
   const trimmed = String(url || '').trim();
+  let normalized = '';
   if (!trimmed) {
     localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_URL);
-    emitWindowEvent('jejak-tarki-connection-changed');
-    return;
+    localStorage.removeItem('jejak_tarki_spreadsheet_url_v1');
+  } else {
+    normalized =
+      !trimmed.includes('/') && !trimmed.includes('.') && trimmed.length >= 20
+        ? trimmed
+        : normalizeConnectionUrl(trimmed);
+    localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, normalized);
   }
-  const normalized =
-    !trimmed.includes('/') && !trimmed.includes('.') && trimmed.length >= 20
-      ? trimmed
-      : normalizeConnectionUrl(trimmed);
-  localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, normalized);
-  emitWindowEvent('jejak-tarki-connection-changed');
+  emitWindowEvent('alstar-connection-changed');
+  if (syncServer) {
+    void persistDatabaseConfigToServer(getGasUrl(), normalized);
+  }
 }
 
 export function extractSpreadsheetId(rawInput: string): string {
@@ -473,7 +594,7 @@ export function setThemeModeLocal(mode: 'light' | 'dark', emit = true): void {
       if (mode === 'dark') document.documentElement.classList.add('dark');
       else document.documentElement.classList.remove('dark');
     }
-    if (emit) emitWindowEvent('jejak-tarki-theme-sync', mode);
+    if (emit) emitWindowEvent('alstar-theme-sync', mode);
   } catch {
     // ignore
   }
@@ -492,7 +613,7 @@ export function getDirektoriGroupByUnit(): boolean {
 export function setDirektoriGroupByUnit(grouped: boolean, emit = true): void {
   try {
     localStorage.setItem(STORAGE_KEYS.DIREKTORI_VIEW, grouped ? 'grouped' : 'list');
-    if (emit) emitWindowEvent('jejak-tarki-settings-sync', { grouped });
+    if (emit) emitWindowEvent('alstar-settings-sync', { grouped });
   } catch {
     // ignore
   }
@@ -1501,7 +1622,13 @@ export async function fetchPublicData(): Promise<{
   agendaCategories?: string[];
   source: 'google_sheets' | 'local_demo';
 }> {
-  const gasUrl = getGasUrl();
+  let gasUrl = getGasUrl();
+  if (!gasUrl) {
+    const serverCfg = await syncDatabaseConfigFromServer();
+    if (serverCfg?.gasUrl) {
+      gasUrl = serverCfg.gasUrl;
+    }
+  }
   if (gasUrl) {
     const data = await callGasGet<{
       alumni: AlumniRecord[];
@@ -3207,7 +3334,7 @@ export async function syncPushToGas(
     const msg = err instanceof Error ? err.message : '';
     if (msg.includes('Action POST tidak dikenali')) {
       throw new Error(
-        'Script Code.gs di Google Apps Script Anda masih versi lama dan belum mendukung Kirim Data v2.32.0. Salin Code.gs v2.32.0 dari tab Database, jalankan setupInitialDatabase(), lalu Deploy > Manage deployments > New version.'
+        'Script Code.gs di Google Apps Script Anda masih versi lama dan belum mendukung Kirim Data v2.33.0. Salin Code.gs v2.33.0 dari tab Database, jalankan setupInitialDatabase(), lalu Deploy > Manage deployments > New version.'
       );
     }
     throw err;

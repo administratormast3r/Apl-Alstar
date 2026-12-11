@@ -111,14 +111,14 @@ export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
   {
     roleId: 'super_admin',
     title: 'Buku Panduan Super Admin Sekolah & Yayasan · ALSTAR',
-    subtitle: 'Banner Default Tarakanita & Auto-Fit ke DB, Grafik Interaktif, Code.gs v2.32.0, Subpath /alstar/, Port 9630 & Build APK',
+    subtitle: 'Banner Default Tarakanita & Auto-Fit ke DB, Grafik Interaktif, Code.gs v2.33.0, Subpath /alstar/, Port 9630 & Build APK',
     targetAudience: 'Tim Humas, IT Sekolah, & Pengurus Pusat Yayasan Tarakanita',
     accessSummary: [
       'Akses penuh lintas 13 Unit Sekolah & Angkatan 1–22 di ALSTAR (Alumni Sekolah Tarakanita): grafik Recharts interaktif Angkatan, Unit Sekolah, Bidang Pekerjaan, dan Status Aktivitas; menyetujui antrean alumni & usulan agenda dari Koordinator Alumni.',
       'Tab Data Alumni & Kelola Agenda: Filter Status Verifikasi, switcher [Tabel | Grid Kartu] per 10 data per halaman, kolom Status informatif + tombol Verifikasi/Unverifikasi di baris aksi 3×2, proteksi sesi aktif ("Terkunci"), serta unggah Foto Profil (400×400) & Poster Agenda (960×540) auto-fit.',
       'Tab Pengaturan Tampilan: tersedia 4 pilihan banner bawaan resmi Sekolah Yayasan Tarakanita ("Kampus Sekolah Tarakanita", "Reuni Alumni Sekolah Tarakanita", "Forum Karier & Mentorship Tarakanita", "Tarakanita Peduli") maupun unggah Banner & Logo sendiri auto-fit ke database via "Simpan Pengaturan Tampilan". Nama pengembang resmi terkunci permanen ke Antonius Seno Pratomo, S.Kom. tanpa kolom input.',
       'Mengontrol Kirim/Tarik Data Database, Auto-Kirim 10 Menit, Notifikasi Email Alumni Baru, Pilih Koordinator (+PIC), Tukar Pengguna (Login), Backup/Restore JSON, serta menjalankan aplikasi melalui http://tarakanita.ddns.net/alstar/ atau server lokal port default 9630 (npm run local / npm start).',
-      'Sinkronisasi penuh Database Google Sheets melalui Code.gs v2.32.0 (5 tab, 28 kunci Pengaturan, endpoint ?action=getStats) dan build Android APK (ALSTAR-mobile.apk) langsung via GitHub Actions.',
+      'Sinkronisasi penuh Database Google Sheets melalui Code.gs v2.33.0 (5 tab, 28 kunci Pengaturan, endpoint ?action=getStats) dan build Android APK (ALSTAR-mobile.apk) langsung via GitHub Actions.',
     ],
     chapters: [
       {
@@ -154,12 +154,12 @@ export const USER_MANUAL_GUIDES: RoleManualSpec[] = [
         ],
       },
       {
-        title: '4. Pengaturan Banner Tarakanita, Database Code.gs v2.32.0, Subpath /alstar/, Port 9630 & APK',
-        caption: 'Tangkapan Layar: Tab Database (Code.gs v2.32.0), URL /alstar/ & Banner Tarakanita Auto-Fit — Port 9630 & Build APK',
+        title: '4. Pengaturan Banner Tarakanita, Database Code.gs v2.33.0, Subpath /alstar/, Port 9630 & APK',
+        caption: 'Tangkapan Layar: Tab Database (Code.gs v2.33.0), URL /alstar/ & Banner Tarakanita Auto-Fit — Port 9630 & Build APK',
         screenshotId: 'sync',
         steps: [
           'Pada tab "Pengaturan Tampilan", pilih salah satu dari 4 preset banner resmi Sekolah Tarakanita atau klik "Unggah Banner Sendiri" / "Unggah File Logo" — gambar yang ukurannya/rasionya tidak sesuai disesuaikan otomatis (Banner 1200×450 px, Logo 256×256 px, <= 42.000 karakter) dan tersimpan ke Google Sheets saat menekan "Simpan Pengaturan Tampilan". Nama pengembang tetap terkunci ke Antonius Seno Pratomo, S.Kom.',
-          'Pada tab "Database", tautkan Link Spreadsheet & Web App Apps Script. Seluruh 5 tab (Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, dan Pengaturan 28 kunci) tersinkronisasi dua arah melalui Code.gs v2.32.0 (dilengkapi endpoint GET ?action=getStats).',
+          'Pada tab "Database", tautkan Link Spreadsheet & Web App Apps Script. Seluruh 5 tab (Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, dan Pengaturan 28 kunci) tersinkronisasi dua arah melalui Code.gs v2.33.0 (dilengkapi endpoint GET ?action=getStats).',
           'Untuk menjalankan aplikasi secara lokal di komputer sekolah/pengembang, jalankan "npm run local" atau "npm run build && npm start" lalu akses http://localhost:9630/alstar/ (atau http://localhost:9630). Di server publik, aplikasi siap diakses langsung pada alamat http://tarakanita.ddns.net/alstar/ (Express router mendukung subpath /alstar/ maupun /).',
           'Untuk distribusi mobile Android, workflow GitHub Actions (.github/workflows/build-apk.yml) secara otomatis membuild APK (ALSTAR-mobile.apk) menggunakan Node 22, Java 21, SDK 35, dan Capacitor 7.',
         ],
@@ -912,10 +912,10 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     drawRoundedRect(ctx, 846, 483, 32, 26, 6, '#FFFFFF', '#CBD5E1');
     ctx.fillText('›', 859, 500);
   } else {
-    // Dedicated Screenshot: 'sync' — Tab Database Code.gs v2.32.0, Banner Tarakanita Auto-Fit, Subpath /alstar/, Port 9630 & APK
+    // Dedicated Screenshot: 'sync' — Tab Database Code.gs v2.33.0, Banner Tarakanita Auto-Fit, Subpath /alstar/, Port 9630 & APK
     ctx.fillStyle = '#0A2463';
     ctx.font = 'bold 18px sans-serif';
-    ctx.fillText('Tab Database (Code.gs v2.32.0), URL /alstar/ & Banner Tarakanita Auto-Fit', 28, 88);
+    ctx.fillText('Tab Database (Code.gs v2.33.0), URL /alstar/ & Banner Tarakanita Auto-Fit', 28, 88);
 
     // Sync & Sample Seed Control Card
     drawRoundedRect(ctx, 28, 102, 904, 106, 12, '#FFFFFF', '#BAE6FD');
@@ -946,7 +946,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
 
     ctx.fillStyle = '#64748B';
     ctx.font = '10.5px sans-serif';
-    ctx.fillText('Sinkron terakhir: 10 Des 2026 · Code.gs v2.32.0 · Pengembang Tetap: Antonius Seno Pratomo, S.Kom. · Lokal Port 9630.', 46, 192);
+    ctx.fillText('Sinkron terakhir: 10 Des 2026 · Code.gs v2.33.0 · Pengembang Tetap: Antonius Seno Pratomo, S.Kom. · Lokal Port 9630.', 46, 192);
 
     // Link Spreadsheet & Link Web App GS Configuration Card
     drawRoundedRect(ctx, 28, 220, 904, 294, 12, '#FFFFFF', '#E2E8F0');
@@ -984,11 +984,11 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText('Simpan Link GS', 798, 359);
 
-    // Blueprint Code.gs v2.32.0 preview footer
+    // Blueprint Code.gs v2.33.0 preview footer
     drawRoundedRect(ctx, 46, 386, 868, 114, 10, '#0F172A');
     ctx.fillStyle = '#38BDF8';
     ctx.font = 'bold 11px monospace';
-    ctx.fillText("google-apps-script/Code.gs (v2.32.0) · Pengembang Terkunci: Antonius Seno Pratomo, S.Kom.", 62, 412);
+    ctx.fillText("google-apps-script/Code.gs (v2.33.0) · Pengembang Terkunci: Antonius Seno Pratomo, S.Kom.", 62, 412);
     ctx.fillStyle = '#CBD5E1';
     ctx.font = '10.5px monospace';
     ctx.fillText('Web Publik: http://tarakanita.ddns.net/alstar/ · Lokal: http://localhost:9630/alstar/ (port 9630).', 62, 438);

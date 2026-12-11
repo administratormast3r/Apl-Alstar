@@ -79,7 +79,7 @@ export function PanduanView({ session }: PanduanViewProps) {
     {
       id: 'super_admin',
       label: 'Super Admin Sekolah / Yayasan',
-      shortDesc: 'Banner Default Tarakanita & Upload Auto-Fit ke DB, Grafik Interaktif, Code.gs v2.32.0, URL /alstar/, Port Lokal 9630 & APK',
+      shortDesc: 'Banner Default Tarakanita & Upload Auto-Fit ke DB, Grafik Interaktif, Code.gs v2.33.0, URL /alstar/, Port Lokal 9630 & APK',
     },
   ];
 

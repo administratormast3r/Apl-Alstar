@@ -1,6 +1,6 @@
 # ALSTAR (Alumni Sekolah Tarakanita) — Jejaring & Tracer Study Alumni Sekolah Yayasan Tarakanita
 
-**ALSTAR (Alumni Sekolah Tarakanita)** adalah aplikasi web & mobile Android (Capacitor) pendataan, *tracer study*, dan jejaring resmi alumni lintas angkatan untuk **13 unit Sekolah Yayasan Tarakanita** (dari Angkatan ke-1 hingga angkatan terbaru). Dikembangkan secara resmi (terkunci sistem) oleh **Antonius Seno Pratomo, S.Kom.** Aplikasi dapat diakses pada alamat publik **`http://tarakanita.ddns.net/alstar/`** maupun server lokal port default **`9630`**, serta mendukung mode demo lokal (`localStorage`) maupun integrasi penuh dua arah dengan menu **Database** (**Google Sheets 5 Tab** + **Google Apps Script `Code.gs v2.32.0`**).
+**ALSTAR (Alumni Sekolah Tarakanita)** adalah aplikasi web & mobile Android (Capacitor) pendataan, *tracer study*, dan jejaring resmi alumni lintas angkatan untuk **13 unit Sekolah Yayasan Tarakanita** (dari Angkatan ke-1 hingga angkatan terbaru). Dikembangkan secara resmi (terkunci sistem) oleh **Antonius Seno Pratomo, S.Kom.** Aplikasi dapat diakses pada alamat publik **`http://tarakanita.ddns.net/alstar/`** maupun server lokal port default **`9630`**, serta mendukung mode demo lokal (`localStorage`) maupun integrasi penuh dua arah dengan menu **Database** (**Google Sheets 5 Tab** + **Google Apps Script `Code.gs v2.33.0`**).
 
 ---
 
@@ -61,8 +61,9 @@
 - **Pengaturan Tampilan, Unggah Banner & Gambar Auto-Fit ke Database *(Super Admin Only)***:
   - **Nama Pengembang Resmi Terkunci**: Nama pengembang (**`Antonius Seno Pratomo, S.Kom.`**) dikunci tetap di sistem, UI, dan Google Apps Script tanpa kolom input pengubahan.
   - **Unggah Banner, Logo, Poster Agenda & Foto Profil Otomatis Sesuai Ukuran (Auto-Fit) + 4 Preset Sekolah Tarakanita**: Tersedia 4 gambar preset bawaan bertema resmi **Sekolah Yayasan Tarakanita** (*Kampus Sekolah Tarakanita*, *Reuni Alumni Sekolah Tarakanita*, *Forum Karier & Mentorship Tarakanita*, *Tarakanita Peduli*). Super Admin juga dapat mengunggah **`Banner Dashboard & Hero Beranda`** sendiri (`1200×450 px`, mode *cover* center-crop bila ukuran/rasio gambar berbeda) serta **`Logo Aplikasi`** (`256×256 px`, *contain*), sementara **Poster Agenda** (`960×540 px`), **Foto Profil Edit Alumni** (`400×400 px`), dan **Foto Profil Tracer Mandiri** (`400×400 px`) disesuaikan otomatis dan terkompresi `<= 42.000` karakter agar aman disimpan dalam satu sel Google Sheets (`< 50.000` karakter). Menekan tombol **`Simpan Pengaturan Tampilan`** langsung menyimpan banner, logo, nama, tagline, dan preferensi tata letak ke tab **`Pengaturan`** di Google Sheets.
-- **Sinkronisasi Penuh Tab `Database` (`Code.gs v2.32.0` · 5 Tab · Endpoint `getStats` & Minimize Panel) & Auto-Kirim 10 Menit *(Super Admin Only)***:
+- **Sinkronisasi Penuh Tab `Database` (`Code.gs v2.33.0` · 5 Tab · Endpoint `getStats` & Minimize Panel) & Auto-Kirim 10 Menit *(Super Admin Only)***:
   - **`Kirim Data Ke Database`** & **`Tarik Data Dari Database`** menyelaraskan seluruh data hingga detail terkecil di 5 tab: `Data_Alumni` (32 kolom), `Users` (10 kolom termasuk `unit_sekolah`, `last_login` & `accountDirectory`), `Info_Reuni` (13 kolom termasuk `gambar`, `unit_sekolah`, dan `status_persetujuan`), `Kategori_Agenda` (6 kolom termasuk `status_persetujuan`), serta seluruh **28 kunci** tab `Pengaturan` (`app_name`, `app_tagline`, `app_creator` terkunci `Antonius Seno Pratomo, S.Kom.`, `app_logo_url`, `app_banner_url`, `pdf_export_columns`, `email_notif_enabled`, `auto_sync_10m`, `theme_mode`, `default_direktori_view`, `alumni_tools_minimized`, `sheets_blueprint_minimized`, `code_gs_minimized`, `minimized_sheet_tabs`, `alumni_view_mode`, `alumni_layout_mode`, `alumni_sort_key`, `alumni_sort_dir`, `users_view_mode`, `users_layout_mode`, `users_sort_key`, `users_sort_dir`, `blueprint_layout_mode`, `spreadsheet_url`, `gas_web_app_url`, `code_gs_version`, `last_sync_at`, `last_sync_by`), ditambah endpoint GET `?action=getStats` untuk membaca rekap statistik Angkatan, Unit Sekolah, Bidang Pekerjaan, dan Status Aktivitas.
+  - **Sinkronisasi Otomatis Antar-Komputer (Zero Config di Perangkat Lain)**: Pengaturan link Database dan Google Apps Script yang disimpan di server lokal otomatis tersimpan ke `server-db-config.json` via endpoint `/api/server-config`. Begitu aplikasi diakses oleh komputer lain di jaringan lokal maupun domain publik (`http://tarakanita.ddns.net/alstar/`), seluruh komputer dan HP langsung terhubung otomatis ke database tanpa perlu menginput ulang link database maupun Google Script!
   - **Tombol pilihan tampilan grid kartu / tabel** pada setiap tabel (Data Alumni, Manajemen Akun PIC, dan Struktur 5 Tab Google Sheets) yang tersimpan otomatis ke database.
   - Panel alat **Data Alumni** (Ekspor Sekolah / Upload Excel / Pilih Koordinator — tetap menyisakan kotak **Filter Data Alumni**), panel **`Struktur 5 Tab Google Sheets`**, maupun kartu **`Google Apps Script (Code.gs) Lengkap`** dapat di-**`Minimize`** / **`Tampilkan`**, dan status lipatannya tersimpan permanen di `Pengaturan` (`alumni_tools_minimized`, `sheets_blueprint_minimized`, `code_gs_minimized`, `minimized_sheet_tabs`).
   - Tautan teks **`Isi Contoh Data`** dan **`Unduh Template`** terintegrasi langsung di samping **`Buka Database Google Sheets`** pada kotak hijau tautan Spreadsheet untuk kemudahan akses tanpa tombol yang menumpuk.
@@ -88,9 +89,9 @@
 
 - **Frontend**: React 19, TypeScript, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`), Recharts (`recharts`), Lucide Icons, Motion
 - **Ekspor Excel & PDF**: `xlsx` (SheetJS), `jspdf`, `jspdf-autotable` (`Cetak PDF`, `Ekspor ke PDF`, `PDF Data Diri` & `Unduh Profil PDF`)
-- **Backend / Server Lokal & Subpath `/alstar/`**: Express (`server.ts`) dengan dual mount pada `/alstar/` dan `/` (port default lokal `9630`) serta endpoint `/api/resolve-url` & `/api/gas-proxy`
+- **Backend / Server Lokal & Subpath `/alstar/`**: Express (`server.ts`) dengan dual mount pada `/alstar/` dan `/` (port default lokal `9630`) serta endpoint `/api/resolve-url`, `/api/gas-proxy`, dan `/api/server-config` (sinkronisasi konfigurasi server otomatis)
 - **Mobile Android**: Capacitor 7 (`capacitor.config.json`) + GitHub Actions Workflow (`.github/workflows/build-apk.yml`)
-- **Database Opsional**: Google Sheets (5 Tab) + Google Apps Script (`google-apps-script/Code.gs` v2.32.0).
+- **Database Opsional**: Google Sheets (5 Tab) + Google Apps Script (`google-apps-script/Code.gs` v2.33.0).
 
 ---
 
@@ -100,7 +101,7 @@
 ├── .github/workflows/
 │   └── build-apk.yml              # GitHub Actions build APK Android otomatis (Node 22, JDK 21, SDK 35, Capacitor 7)
 ├── google-apps-script/
-│   ├── Code.gs                    # Backend Google Apps Script v2.32.0 (incl. ?action=getStats & locked creator)
+│   ├── Code.gs                    # Backend Google Apps Script v2.33.0 (incl. ?action=getStats & locked creator)
 │   └── SHEETS_SCHEMA.md           # Dokumentasi skema 5 tab Database Google Sheets
 ├── public/
 │   ├── logo-tarki.svg             # Logo resmi aplikasi
@@ -110,7 +111,7 @@
 │   ├── components/                # Komponen UI (Beranda, Grafik Recharts, Direktori, Tracer, Agenda, Panduan, Tentang, Dashboard, Modal)
 │   ├── context/ThemeContext.tsx   # Pengaturan tema Terang / Gelap
 │   ├── data/
-│   │   ├── appsScriptBlueprint.ts # Generator Code.gs v2.32.0 otomatis terisi SPREADSHEET_LINK
+│   │   ├── appsScriptBlueprint.ts # Generator Code.gs v2.33.0 otomatis terisi SPREADSHEET_LINK
 │   │   └── seedData.ts            # Daftar 13 unit sekolah Yayasan Tarakanita & data awal
 │   ├── services/alumniService.ts  # Layanan API GS 5-tab, Bulk Edit, Pilih Koordinator, Tukar Pengguna (Login), Persetujuan Agenda, Push/Pull 28 pengaturan, Backup/Restore JSON & auth
 │   ├── types/alumni.ts            # Definisi tipe TypeScript
@@ -176,8 +177,8 @@
 1. Masuk ke **Dashboard Pengurus** melalui tombol **Masuk Pengurus** dengan akun Super Admin yang dikelola sekolah/yayasan. *(Apabila ingin menautkan server GS sebelum login, klik logo ALSTAR 3 kali atau tekan `Alt+G` pada modal Login).*
 2. Buka tab **`Database`** (atau klik tombol **Buka Wizard Koneksi & Template**).
 3. Unduh template Excel/Sheets 5 tab (`Data_Alumni`, `Users`, `Info_Reuni`, `Kategori_Agenda`, `Pengaturan`), unggah ke Google Drive, lalu buka dengan Google Sheets.
-4. Salin URL atau ID Google Spreadsheet tersebut ke kolom **`Link / ID Google Spreadsheet`** (tersedia juga tautan cepat **`Isi Contoh Data Alumni`** dan **`Unduh Template Database`**) — tautan akan otomatis disisipkan ke `SPREADSHEET_LINK` di dalam skrip `Code.gs` (`v2.32.0`) pada panel aplikasi, dan tombol **`Buka Database Google Sheets`** siap dipakai kapan saja untuk membuka file Spreadsheet tersebut. Panel **`Struktur 5 Tab Google Sheets`** dan kartu **`Google Apps Script (Code.gs) Lengkap`** di bawahnya dapat di-minimize atau ditampilkan sesuai kebutuhan.
-5. Buka **Extensions -> Apps Script** pada Spreadsheet, tempel skrip `Code.gs` (`v2.32.0`), jalankan `setupInitialDatabase()`, lalu pilih **Deploy -> New deployment -> Web app** (*Execute as: Me*, *Who has access: Anyone*).
+4. Salin URL atau ID Google Spreadsheet tersebut ke kolom **`Link / ID Google Spreadsheet`** (tersedia juga tautan cepat **`Isi Contoh Data Alumni`** dan **`Unduh Template Database`**) — tautan akan otomatis disisipkan ke `SPREADSHEET_LINK` di dalam skrip `Code.gs` (`v2.33.0`) pada panel aplikasi, dan tombol **`Buka Database Google Sheets`** siap dipakai kapan saja untuk membuka file Spreadsheet tersebut. Panel **`Struktur 5 Tab Google Sheets`** dan kartu **`Google Apps Script (Code.gs) Lengkap`** di bawahnya dapat di-minimize atau ditampilkan sesuai kebutuhan.
+5. Buka **Extensions -> Apps Script** pada Spreadsheet, tempel skrip `Code.gs` (`v2.33.0`), jalankan `setupInitialDatabase()`, lalu pilih **Deploy -> New deployment -> Web app** (*Execute as: Me*, *Who has access: Anyone*).
 6. Tempel URL `/exec` ke kolom **`Link Web App Google Apps Script`**, lalu klik **Uji Koneksi** dan **Simpan Link GS**.
 7. Saat koneksi berhasil dan **Simpan Link GS** ditekan, aplikasi otomatis **menarik data terbaru dari database** lalu **keluar dari sesi** agar Anda masuk menggunakan akun yang terdaftar di tab `Users` database — atau langsung membuat akun **Super Admin pertama** bila tab `Users` masih kosong.
 8. Setelah masuk kembali, gunakan tombol **`Kirim Data Ke Database`**, **`Tarik Data Dari Database`** (menarik data tanpa keluar akun), **`Simpan Pengaturan Tampilan`** (untuk menyimpan banner Tarakanita / banner kustom auto-fit ke database), **`Isi Contoh Data Alumni (2/Sekolah)`**, pengelompokan & filter cepat **`Data Alumni per Unit Sekolah`**, **Menu Filter Status Verifikasi**, tombol **`Edit`** langsung 32 kolom di Data Alumni, **`Pilih Koordinator / Generate Akun`**, persetujuan **`Setujui` / `Tolak`** usulan Koordinator di tab Kelola Agenda, serta **`Auto-Kirim 10 Menit`** di Dashboard Super Admin untuk menjaga keselarasan penuh seluruh 5 tab (`Data_Alumni` 32 kolom, `Users` 10 kolom, `Info_Reuni` 13 kolom, `Kategori_Agenda` 6 kolom, dan `Pengaturan` **28 kunci**). Endpoint GET `?action=getStats` juga tersedia untuk membaca statistik persebaran Angkatan, Unit Sekolah, Bidang Pekerjaan, dan Status Aktivitas.

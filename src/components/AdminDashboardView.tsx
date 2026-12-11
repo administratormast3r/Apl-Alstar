@@ -848,8 +848,12 @@ export function AdminDashboardView({
         setDetectedSpreadsheetUrl(nextSs);
       }
     };
+    window.addEventListener('alstar-connection-changed', handleConnectionChanged);
     window.addEventListener('jejak-tarki-connection-changed', handleConnectionChanged);
-    return () => window.removeEventListener('jejak-tarki-connection-changed', handleConnectionChanged);
+    return () => {
+      window.removeEventListener('alstar-connection-changed', handleConnectionChanged);
+      window.removeEventListener('jejak-tarki-connection-changed', handleConnectionChanged);
+    };
   }, []);
 
   const scopedAlumniList = useMemo(() => {
@@ -2842,7 +2846,9 @@ export function AdminDashboardView({
 
       let baseAllAlumni: AlumniRecord[] = alumniList;
       try {
-        const storedRaw = localStorage.getItem('jejak_tarki_alumni_v1');
+        const storedRaw =
+          localStorage.getItem('alstar_alumni_v1') ||
+          localStorage.getItem('jejak_tarki_alumni_v1');
         if (storedRaw) {
           const parsed = JSON.parse(storedRaw);
           if (Array.isArray(parsed)) baseAllAlumni = parsed as AlumniRecord[];
@@ -2873,6 +2879,7 @@ export function AdminDashboardView({
       });
 
       const nextAlumniList = Array.from(existingMap.values());
+      localStorage.setItem('alstar_alumni_v1', JSON.stringify(nextAlumniList));
       localStorage.setItem('jejak_tarki_alumni_v1', JSON.stringify(nextAlumniList));
 
       let syncMsg = '';
@@ -6185,7 +6192,7 @@ export function AdminDashboardView({
                     </span>
                   </div>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
-                    Masukkan <strong>Link Google Spreadsheet</strong> &amp; <strong>Link Web App Apps Script (/exec)</strong> untuk menyinkronkan seluruh data &amp; pengaturan terkecil melalui <code>Code.gs v2.32.0</code>.
+                    Masukkan <strong>Link Google Spreadsheet</strong> &amp; <strong>Link Web App Apps Script (/exec)</strong> untuk menyinkronkan seluruh data &amp; pengaturan terkecil melalui <code>Code.gs v2.33.0</code>.
                   </p>
                 </div>
               </div>
@@ -6627,7 +6634,7 @@ export function AdminDashboardView({
                     Google Apps Script (<span className="font-mono">Code.gs</span>) Lengkap
                   </h3>
                   <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-sky-50 dark:bg-sky-950/60 text-[#0A2463] dark:text-sky-200 border border-sky-200 dark:border-sky-800 font-mono">
-                    v2.32.0
+                    v2.33.0
                   </span>
                   {codeGsMinimized && (
                     <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
@@ -6636,7 +6643,7 @@ export function AdminDashboardView({
                   )}
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  Skrip <span className="font-mono font-semibold">v2.32.0</span> di bawah sudah <strong>lengkap &amp; siap pakai</strong> untuk 5 tab Google Sheets (<code>Data_Alumni</code> 32 kolom, <code>Users</code> 10 kolom, <code>Info_Reuni</code> 13 kolom + status persetujuan, <code>Kategori_Agenda</code> 6 kolom + status persetujuan, <code>Pengaturan</code> 28 kunci), endpoint statistik <code>getStats</code> (persebaran Angkatan, Unit Sekolah &amp; Bidang Pekerjaan), pengelompokan &amp; filter cepat Data Alumni per unit sekolah, filter status verifikasi, pembatasan data &amp; antrean konfirmasi (termasuk Konfirmasi Semua) Koordinator Alumni (&lt;Nama Sekolah&gt;) penuh sesuai sekolah asal (seluruh angkatan), proteksi akun sesi aktif dari penghapusan dan unverifikasi, notifikasi otomatis menutup dalam 10 detik untuk semua pengguna, filter + bulk edit/hapus akun PIC, penguncian nama pengembang resmi (<strong>Antonius Seno Pratomo, S.Kom.</strong>), banner default bertema resmi Sekolah Tarakanita, serta sinkronisasi penuh dua arah <strong>Kirim &amp; Tarik Data</strong> hingga seluruh detail terkecil: logo &amp; gambar banner kustom terkompresi otomatis (auto-fit), nama &amp; tagline aplikasi, preferensi kolom PDF, tema, mode direktori, mode tampilan Data Alumni &amp; tata letak Tabel/Grid Kartu, status minimize struktur 5 tab, Code.gs &amp; panel alat Data Alumni, urutan default tabel alumni &amp; akun PIC, notifikasi, auto-sync, URL tautan database, gambar agenda, persetujuan usulan Koordinator, fitur <strong>Pilih Koordinator &amp; Generate Akun Alumni</strong> otomatis, serta tombol <strong>Login</strong> tukar pengguna langsung.
+                  Skrip <span className="font-mono font-semibold">v2.33.0</span> di bawah sudah <strong>lengkap &amp; siap pakai</strong> untuk 5 tab Google Sheets (<code>Data_Alumni</code> 32 kolom, <code>Users</code> 10 kolom, <code>Info_Reuni</code> 13 kolom + status persetujuan, <code>Kategori_Agenda</code> 6 kolom + status persetujuan, <code>Pengaturan</code> 28 kunci), endpoint statistik <code>getStats</code> (persebaran Angkatan, Unit Sekolah &amp; Bidang Pekerjaan), pengelompokan &amp; filter cepat Data Alumni per unit sekolah, filter status verifikasi, pembatasan data &amp; antrean konfirmasi (termasuk Konfirmasi Semua) Koordinator Alumni (&lt;Nama Sekolah&gt;) penuh sesuai sekolah asal (seluruh angkatan), proteksi akun sesi aktif dari penghapusan dan unverifikasi, notifikasi otomatis menutup dalam 10 detik untuk semua pengguna, filter + bulk edit/hapus akun PIC, penguncian nama pengembang resmi (<strong>Antonius Seno Pratomo, S.Kom.</strong>), banner default bertema resmi Sekolah Tarakanita, serta sinkronisasi penuh dua arah <strong>Kirim &amp; Tarik Data</strong> hingga seluruh detail terkecil: logo &amp; gambar banner kustom terkompresi otomatis (auto-fit), nama &amp; tagline aplikasi, preferensi kolom PDF, tema, mode direktori, mode tampilan Data Alumni &amp; tata letak Tabel/Grid Kartu, status minimize struktur 5 tab, Code.gs &amp; panel alat Data Alumni, urutan default tabel alumni &amp; akun PIC, notifikasi, auto-sync, URL tautan database, gambar agenda, persetujuan usulan Koordinator, fitur <strong>Pilih Koordinator &amp; Generate Akun Alumni</strong> otomatis, serta tombol <strong>Login</strong> tukar pengguna langsung.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">

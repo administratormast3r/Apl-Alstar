@@ -132,6 +132,50 @@ export default defineConfig(() => {
             }
           });
 
+          server.middlewares.use('/api/server-config', async (req, res) => {
+            const serverConfigPath = path.resolve(__dirname, 'server-db-config.json');
+            res.setHeader('Content-Type', 'application/json');
+            if (req.method === 'POST') {
+              try {
+                const chunks: Buffer[] = [];
+                for await (const chunk of req) {
+                  chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+                }
+                const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') as {
+                  spreadsheetUrl?: string;
+                  gasUrl?: string;
+                };
+                const config = {
+                  spreadsheetUrl: String(body.spreadsheetUrl || '').trim(),
+                  gasUrl: String(body.gasUrl || '').trim(),
+                  updatedAt: new Date().toISOString(),
+                };
+                fs.writeFileSync(serverConfigPath, JSON.stringify(config, null, 2), 'utf8');
+                res.end(JSON.stringify({ ok: true }));
+              } catch (err) {
+                res.statusCode = 500;
+                res.end(
+                  JSON.stringify({
+                    ok: false,
+                    error: err instanceof Error ? err.message : 'Gagal simpan konfigurasi server',
+                  })
+                );
+              }
+              return;
+            }
+
+            try {
+              if (fs.existsSync(serverConfigPath)) {
+                const data = fs.readFileSync(serverConfigPath, 'utf8');
+                res.end(data);
+              } else {
+                res.end(JSON.stringify({ spreadsheetUrl: '', gasUrl: '' }));
+              }
+            } catch {
+              res.end(JSON.stringify({ spreadsheetUrl: '', gasUrl: '' }));
+            }
+          });
+
           server.middlewares.use('/api/gas-proxy', async (req, res) => {
             res.setHeader('Content-Type', 'application/json');
             if (req.method !== 'POST') {

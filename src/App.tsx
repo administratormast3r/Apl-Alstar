@@ -23,6 +23,7 @@ import {
   getStoredSession,
   isAlumniInUserScope,
   setStoredSession,
+  syncDatabaseConfigFromServer,
 } from './services/alumniService';
 import { AlumniRecord, AppView, InfoReuni } from './types/alumni';
 
@@ -47,6 +48,7 @@ export default function App() {
   const loadPublic = useCallback(async () => {
     setLoading(true);
     try {
+      await syncDatabaseConfigFromServer();
       const res = await fetchPublicData();
       setAlumni(res.alumni);
       setInfoReuni(res.infoReuni);
@@ -59,6 +61,13 @@ export default function App() {
 
   useEffect(() => {
     loadPublic();
+    const handleConn = () => {
+      void loadPublic();
+    };
+    window.addEventListener('alstar-connection-changed', handleConn);
+    return () => {
+      window.removeEventListener('alstar-connection-changed', handleConn);
+    };
   }, [loadPublic]);
 
   useEffect(() => {

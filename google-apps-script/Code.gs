@@ -2,7 +2,7 @@
  * ALSTAR (Alumni Sekolah Tarakanita) — Google Apps Script Backend API (Web App)
  * Jaringan Sekolah Yayasan Tarakanita
  *
- * Versi Script : 2.32.0 (2026-12-10)
+ * Versi Script : 2.33.0 (2026-12-10)
  * Catatan      : File ini SUDAH LENGKAP dan siap ditempel ke Apps Script.
  *                Menyimpan SELURUH data & pengaturan aplikasi hingga detail terkecil ke 5 tab Spreadsheet:
  *                Data_Alumni, Users, Info_Reuni (13 kolom + status_persetujuan), Kategori_Agenda (6 kolom + status_persetujuan),
@@ -23,7 +23,7 @@
  * - Opsional (Standalone): Isi konstanta SPREADSHEET_LINK di bawah hanya jika script tidak dibuat dari dalam Sheets.
  */
 
-const CODE_GS_VERSION = '2.32.0';
+const CODE_GS_VERSION = '2.33.0';
 const CODE_GS_RELEASE_DATE = '2026-12-10';
 const DEFAULT_PDF_COLUMNS_GS = 'no,unit_sekolah,nama_lengkap,angkatan,no_whatsapp,email,kota_domisili,status_studi,status_aktivitas,status_verifikasi';
 const DEFAULT_APP_NAME_GS = 'ALSTAR';

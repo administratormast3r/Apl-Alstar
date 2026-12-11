@@ -102,6 +102,36 @@ appRouter.get('/api/resolve-url', async (req, res) => {
   }
 });
 
+const serverConfigPath = path.resolve(__dirname, 'server-db-config.json');
+
+appRouter.get('/api/server-config', (_req, res) => {
+  try {
+    if (fs.existsSync(serverConfigPath)) {
+      const data = fs.readFileSync(serverConfigPath, 'utf8');
+      res.json(JSON.parse(data));
+    } else {
+      res.json({ spreadsheetUrl: '', gasUrl: '' });
+    }
+  } catch {
+    res.json({ spreadsheetUrl: '', gasUrl: '' });
+  }
+});
+
+appRouter.post('/api/server-config', (req, res) => {
+  try {
+    const { spreadsheetUrl, gasUrl } = req.body || {};
+    const config = {
+      spreadsheetUrl: String(spreadsheetUrl || '').trim(),
+      gasUrl: String(gasUrl || '').trim(),
+      updatedAt: new Date().toISOString(),
+    };
+    fs.writeFileSync(serverConfigPath, JSON.stringify(config, null, 2), 'utf8');
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Gagal menyimpan konfigurasi server.' });
+  }
+});
+
 appRouter.post('/api/gas-proxy', async (req, res) => {
   const { url, method, body } = (req.body || {}) as {
     url?: string;

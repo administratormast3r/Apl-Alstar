@@ -72,8 +72,12 @@ export function DirektoriView({
         setGroupByUnit(getDirektoriGroupByUnit());
       }
     };
+    window.addEventListener('alstar-settings-sync', handleSettingsSync);
     window.addEventListener('jejak-tarki-settings-sync', handleSettingsSync);
-    return () => window.removeEventListener('jejak-tarki-settings-sync', handleSettingsSync);
+    return () => {
+      window.removeEventListener('alstar-settings-sync', handleSettingsSync);
+      window.removeEventListener('jejak-tarki-settings-sync', handleSettingsSync);
+    };
   }, []);
 
   const handleChangeGroupByUnit = (grouped: boolean) => {

@@ -3,7 +3,8 @@ import { adminSaveSettingsPatch } from '../services/alumniService';
 
 export type ThemeMode = 'light' | 'dark';
 
-const THEME_STORAGE_KEY = 'jejak_tarki_theme_v1';
+const THEME_STORAGE_KEY = 'alstar_theme_v1';
+const LEGACY_THEME_STORAGE_KEY = 'jejak_tarki_theme_v1';
 
 interface ThemeContextValue {
   theme: ThemeMode;
@@ -17,8 +18,15 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 function getInitialTheme(): ThemeMode {
   if (typeof window === 'undefined') return 'light';
   try {
-    const stored = localStorage.getItem(THEME_STORAGE_KEY);
+    const stored =
+      localStorage.getItem(THEME_STORAGE_KEY) ||
+      localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
     if (stored === 'light' || stored === 'dark') {
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, stored);
+      } catch {
+        // ignore
+      }
       return stored;
     }
     if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
@@ -42,6 +50,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
     try {
       localStorage.setItem(THEME_STORAGE_KEY, theme);
+      localStorage.setItem(LEGACY_THEME_STORAGE_KEY, theme);
     } catch {
       // ignore storage errors
     }
@@ -54,8 +63,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         setThemeState(detail);
       }
     };
+    window.addEventListener('alstar-theme-sync', handleSync);
     window.addEventListener('jejak-tarki-theme-sync', handleSync);
-    return () => window.removeEventListener('jejak-tarki-theme-sync', handleSync);
+    return () => {
+      window.removeEventListener('alstar-theme-sync', handleSync);
+      window.removeEventListener('jejak-tarki-theme-sync', handleSync);
+    };
   }, []);
 
   const setTheme = (mode: ThemeMode) => {
