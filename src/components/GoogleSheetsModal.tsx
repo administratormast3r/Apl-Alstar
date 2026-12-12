@@ -24,7 +24,9 @@ import {
   getAlumniViewModeLocal,
   getAutoSyncEnabled,
   getBlueprintLayoutModeLocal,
+  getChartsMinimizedLocal,
   getCodeGsMinimizedLocal,
+  getCustomSchoolUnits,
   getDirektoriGroupByUnit,
   getEmailNotifEnabled,
   getGasUrl,
@@ -38,6 +40,7 @@ import {
   getUsersViewModeLocal,
   linkSpreadsheetToGas,
   resetDemoDatabase,
+  saveDatabaseConfig,
   setGasUrl,
   setSpreadsheetUrl,
   syncPullFromGas,
@@ -84,6 +87,12 @@ export function GoogleSheetsModal({
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!testResult) return;
+    const timeout = window.setTimeout(() => setTestResult(null), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [testResult]);
+
   const completeCodeGs = useMemo(
     () => buildCodeGsSource(spreadsheetUrlInput),
     [spreadsheetUrlInput]
@@ -119,8 +128,7 @@ export function GoogleSheetsModal({
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setGasUrl(urlInput);
-    setSpreadsheetUrl(spreadsheetUrlInput);
+    saveDatabaseConfig(urlInput, spreadsheetUrlInput);
 
     if (urlInput.trim()) {
       const check = await testGasConnection(urlInput);
@@ -367,7 +375,19 @@ export function GoogleSheetsModal({
             'Bentuk tampilan tabel Struktur 5 Tab Google Sheets (table / card)',
             nowIso,
           ],
-          ['code_gs_version', '2.33.0', 'Versi skrip backend Google Apps Script aktif', nowIso],
+          [
+            'custom_school_units',
+            JSON.stringify(getCustomSchoolUnits()),
+            'Daftar kategori unit sekolah tambahan (JSON array)',
+            nowIso,
+          ],
+          [
+            'charts_minimized',
+            JSON.stringify(getChartsMinimizedLocal()),
+            'Status minimize masing-masing grafik pada Data Alumni (JSON)',
+            nowIso,
+          ],
+          ['code_gs_version', '2.34.0', 'Versi skrip backend Google Apps Script aktif', nowIso],
           ['last_sync_at', '', 'Waktu sinkronisasi database terakhir (ISO)', nowIso],
           ['last_sync_by', '', 'Nama pengurus terakhir yang menyinkronkan database', nowIso]
         );
@@ -402,7 +422,7 @@ export function GoogleSheetsModal({
                 Database
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Pengaturan koneksi Google Spreadsheet &amp; Google Apps Script (<code>Code.gs v2.33.0</code>) untuk sinkronisasi penuh 5 tab.
+                Pengaturan koneksi Google Spreadsheet &amp; Google Apps Script (<code>Code.gs v2.34.0</code>) untuk sinkronisasi penuh 5 tab.
               </p>
             </div>
           </div>

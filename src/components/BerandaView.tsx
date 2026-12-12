@@ -10,7 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
+import { getAllSchoolUnits } from '../services/alumniService';
 import { AlumniRecord, AppView, InfoReuni } from '../types/alumni';
 import { useBranding, AppLogo, DEFAULT_BANNER_URL } from '../context/BrandingContext';
 import { resolveAppAssetUrl } from '../utils/appPath';
@@ -37,10 +37,22 @@ export function BerandaView({
 }: BerandaViewProps) {
   const { appName, appTagline, bannerUrl } = useBranding();
   const [heroImgError, setHeroImgError] = useState(false);
+  const [schoolsRevision, setSchoolsRevision] = useState(0);
 
   useEffect(() => {
     setHeroImgError(false);
   }, [bannerUrl]);
+
+  useEffect(() => {
+    const syncSchools = () => setSchoolsRevision((v) => v + 1);
+    window.addEventListener('alstar-schools-changed', syncSchools);
+    return () => window.removeEventListener('alstar-schools-changed', syncSchools);
+  }, []);
+
+  const schoolUnits = useMemo(() => {
+    void schoolsRevision;
+    return getAllSchoolUnits(alumni);
+  }, [alumni, schoolsRevision]);
 
   const stats = useMemo(() => {
     const total = alumni.length;
@@ -73,7 +85,7 @@ export function BerandaView({
       verifiedCount,
       angkatanCount: angkatanSet.size,
       unitAktifCount: unitSet.size,
-      totalUnitJaringan: TARAKANITA_SCHOOL_UNITS.length,
+      totalUnitJaringan: schoolUnits.length,
       studiPct,
       karierPct,
       topCityName: topCity[0],
@@ -81,7 +93,7 @@ export function BerandaView({
       mentorCount,
       unitFreq,
     };
-  }, [alumni]);
+  }, [alumni, schoolUnits]);
 
   const spotlightAlumni = useMemo(() => {
     const verified = alumni.filter((a) => a.status_verifikasi === 'Terverifikasi');
@@ -267,7 +279,7 @@ export function BerandaView({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
-          {TARAKANITA_SCHOOL_UNITS.map((unit) => {
+          {schoolUnits.map((unit) => {
             const count = stats.unitFreq.get(unit) || 0;
             return (
               <button

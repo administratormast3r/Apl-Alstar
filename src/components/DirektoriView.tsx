@@ -13,9 +13,10 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { ANGKATAN_LIST, TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
+import { ANGKATAN_LIST } from '../data/seedData';
 import {
   adminSaveSettingsPatch,
+  getAllSchoolUnits,
   getDirektoriGroupByUnit,
   setDirektoriGroupByUnit,
 } from '../services/alumniService';
@@ -44,6 +45,13 @@ export function DirektoriView({
   const [filterIndustri, setFilterIndustri] = useState<string>(initialIndustriFilter || 'ALL');
   const [filterStatus, setFilterStatus] = useState<string>('Terverifikasi');
   const [groupByUnit, setGroupByUnit] = useState<boolean>(() => getDirektoriGroupByUnit());
+  const [schoolsRevision, setSchoolsRevision] = useState(0);
+
+  useEffect(() => {
+    const syncSchools = () => setSchoolsRevision((v) => v + 1);
+    window.addEventListener('alstar-schools-changed', syncSchools);
+    return () => window.removeEventListener('alstar-schools-changed', syncSchools);
+  }, []);
 
   useEffect(() => {
     if (initialUnitFilter !== undefined) {
@@ -87,9 +95,9 @@ export function DirektoriView({
   };
 
   const sekolahOptions = useMemo(() => {
-    const fromData = alumni.map((a) => a.unit_sekolah).filter(Boolean);
-    return Array.from(new Set([...TARAKANITA_SCHOOL_UNITS, ...fromData]));
-  }, [alumni]);
+    void schoolsRevision;
+    return getAllSchoolUnits(alumni);
+  }, [alumni, schoolsRevision]);
 
   const unitCountsAll = useMemo(() => {
     const map: Record<string, number> = {};

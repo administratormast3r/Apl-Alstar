@@ -1,7 +1,7 @@
 import { CheckCircle2, Search, Sparkles, Upload } from 'lucide-react';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
-import { ANGKATAN_LIST, TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
-import { lookupAlumniByContact, submitAlumniForm } from '../services/alumniService';
+import { ANGKATAN_LIST } from '../data/seedData';
+import { getAllSchoolUnits, lookupAlumniByContact, submitAlumniForm } from '../services/alumniService';
 import { fitAndCompressImageFileToDataUrl } from '../utils/imageCompression';
 import {
   AlumniRecord,
@@ -65,9 +65,16 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
     error: string;
     result: { mode: 'created' | 'updated'; id_alumni: string; message: string } | null;
   }>({ submitting: false, error: '', result: null });
-  const [lookupSecondsLeft, setLookupSecondsLeft] = useState(10);
+  const [lookupSecondsLeft, setLookupSecondsLeft] = useState(5);
+  const [schoolUnits, setSchoolUnits] = useState<string[]>(() => getAllSchoolUnits());
   const [photoFitInfo, setPhotoFitInfo] = useState('');
   const photoInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const syncSchools = () => setSchoolUnits(getAllSchoolUnits());
+    window.addEventListener('alstar-schools-changed', syncSchools);
+    return () => window.removeEventListener('alstar-schools-changed', syncSchools);
+  }, []);
 
   const handlePhotoFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -106,18 +113,34 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
 
   useEffect(() => {
     if (!lookupState.message) return;
-    setLookupSecondsLeft(10);
+    setLookupSecondsLeft(5);
     const interval = window.setInterval(() => {
       setLookupSecondsLeft((prev) => (prev > 1 ? prev - 1 : 0));
     }, 1000);
     const timeout = window.setTimeout(() => {
       setLookupState((prev) => ({ ...prev, message: '' }));
-    }, 10000);
+    }, 5000);
     return () => {
       window.clearInterval(interval);
       window.clearTimeout(timeout);
     };
   }, [lookupState.message]);
+
+  useEffect(() => {
+    if (!lookupState.error) return;
+    const timeout = window.setTimeout(() => {
+      setLookupState((prev) => ({ ...prev, error: '' }));
+    }, 5000);
+    return () => window.clearTimeout(timeout);
+  }, [lookupState.error]);
+
+  useEffect(() => {
+    if (!submitState.error) return;
+    const timeout = window.setTimeout(() => {
+      setSubmitState((prev) => ({ ...prev, error: '' }));
+    }, 5000);
+    return () => window.clearTimeout(timeout);
+  }, [submitState.error]);
 
   const handleAngkatanChange = (angkatanNum: number) => {
     const match = ANGKATAN_LIST.find((x) => x.angkatan === angkatanNum);
@@ -420,7 +443,7 @@ export function TracerFormView({ onSaved }: TracerFormViewProps) {
                 className="w-full min-h-[44px] px-3.5 text-sm bg-[#F8FAFC] dark:bg-slate-800 dark:text-slate-100 border border-[#3E92CC] dark:border-sky-600 rounded-xl focus:outline-none focus:border-[#0A2463] font-medium"
               >
                 <option value="">-- Pilih Unit Sekolah Yayasan Tarakanita --</option>
-                {TARAKANITA_SCHOOL_UNITS.map((unit) => (
+                {schoolUnits.map((unit) => (
                   <option key={unit} value={unit}>
                     {unit}
                   </option>

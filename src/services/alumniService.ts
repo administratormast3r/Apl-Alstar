@@ -54,6 +54,9 @@ const STORAGE_KEYS = {
   USERS_VIEW_MODE: 'alstar_users_view_mode_v1',
   USERS_LAYOUT_MODE: 'alstar_users_layout_mode_v1',
   BLUEPRINT_LAYOUT_MODE: 'alstar_blueprint_layout_mode_v1',
+  CUSTOM_SCHOOL_UNITS: 'alstar_custom_school_units_v1',
+  CHARTS_MINIMIZED: 'alstar_charts_minimized_v1',
+  SERVER_CONFIG_SYNCED_AT: 'alstar_server_config_synced_at_v1',
   SESSION: 'alstar_session_v1',
 };
 
@@ -436,6 +439,17 @@ export function normalizeConnectionUrl(raw: string): string {
   return `https://${trimmed}`;
 }
 
+async function safeParseJsonText<T = Record<string, unknown>>(res: Response): Promise<T | null> {
+  try {
+    const raw = await res.text();
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    return JSON.parse(trimmed) as T;
+  } catch {
+    return null;
+  }
+}
+
 export async function persistDatabaseConfigToServer(
   gasUrl?: string,
   spreadsheetUrl?: string
@@ -446,37 +460,85 @@ export async function persistDatabaseConfigToServer(
       gasUrl: gasUrl !== undefined ? gasUrl : getGasUrl(),
       spreadsheetUrl: spreadsheetUrl !== undefined ? spreadsheetUrl : getSpreadsheetUrl(),
     };
-    await fetch(resolveAppApiUrl('api/server-config'), {
+    const res = await fetch(resolveAppApiUrl('api/server-config'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
+    if (res.ok) {
+      const saved = await safeParseJsonText<{ updatedAt?: string }>(res);
+      if (saved?.updatedAt) {
+        localStorage.setItem(STORAGE_KEYS.SERVER_CONFIG_SYNCED_AT, saved.updatedAt);
+      } else {
+        const latest = await fetch(resolveAppApiUrl('api/server-config'));
+        if (latest.ok) {
+          const cfg = await safeParseJsonText<{ updatedAt?: string }>(latest);
+          if (cfg?.updatedAt) {
+            localStorage.setItem(STORAGE_KEYS.SERVER_CONFIG_SYNCED_AT, cfg.updatedAt);
+          }
+        }
+      }
+    }
   } catch {
-    // ignore
+    // Abaikan bila berjalan pada static host tanpa server-config API
   }
 }
 
 export async function syncDatabaseConfigFromServer(): Promise<{
   spreadsheetUrl: string;
   gasUrl: string;
+  changed?: boolean;
 } | null> {
   if (typeof window === 'undefined') return null;
   try {
     const res = await fetch(resolveAppApiUrl('api/server-config'));
     if (!res.ok) return null;
-    const data = (await res.json()) as { spreadsheetUrl?: string; gasUrl?: string };
+    const data = await safeParseJsonText<{
+      spreadsheetUrl?: string;
+      gasUrl?: string;
+      updatedAt?: string;
+    }>(res);
+    if (!data) return null;
     const remoteGas = String(data.gasUrl || '').trim();
     const remoteSs = String(data.spreadsheetUrl || '').trim();
+    const remoteUpdatedAt = String(data.updatedAt || '').trim();
+    const lastSyncedAt = localStorage.getItem(STORAGE_KEYS.SERVER_CONFIG_SYNCED_AT) || '';
+    const hasNewServerUpdate = Boolean(remoteUpdatedAt && remoteUpdatedAt !== lastSyncedAt);
     let changed = false;
 
-    if (remoteGas && remoteGas !== getGasUrl()) {
-      localStorage.setItem(STORAGE_KEYS.GAS_URL, normalizeConnectionUrl(remoteGas));
-      localStorage.removeItem(STORAGE_KEYS.RESOLVED_GAS_URL);
-      changed = true;
-    }
-    if (remoteSs && remoteSs !== getSpreadsheetUrl()) {
-      localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, remoteSs);
-      changed = true;
+    if (hasNewServerUpdate) {
+      const normalizedRemoteGas = remoteGas ? normalizeConnectionUrl(remoteGas) : '';
+      if (normalizedRemoteGas !== getGasUrl()) {
+        localStorage.removeItem(STORAGE_KEYS.RESOLVED_GAS_URL);
+        localStorage.removeItem('jejak_tarki_resolved_gas_url_v1');
+        if (normalizedRemoteGas) {
+          localStorage.setItem(STORAGE_KEYS.GAS_URL, normalizedRemoteGas);
+        } else {
+          localStorage.removeItem(STORAGE_KEYS.GAS_URL);
+          localStorage.removeItem('jejak_tarki_gas_url_v1');
+        }
+        changed = true;
+      }
+      if (remoteSs !== getSpreadsheetUrl()) {
+        if (remoteSs) {
+          localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, remoteSs);
+        } else {
+          localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_URL);
+          localStorage.removeItem('jejak_tarki_spreadsheet_url_v1');
+        }
+        changed = true;
+      }
+      localStorage.setItem(STORAGE_KEYS.SERVER_CONFIG_SYNCED_AT, remoteUpdatedAt);
+    } else {
+      if (remoteGas && normalizeConnectionUrl(remoteGas) !== getGasUrl()) {
+        localStorage.setItem(STORAGE_KEYS.GAS_URL, normalizeConnectionUrl(remoteGas));
+        localStorage.removeItem(STORAGE_KEYS.RESOLVED_GAS_URL);
+        changed = true;
+      }
+      if (remoteSs && remoteSs !== getSpreadsheetUrl()) {
+        localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, remoteSs);
+        changed = true;
+      }
     }
     if (changed) {
       emitWindowEvent('alstar-connection-changed');
@@ -484,6 +546,7 @@ export async function syncDatabaseConfigFromServer(): Promise<{
     return {
       gasUrl: getGasUrl(),
       spreadsheetUrl: getSpreadsheetUrl(),
+      changed,
     };
   } catch {
     return null;
@@ -530,6 +593,39 @@ export function setSpreadsheetUrl(url: string, syncServer = true): void {
   emitWindowEvent('alstar-connection-changed');
   if (syncServer) {
     void persistDatabaseConfigToServer(getGasUrl(), normalized);
+  }
+}
+
+export function saveDatabaseConfig(
+  gasUrl: string,
+  spreadsheetUrl: string,
+  syncServer = true
+): void {
+  const normGas = normalizeConnectionUrl(gasUrl);
+  const rawSs = String(spreadsheetUrl || '').trim();
+  const normSs = !rawSs
+    ? ''
+    : !rawSs.includes('/') && !rawSs.includes('.') && rawSs.length >= 20
+      ? rawSs
+      : normalizeConnectionUrl(rawSs);
+
+  localStorage.removeItem(STORAGE_KEYS.RESOLVED_GAS_URL);
+  localStorage.removeItem('jejak_tarki_resolved_gas_url_v1');
+  if (!normGas) {
+    localStorage.removeItem(STORAGE_KEYS.GAS_URL);
+    localStorage.removeItem('jejak_tarki_gas_url_v1');
+  } else {
+    localStorage.setItem(STORAGE_KEYS.GAS_URL, normGas);
+  }
+  if (!normSs) {
+    localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_URL);
+    localStorage.removeItem('jejak_tarki_spreadsheet_url_v1');
+  } else {
+    localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, normSs);
+  }
+  emitWindowEvent('alstar-connection-changed');
+  if (syncServer) {
+    void persistDatabaseConfigToServer(normGas, normSs);
   }
 }
 
@@ -947,6 +1043,197 @@ export function setBlueprintLayoutModeLocal(mode: StoredTableLayoutMode): void {
   }
 }
 
+/* =========================================================================
+ * KATEGORI / UNIT SEKOLAH KUSTOM & STATUS MINIMIZE GRAFIK
+ * ========================================================================= */
+
+const OTHER_SCHOOL_UNIT_LABEL = 'SMA / Unit Sekolah Tarakanita Lainnya';
+
+export function isDefaultSchoolUnit(name: string): boolean {
+  const lower = String(name || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return TARAKANITA_SCHOOL_UNITS.some((u) => u.toLowerCase() === lower);
+}
+
+export function parseCustomSchoolUnits(raw: unknown): string[] {
+  let list: unknown[] = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) list = parsed;
+      } catch {
+        list = trimmed.split(',');
+      }
+    } else {
+      list = trimmed.split(',');
+    }
+  }
+  const seen = new Set<string>(TARAKANITA_SCHOOL_UNITS.map((u) => u.toLowerCase()));
+  const result: string[] = [];
+  for (const item of list) {
+    const clean = String(item || '').replace(/\s+/g, ' ').trim();
+    const key = clean.toLowerCase();
+    if (clean && !seen.has(key)) {
+      seen.add(key);
+      result.push(clean);
+    }
+  }
+  return result;
+}
+
+export function getCustomSchoolUnits(): string[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.CUSTOM_SCHOOL_UNITS);
+    if (!raw) return [];
+    return parseCustomSchoolUnits(raw);
+  } catch {
+    return [];
+  }
+}
+
+export function setCustomSchoolUnitsLocal(units: string[], emit = true): string[] {
+  const cleaned = parseCustomSchoolUnits(units);
+  try {
+    localStorage.setItem(STORAGE_KEYS.CUSTOM_SCHOOL_UNITS, JSON.stringify(cleaned));
+    if (emit) {
+      emitWindowEvent('alstar-schools-changed', cleaned);
+    }
+  } catch {
+    // ignore
+  }
+  return cleaned;
+}
+
+export function getAllSchoolUnits(extraRecords?: Array<{ unit_sekolah?: string }>): string[] {
+  const defaults = TARAKANITA_SCHOOL_UNITS.filter((u) => u !== OTHER_SCHOOL_UNIT_LABEL);
+  const custom = getCustomSchoolUnits();
+  const seen = new Set<string>();
+  const combined: string[] = [];
+
+  const pushUnique = (val: string) => {
+    const clean = String(val || '').replace(/\s+/g, ' ').trim();
+    const key = clean.toLowerCase();
+    if (!clean || key === 'all' || key === 'semua sekolah tarakanita' || key === OTHER_SCHOOL_UNIT_LABEL.toLowerCase()) {
+      return;
+    }
+    if (!seen.has(key)) {
+      seen.add(key);
+      combined.push(clean);
+    }
+  };
+
+  defaults.forEach(pushUnique);
+  custom.forEach(pushUnique);
+  if (Array.isArray(extraRecords)) {
+    extraRecords.forEach((r) => {
+      if (r?.unit_sekolah) pushUnique(r.unit_sekolah);
+    });
+  }
+  combined.push(OTHER_SCHOOL_UNIT_LABEL);
+  return combined;
+}
+
+export async function adminSaveCustomSchoolUnits(
+  session: AuthSession,
+  customUnits: string[]
+): Promise<{
+  customUnits: string[];
+  allUnits: string[];
+  savedToDb: boolean;
+  message: string;
+}> {
+  if (session.user.role !== 'Super Admin') {
+    throw new Error('Hanya Super Admin yang berwenang mengelola daftar kategori sekolah.');
+  }
+  const cleaned = setCustomSchoolUnitsLocal(customUnits, true);
+  const allUnits = getAllSchoolUnits();
+  const gasUrl = getGasUrl();
+  if (gasUrl && !session.token.startsWith('local-demo-')) {
+    await callGasPostWithSession(gasUrl, session, {
+      action: 'adminSetSettings',
+      settings: {
+        custom_school_units: JSON.stringify(cleaned),
+      },
+    });
+    return {
+      customUnits: cleaned,
+      allUnits,
+      savedToDb: true,
+      message: 'Daftar kategori sekolah berhasil diperbarui & langsung disimpan ke database.',
+    };
+  }
+  return {
+    customUnits: cleaned,
+    allUnits,
+    savedToDb: false,
+    message: 'Daftar kategori sekolah berhasil diperbarui pada penyimpanan lokal.',
+  };
+}
+
+export type ChartPanelKey = 'angkatan' | 'unit' | 'bidang' | 'aktivitas';
+export type ChartsMinimizedMap = Record<ChartPanelKey, boolean>;
+
+const DEFAULT_CHARTS_MINIMIZED: ChartsMinimizedMap = {
+  angkatan: false,
+  unit: false,
+  bidang: false,
+  aktivitas: false,
+};
+
+export function parseChartsMinimizedMap(raw: unknown): ChartsMinimizedMap {
+  let obj: Record<string, unknown> = {};
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (parsed && typeof parsed === 'object') {
+          obj = parsed as Record<string, unknown>;
+        }
+      } catch {
+        obj = {};
+      }
+    }
+  } else if (raw && typeof raw === 'object') {
+    obj = raw as Record<string, unknown>;
+  }
+  return {
+    angkatan: Boolean(obj.angkatan),
+    unit: Boolean(obj.unit),
+    bidang: Boolean(obj.bidang),
+    aktivitas: Boolean(obj.aktivitas),
+  };
+}
+
+export function getChartsMinimizedLocal(): ChartsMinimizedMap {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.CHARTS_MINIMIZED);
+    if (!raw) return { ...DEFAULT_CHARTS_MINIMIZED };
+    return parseChartsMinimizedMap(raw);
+  } catch {
+    return { ...DEFAULT_CHARTS_MINIMIZED };
+  }
+}
+
+export function setChartsMinimizedLocal(next: Partial<ChartsMinimizedMap>): ChartsMinimizedMap {
+  const current = getChartsMinimizedLocal();
+  const merged: ChartsMinimizedMap = {
+    ...current,
+    ...next,
+  };
+  try {
+    localStorage.setItem(STORAGE_KEYS.CHARTS_MINIMIZED, JSON.stringify(merged));
+    emitWindowEvent('alstar-charts-minimized-sync', merged);
+  } catch {
+    // ignore
+  }
+  return merged;
+}
+
 async function resolveGasEndpoint(rawUrl: string): Promise<string> {
   const normalized = normalizeConnectionUrl(rawUrl);
   if (!normalized) return '';
@@ -977,8 +1264,8 @@ async function resolveGasEndpoint(rawUrl: string): Promise<string> {
     });
     clearTimeout(timer);
     if (res.ok) {
-      const json = (await res.json()) as { ok?: boolean; resolvedUrl?: string };
-      if (json.ok && json.resolvedUrl) {
+      const json = await safeParseJsonText<{ ok?: boolean; resolvedUrl?: string }>(res);
+      if (json?.ok && json.resolvedUrl) {
         if (normalized === getGasUrl()) {
           localStorage.setItem(STORAGE_KEYS.RESOLVED_GAS_URL, json.resolvedUrl);
         }
@@ -1115,7 +1402,25 @@ export function isInfoInUserScope(
 }
 
 function loadUsersLocal(): AdminUser[] {
-  const users = loadLocal<AdminUser[]>(STORAGE_KEYS.USERS, INITIAL_USERS);
+  const rawStored = localStorage.getItem(STORAGE_KEYS.USERS);
+  let users: AdminUser[] = [];
+  if (rawStored) {
+    try {
+      const parsed = JSON.parse(rawStored);
+      if (Array.isArray(parsed)) {
+        users = parsed as AdminUser[];
+      }
+    } catch {
+      users = [];
+    }
+  }
+
+  // Hanya isi INITIAL_USERS bila belum pernah ada data akun sama sekali (pertama kali)
+  if (!rawStored || users.length === 0) {
+    saveLocal(STORAGE_KEYS.USERS, INITIAL_USERS);
+    return [...INITIAL_USERS];
+  }
+
   const seenEmails = new Set<string>();
   const uniqueUsers: AdminUser[] = [];
   for (const u of users) {
@@ -1131,26 +1436,9 @@ function loadUsersLocal(): AdminUser[] {
     }
   }
 
-  for (const initU of INITIAL_USERS) {
-    const initKey = String(initU.email || '').toLowerCase().trim();
-    if (initKey && !seenEmails.has(initKey)) {
-      seenEmails.add(initKey);
-      uniqueUsers.push(initU);
-    }
-  }
-
-  const adminIdx = uniqueUsers.findIndex(
-    (u) => u.email.toLowerCase().trim() === 'admin@tarakanita.sch.id'
-  );
-  if (adminIdx === -1) {
+  const hasSuperAdmin = uniqueUsers.some((u) => u.role === 'Super Admin');
+  if (!hasSuperAdmin) {
     uniqueUsers.unshift(INITIAL_USERS[0]);
-  } else if (!uniqueUsers[adminIdx].password || uniqueUsers[adminIdx].status_akun !== 'Aktif') {
-    uniqueUsers[adminIdx] = {
-      ...INITIAL_USERS[0],
-      ...uniqueUsers[adminIdx],
-      password: uniqueUsers[adminIdx].password || INITIAL_USERS[0].password,
-      status_akun: 'Aktif',
-    };
   }
   return uniqueUsers;
 }
@@ -1177,8 +1465,16 @@ function validateResolvedGasUrl(endpoint: string): void {
         'Link tersebut adalah halaman editor Apps Script, bukan URL Web App (/exec). Klik Deploy > New deployment > Web App lalu salin URL berakhiran /exec.'
       );
     }
+    if (parsed.hostname === 'script.google.com' && parsed.pathname.replace(/\/+$/, '').endsWith('/dev')) {
+      throw new Error(
+        'Link berakhiran /dev adalah tautan Test Deployment khusus pemilik script. Klik Deploy > New deployment > Web App lalu gunakan URL berakhiran /exec.'
+      );
+    }
   } catch (err) {
-    if (err instanceof Error && err.message.includes('Link tersebut')) {
+    if (
+      err instanceof Error &&
+      (err.message.includes('Link tersebut') || err.message.includes('Link berakhiran /dev'))
+    ) {
       throw err;
     }
     throw new Error('Format URL Google Apps Script tidak valid. Pastikan diawali https:// dan mengarah ke URL Web App /exec.');
@@ -1195,26 +1491,51 @@ class GasApiError extends Error {
 async function callGasViaProxy<T>(
   url: string,
   method: 'GET' | 'POST',
-  body?: Record<string, unknown>
+  body?: Record<string, unknown>,
+  timeoutMs = 25000
 ): Promise<T> {
-  const res = await fetch(resolveAppApiUrl('api/gas-proxy'), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url, method, body }),
-  });
-  if (!res.ok) {
-    throw new Error(`Proxy Apps Script merespons HTTP ${res.status}.`);
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(resolveAppApiUrl('api/gas-proxy'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, method, body }),
+      signal: controller ? controller.signal : undefined,
+    });
+    if (timer) clearTimeout(timer);
+    const json = await safeParseJsonText<{ ok?: boolean; error?: string }>(res);
+    if (!json) {
+      throw new Error(`Proxy Apps Script tidak mengembalikan JSON (HTTP ${res.status}).`);
+    }
+    if (!res.ok || !json.ok) {
+      throw new GasApiError(
+        json.error || `Gagal memproses permintaan API Apps Script (HTTP ${res.status}).`
+      );
+    }
+    return json as T;
+  } catch (err) {
+    if (timer) clearTimeout(timer);
+    if (err instanceof GasApiError) throw err;
+    const msg = err instanceof Error ? err.message : String(err || '');
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('Permintaan ke proxy Apps Script melebihi batas waktu.');
+    }
+    throw new Error(`Proxy Apps Script bermasalah: ${msg || 'tidak merespons'}`);
   }
-  const json = await res.json();
-  if (!json.ok) {
-    throw new GasApiError(json.error || 'Terjadi kesalahan pada API Apps Script.');
-  }
-  return json as T;
 }
 
 function formatGasNetworkError(err: unknown, originalUrl: string): Error {
   const msg = err instanceof Error ? err.message : String(err || '');
-  if (/failed to fetch|networkerror|load failed|fetch/i.test(msg)) {
+  const isTimeout =
+    (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError')) ||
+    /abort|timeout|melebihi batas waktu/i.test(msg);
+  if (isTimeout) {
+    return new Error(
+      'Koneksi ke Google Apps Script melebihi batas waktu. Periksa koneksi internet Anda atau coba beberapa saat lagi.'
+    );
+  }
+  if (/failed to fetch|networkerror|load failed|fetch|http \d+|bukan json|proxy apps script/i.test(msg)) {
     const extraHint = originalUrl.includes('/dev')
       ? ' URL Anda berakhiran /dev (khusus pemilik script); gantilah dengan URL deployment produksi berakhiran /exec.'
       : '';
@@ -1225,32 +1546,51 @@ function formatGasNetworkError(err: unknown, originalUrl: string): Error {
   return err instanceof Error ? err : new Error(msg || 'Gagal menghubungi Google Apps Script.');
 }
 
-async function callGasGet<T>(gasUrl: string, params: Record<string, string>): Promise<T> {
+async function callGasGet<T>(
+  gasUrl: string,
+  params: Record<string, string>,
+  timeoutMs = 15000
+): Promise<T> {
   const endpoint = await resolveGasEndpoint(gasUrl);
   validateResolvedGasUrl(endpoint);
   const query = new URLSearchParams(params).toString();
   const sep = endpoint.includes('?') ? '&' : '?';
   const targetUrl = `${endpoint}${sep}${query}`;
 
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+
   try {
-    const res = await fetch(targetUrl, { redirect: 'follow' });
+    const res = await fetch(targetUrl, {
+      redirect: 'follow',
+      signal: controller ? controller.signal : undefined,
+    });
+    if (timer) clearTimeout(timer);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
-    if (!json.ok) throw new GasApiError(json.error || 'Terjadi kesalahan pada API Apps Script.');
+    const json = await safeParseJsonText<{ ok?: boolean; error?: string }>(res);
+    if (!json) {
+      throw new Error('Respon Apps Script bukan JSON.');
+    }
+    if (!json.ok) {
+      throw new GasApiError(json.error || 'Permintaan API Apps Script ditolak oleh server.');
+    }
     return json as T;
   } catch (directErr) {
+    if (timer) clearTimeout(timer);
     if (directErr instanceof GasApiError) {
       throw directErr;
     }
     try {
-      return await callGasViaProxy<T>(targetUrl, 'GET');
+      return await callGasViaProxy<T>(targetUrl, 'GET', undefined, Math.max(timeoutMs, 15000));
     } catch (proxyErr) {
       if (proxyErr instanceof GasApiError) {
         throw proxyErr;
       }
       if (
         proxyErr instanceof Error &&
-        !/failed to fetch|proxy apps script/i.test(proxyErr.message)
+        !/failed to fetch|proxy apps script|melebihi batas waktu|networkerror|load failed/i.test(
+          proxyErr.message
+        )
       ) {
         throw proxyErr;
       }
@@ -1259,9 +1599,16 @@ async function callGasGet<T>(gasUrl: string, params: Record<string, string>): Pr
   }
 }
 
-async function callGasPost<T>(gasUrl: string, body: Record<string, unknown>): Promise<T> {
+async function callGasPost<T>(
+  gasUrl: string,
+  body: Record<string, unknown>,
+  timeoutMs = 25000
+): Promise<T> {
   const endpoint = await resolveGasEndpoint(gasUrl);
   validateResolvedGasUrl(endpoint);
+
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
     const res = await fetch(endpoint, {
@@ -1269,24 +1616,32 @@ async function callGasPost<T>(gasUrl: string, body: Record<string, unknown>): Pr
       redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // menghindari preflight CORS di Google Apps Script
       body: JSON.stringify(body),
+      signal: controller ? controller.signal : undefined,
     });
+    if (timer) clearTimeout(timer);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
-    if (!json.ok) throw new GasApiError(json.error || 'Operasi Apps Script gagal.');
+    const json = await safeParseJsonText<{ ok?: boolean; error?: string }>(res);
+    if (!json) {
+      throw new Error('Respon Apps Script bukan JSON.');
+    }
+    if (!json.ok) throw new GasApiError(json.error || 'Operasi API Apps Script gagal.');
     return json as T;
   } catch (directErr) {
+    if (timer) clearTimeout(timer);
     if (directErr instanceof GasApiError) {
       throw directErr;
     }
     try {
-      return await callGasViaProxy<T>(endpoint, 'POST', body);
+      return await callGasViaProxy<T>(endpoint, 'POST', body, timeoutMs);
     } catch (proxyErr) {
       if (proxyErr instanceof GasApiError) {
         throw proxyErr;
       }
       if (
         proxyErr instanceof Error &&
-        !/failed to fetch|proxy apps script/i.test(proxyErr.message)
+        !/failed to fetch|proxy apps script|melebihi batas waktu|networkerror|load failed/i.test(
+          proxyErr.message
+        )
       ) {
         throw proxyErr;
       }
@@ -1475,6 +1830,8 @@ function applyPulledSettingsFromGas(data: {
   usersViewMode?: string;
   usersLayoutMode?: string;
   blueprintLayoutMode?: string;
+  customSchoolUnits?: unknown;
+  chartsMinimized?: unknown;
   lastSyncAt?: string;
   lastSyncBy?: string;
   spreadsheetUrl?: string;
@@ -1505,6 +1862,8 @@ function applyPulledSettingsFromGas(data: {
   users_view_mode?: string;
   users_layout_mode?: string;
   blueprint_layout_mode?: string;
+  custom_school_units?: unknown;
+  charts_minimized?: unknown;
 }): void {
   syncCategoryItemsFromGas(data.agendaCategories, data.customAgendaCategories, data.agendaCategoryItems);
   if (typeof data.emailNotifEnabled === 'boolean') {
@@ -1574,6 +1933,14 @@ function applyPulledSettingsFromGas(data: {
   const rawBlueprintLayoutMode = data.blueprintLayoutMode ?? data.blueprint_layout_mode;
   if (rawBlueprintLayoutMode === 'table' || rawBlueprintLayoutMode === 'card') {
     setBlueprintLayoutModeLocal(rawBlueprintLayoutMode);
+  }
+  const rawCustomSchools = data.customSchoolUnits ?? data.custom_school_units;
+  if (rawCustomSchools !== undefined) {
+    setCustomSchoolUnitsLocal(parseCustomSchoolUnits(rawCustomSchools), true);
+  }
+  const rawChartsMin = data.chartsMinimized ?? data.charts_minimized;
+  if (rawChartsMin !== undefined && String(rawChartsMin).trim() !== '') {
+    setChartsMinimizedLocal(parseChartsMinimizedMap(rawChartsMin));
   }
   if (data.lastSyncAt) {
     setLastSyncAt(data.lastSyncAt);
@@ -1652,6 +2019,8 @@ export async function fetchPublicData(): Promise<{
       usersViewMode?: string;
       usersLayoutMode?: string;
       blueprintLayoutMode?: string;
+      customSchoolUnits?: unknown;
+      chartsMinimized?: unknown;
       lastSyncAt?: string;
       lastSyncBy?: string;
       spreadsheetUrl?: string;
@@ -1968,6 +2337,8 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
   usersViewMode?: StoredAlumniViewMode;
   usersLayoutMode?: StoredTableLayoutMode;
   blueprintLayoutMode?: StoredTableLayoutMode;
+  customSchoolUnits?: string[];
+  chartsMinimized?: ChartsMinimizedMap;
   lastSyncAt?: string;
   lastSyncBy?: string;
   spreadsheetUrl?: string;
@@ -2008,6 +2379,8 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
       usersViewMode?: string;
       usersLayoutMode?: string;
       blueprintLayoutMode?: string;
+      customSchoolUnits?: unknown;
+      chartsMinimized?: unknown;
       lastSyncAt?: string;
       lastSyncBy?: string;
       spreadsheetUrl?: string;
@@ -2102,6 +2475,8 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
       usersViewMode: getUsersViewModeLocal(),
       usersLayoutMode: getUsersLayoutModeLocal(),
       blueprintLayoutMode: getBlueprintLayoutModeLocal(),
+      customSchoolUnits: getCustomSchoolUnits(),
+      chartsMinimized: getChartsMinimizedLocal(),
       lastSyncAt: res.lastSyncAt,
       lastSyncBy: res.lastSyncBy,
       spreadsheetUrl: res.spreadsheetUrl,
@@ -2166,6 +2541,8 @@ export async function fetchAdminDashboard(session: AuthSession): Promise<{
     usersViewMode: getUsersViewModeLocal(),
     usersLayoutMode: getUsersLayoutModeLocal(),
     blueprintLayoutMode: getBlueprintLayoutModeLocal(),
+    customSchoolUnits: getCustomSchoolUnits(),
+    chartsMinimized: getChartsMinimizedLocal(),
     lastSyncAt: getLastSyncAt(),
     lastSyncBy: getLastSyncBy(),
     spreadsheetUrl: getSpreadsheetUrl(),
@@ -2764,6 +3141,84 @@ export async function testGasConnection(url: string): Promise<{
   }
 }
 
+export interface DatabaseStatusInfo {
+  state: 'online' | 'offline' | 'local';
+  label: string;
+  detail: string;
+  latencyMs?: number;
+  spreadsheetName?: string;
+  checkedAt: string;
+}
+
+export async function checkDatabaseConnectionStatus(): Promise<DatabaseStatusInfo> {
+  await syncDatabaseConfigFromServer();
+  const checkedAt = new Date().toISOString();
+  const gasUrl = getGasUrl();
+  if (!gasUrl) {
+    return {
+      state: 'local',
+      label: 'Mode Lokal',
+      detail: 'Penyimpanan lokal browser (belum terhubung ke Google Sheets)',
+      checkedAt,
+    };
+  }
+  const start = Date.now();
+  try {
+    let json: { spreadsheetName?: string; version?: string };
+    try {
+      json = await callGasGet<{ spreadsheetName?: string; version?: string }>(
+        gasUrl,
+        { action: 'ping' },
+        6500
+      );
+    } catch (pingErr) {
+      const msg = pingErr instanceof Error ? pingErr.message : '';
+      if (msg.includes('Action GET tidak dikenali')) {
+        try {
+          json = await callGasGet<{ spreadsheetName?: string; version?: string }>(
+            gasUrl,
+            { action: 'getVersion' },
+            6500
+          );
+        } catch (verErr) {
+          const verMsg = verErr instanceof Error ? verErr.message : '';
+          if (verMsg.includes('Action GET tidak dikenali')) {
+            json = await callGasGet<{ spreadsheetName?: string; version?: string }>(
+              gasUrl,
+              { action: 'getPublicData' },
+              8000
+            );
+          } else {
+            throw verErr;
+          }
+        }
+      } else {
+        throw pingErr;
+      }
+    }
+    const latencyMs = Date.now() - start;
+    const ssName = json.spreadsheetName ? String(json.spreadsheetName) : '';
+    return {
+      state: 'online',
+      label: 'DB Online',
+      detail: ssName
+        ? `Terhubung: ${ssName} (${latencyMs}ms)`
+        : `Terhubung ke Google Sheets (${latencyMs}ms)`,
+      latencyMs,
+      spreadsheetName: ssName || undefined,
+      checkedAt,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Koneksi ke database terputus.';
+    return {
+      state: 'offline',
+      label: 'DB Offline',
+      detail: msg,
+      checkedAt,
+    };
+  }
+}
+
 export async function adminConfirmAlumni(
   session: AuthSession,
   id_alumni: string
@@ -2778,19 +3233,209 @@ export async function adminBatchConfirmAlumni(
   session: AuthSession,
   id_alumnis: string[]
 ): Promise<number> {
-  let count = 0;
-  for (const id of id_alumnis) {
+  if (!id_alumnis.length) return 0;
+  return adminBatchUpdateAlumni(session, id_alumnis, {
+    status_verifikasi: 'Terverifikasi',
+  });
+}
+
+export async function adminImportAlumni(
+  session: AuthSession,
+  importedRecords: AlumniRecord[]
+): Promise<{
+  addedCount: number;
+  updatedCount: number;
+  skippedCount: number;
+  mergedList: AlumniRecord[];
+  syncedToDatabase: boolean;
+  syncedAt?: string;
+  lastSyncBy?: string;
+  message: string;
+}> {
+  const isSuperAdmin = session.user.role === 'Super Admin';
+  const normalizedIncoming = importedRecords.map(normalizeRecord);
+  const storedLocal = loadLocal<AlumniRecord[]>(STORAGE_KEYS.ALUMNI, INITIAL_ALUMNI).map(
+    normalizeRecord
+  );
+  const scopedIncoming = isSuperAdmin
+    ? normalizedIncoming
+    : normalizedIncoming.filter((r) => isAlumniInUserScope(r, session.user));
+  const skippedCount = normalizedIncoming.length - scopedIncoming.length;
+
+  const mergedMap = new Map<string, AlumniRecord>();
+  storedLocal.forEach((a) => mergedMap.set(a.id_alumni, a));
+
+  let addedCount = 0;
+  let updatedCount = 0;
+  scopedIncoming.forEach((rec) => {
+    const byId = mergedMap.get(rec.id_alumni);
+    if (byId) {
+      mergedMap.set(rec.id_alumni, rec);
+      updatedCount++;
+      return;
+    }
+    const normEmail = rec.email.toLowerCase().trim();
+    const normWa = normalizePhone(rec.no_whatsapp);
+    let existingId: string | undefined;
+    for (const [id, existing] of mergedMap.entries()) {
+      if (
+        (normEmail && existing.email.toLowerCase().trim() === normEmail) ||
+        (normWa.length >= 8 && normalizePhone(existing.no_whatsapp) === normWa)
+      ) {
+        existingId = id;
+        break;
+      }
+    }
+    if (existingId) {
+      mergedMap.set(existingId, { ...rec, id_alumni: existingId });
+      updatedCount++;
+    } else {
+      mergedMap.set(rec.id_alumni, rec);
+      addedCount++;
+    }
+  });
+
+  const mergedList = Array.from(mergedMap.values());
+  saveLocal(STORAGE_KEYS.ALUMNI, mergedList);
+
+  const gasUrl = getGasUrl();
+  if (gasUrl && scopedIncoming.length > 0) {
     try {
-      await adminUpdateAlumni(session, {
-        id_alumni: id,
-        status_verifikasi: 'Terverifikasi',
+      const res = await callGasPostWithSession<{
+        addedCount?: number;
+        updatedCount?: number;
+        skippedCount?: number;
+        lastSyncAt?: string;
+        lastSyncBy?: string;
+        message?: string;
+      }>(gasUrl, session, {
+        action: 'adminImportAlumni',
+        alumni: scopedIncoming,
       });
-      count++;
-    } catch (e) {
-      console.error('Failed confirming alumnus:', id, e);
+      if (res.lastSyncAt) setLastSyncAt(res.lastSyncAt);
+      if (res.lastSyncBy) setLastSyncBy(res.lastSyncBy);
+      const added = res.addedCount ?? addedCount;
+      const updated = res.updatedCount ?? updatedCount;
+      const skipped = (res.skippedCount ?? 0) + skippedCount;
+      return {
+        addedCount: added,
+        updatedCount: updated,
+        skippedCount: skipped,
+        mergedList,
+        syncedToDatabase: true,
+        syncedAt: res.lastSyncAt,
+        lastSyncBy: res.lastSyncBy,
+        message:
+          res.message ||
+          `Berhasil mengimpor ${scopedIncoming.length} data alumni (${added} baru, ${updated} diperbarui${
+            skipped > 0 ? `, ${skipped} di luar cakupan unit dilewati` : ''
+          }) dan langsung dikirim ke Google Sheets!`,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('Action POST tidak dikenali') && isSuperAdmin) {
+        const syncRes = await syncPushToGas(session, mergedList);
+        return {
+          addedCount,
+          updatedCount,
+          skippedCount,
+          mergedList,
+          syncedToDatabase: true,
+          syncedAt: syncRes.syncedAt,
+          lastSyncBy: syncRes.lastSyncBy,
+          message: `Berhasil mengimpor ${scopedIncoming.length} data alumni (${addedCount} baru, ${updatedCount} diperbarui) dan langsung dikirim ke Google Sheets!`,
+        };
+      }
+      throw err;
     }
   }
-  return count;
+
+  return {
+    addedCount,
+    updatedCount,
+    skippedCount,
+    mergedList,
+    syncedToDatabase: false,
+    message: `Berhasil mengimpor ${scopedIncoming.length} data alumni (${addedCount} baru, ${updatedCount} diperbarui${
+      skippedCount > 0 ? `, ${skippedCount} di luar cakupan unit dilewati` : ''
+    }) ke penyimpanan lokal.`,
+  };
+}
+
+export async function adminResetDatabase(session: AuthSession): Promise<{
+  deletedAlumniCount: number;
+  deletedInfoCount: number;
+  deletedCoordinatorCount: number;
+  syncedToDatabase: boolean;
+  syncedAt?: string;
+  lastSyncBy?: string;
+  message: string;
+}> {
+  if (session.user.role !== 'Super Admin') {
+    throw new Error('Hanya Super Admin yang berwenang melakukan Reset Data Database.');
+  }
+
+  const prevAlumni = loadLocal<AlumniRecord[]>(STORAGE_KEYS.ALUMNI, []);
+  const prevInfo = loadLocal<InfoReuni[]>(STORAGE_KEYS.INFO, []);
+  const prevUsers = loadUsersLocal();
+
+  const superAdminsOnly = prevUsers.filter((u) => u.role === 'Super Admin');
+  const deletedCoordinatorCount = prevUsers.length - superAdminsOnly.length;
+
+  saveLocal(STORAGE_KEYS.ALUMNI, []);
+  saveLocal(STORAGE_KEYS.INFO, []);
+  saveLocal(STORAGE_KEYS.USERS, superAdminsOnly.length > 0 ? superAdminsOnly : [INITIAL_USERS[0]]);
+  saveStoredCategoryMeta([]);
+  saveCustomAgendaCategoriesLocal([]);
+
+  const gasUrl = getGasUrl();
+  if (gasUrl) {
+    try {
+      const res = await callGasPostWithSession<{
+        deletedAlumniCount?: number;
+        deletedInfoCount?: number;
+        deletedCoordinatorCount?: number;
+        lastSyncAt?: string;
+        lastSyncBy?: string;
+        message?: string;
+      }>(gasUrl, session, {
+        action: 'adminResetDatabase',
+      });
+      if (res.lastSyncAt) setLastSyncAt(res.lastSyncAt);
+      if (res.lastSyncBy) setLastSyncBy(res.lastSyncBy);
+      return {
+        deletedAlumniCount: res.deletedAlumniCount ?? prevAlumni.length,
+        deletedInfoCount: res.deletedInfoCount ?? prevInfo.length,
+        deletedCoordinatorCount: res.deletedCoordinatorCount ?? deletedCoordinatorCount,
+        syncedToDatabase: true,
+        syncedAt: res.lastSyncAt,
+        lastSyncBy: res.lastSyncBy,
+        message:
+          res.message ||
+          `Reset Database berhasil! Menghapus ${res.deletedAlumniCount ?? prevAlumni.length} alumni, ${
+            res.deletedInfoCount ?? prevInfo.length
+          } agenda reuni, dan ${
+            res.deletedCoordinatorCount ?? deletedCoordinatorCount
+          } akun Koordinator. Pengaturan tampilan & akun Super Admin tetap dipertahankan.`,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('Action POST tidak dikenali')) {
+        throw new Error(
+          'Script Code.gs di Google Apps Script Anda belum diperbarui ke v2.34.0 yang mendukung Reset Data Database. Salin Code.gs v2.34.0 lalu Deploy > Manage deployments > New version.'
+        );
+      }
+      throw err;
+    }
+  }
+
+  return {
+    deletedAlumniCount: prevAlumni.length,
+    deletedInfoCount: prevInfo.length,
+    deletedCoordinatorCount,
+    syncedToDatabase: false,
+    message: `Reset Database lokal berhasil! Menghapus ${prevAlumni.length} alumni, ${prevInfo.length} agenda reuni, dan ${deletedCoordinatorCount} akun Koordinator. Pengaturan tampilan & akun Super Admin tetap dipertahankan.`,
+  };
 }
 
 export async function adminBatchDeleteAlumni(
@@ -3289,6 +3934,8 @@ export async function syncPushToGas(
     usersViewMode: getUsersViewModeLocal(),
     usersLayoutMode: getUsersLayoutModeLocal(),
     blueprintLayoutMode: getBlueprintLayoutModeLocal(),
+    customSchoolUnits: JSON.stringify(getCustomSchoolUnits()),
+    chartsMinimized: JSON.stringify(getChartsMinimizedLocal()),
     spreadsheetUrl: getSpreadsheetUrl(),
     gasUrl,
     appName: branding.appName,
@@ -3334,7 +3981,7 @@ export async function syncPushToGas(
     const msg = err instanceof Error ? err.message : '';
     if (msg.includes('Action POST tidak dikenali')) {
       throw new Error(
-        'Script Code.gs di Google Apps Script Anda masih versi lama dan belum mendukung Kirim Data v2.33.0. Salin Code.gs v2.33.0 dari tab Database, jalankan setupInitialDatabase(), lalu Deploy > Manage deployments > New version.'
+        'Script Code.gs di Google Apps Script Anda masih versi lama dan belum mendukung Kirim Data v2.34.0. Salin Code.gs v2.34.0 dari tab Database, jalankan setupInitialDatabase(), lalu Deploy > Manage deployments > New version.'
       );
     }
     throw err;
@@ -3396,6 +4043,8 @@ export async function syncPullFromGas(session: AuthSession): Promise<{
   usersViewMode?: StoredAlumniViewMode;
   usersLayoutMode?: StoredTableLayoutMode;
   blueprintLayoutMode?: StoredTableLayoutMode;
+  customSchoolUnits?: string[];
+  chartsMinimized?: ChartsMinimizedMap;
   spreadsheetUrl?: string;
   spreadsheetName?: string;
   gasUrl?: string;
@@ -3444,6 +4093,8 @@ export async function syncPullFromGas(session: AuthSession): Promise<{
     usersViewMode?: string;
     usersLayoutMode?: string;
     blueprintLayoutMode?: string;
+    customSchoolUnits?: unknown;
+    chartsMinimized?: unknown;
     lastSyncAt?: string;
     lastSyncBy?: string;
     spreadsheetUrl?: string;
@@ -3533,6 +4184,8 @@ export async function syncPullFromGas(session: AuthSession): Promise<{
     usersViewMode: getUsersViewModeLocal(),
     usersLayoutMode: getUsersLayoutModeLocal(),
     blueprintLayoutMode: getBlueprintLayoutModeLocal(),
+    customSchoolUnits: getCustomSchoolUnits(),
+    chartsMinimized: getChartsMinimizedLocal(),
     spreadsheetUrl: res.spreadsheetUrl,
     spreadsheetName: res.spreadsheetName,
     gasUrl: res.gasUrl,
@@ -3621,6 +4274,8 @@ export interface ParsedBackupPayload {
     users_view_mode?: StoredAlumniViewMode;
     users_layout_mode?: StoredTableLayoutMode;
     blueprint_layout_mode?: StoredTableLayoutMode;
+    custom_school_units?: string[];
+    charts_minimized?: ChartsMinimizedMap;
     app_name?: string;
     app_tagline?: string;
     app_creator?: string;
@@ -3814,6 +4469,12 @@ export function parseDatabaseBackupJson(rawText: string): ParsedBackupPayload {
           : {}),
         ...(settingsRaw.blueprint_layout_mode === 'table' || settingsRaw.blueprint_layout_mode === 'card'
           ? { blueprint_layout_mode: normalizeTableLayoutMode(settingsRaw.blueprint_layout_mode) }
+          : {}),
+        ...(settingsRaw.custom_school_units !== undefined
+          ? { custom_school_units: parseCustomSchoolUnits(settingsRaw.custom_school_units) }
+          : {}),
+        ...(settingsRaw.charts_minimized !== undefined
+          ? { charts_minimized: parseChartsMinimizedMap(settingsRaw.charts_minimized) }
           : {}),
         ...(settingsRaw.app_name ? { app_name: String(settingsRaw.app_name) } : {}),
         ...(settingsRaw.app_tagline ? { app_tagline: String(settingsRaw.app_tagline) } : {}),
@@ -4027,6 +4688,12 @@ export async function restoreDatabaseBackupJson(
     }
     if (backup.settings.blueprint_layout_mode) {
       setBlueprintLayoutModeLocal(backup.settings.blueprint_layout_mode);
+    }
+    if (backup.settings.custom_school_units !== undefined) {
+      setCustomSchoolUnitsLocal(backup.settings.custom_school_units, true);
+    }
+    if (backup.settings.charts_minimized !== undefined) {
+      setChartsMinimizedLocal(backup.settings.charts_minimized);
     }
     if (backup.settings.spreadsheet_url && !getSpreadsheetUrl()) {
       setSpreadsheetUrl(backup.settings.spreadsheet_url);

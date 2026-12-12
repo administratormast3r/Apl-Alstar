@@ -15,7 +15,8 @@ export const DEFAULT_APP_TAGLINE =
 export const DEFAULT_APP_CREATOR = 'Antonius Seno Pratomo, S.Kom.';
 export const DEFAULT_BANNER_URL =
   '/src/assets/images/tarakanita_campus_banner_1796957475532.jpg';
-export const DEFAULT_LOGO_URL = '';
+export const DEFAULT_LOGO_URL =
+  '/assets/aistudio/cff8dc5b-e277-4b94-8e37-f200cbac956c_03c1ab8a.png';
 
 const LEGACY_APP_TAGLINE =
   'Sistem Pendataan, Tracer Study & Jejaring Alumni Sekolah Yayasan Tarakanita';

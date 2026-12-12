@@ -8,7 +8,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = Number(process.env.PORT) || 9630;
+const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 const distDir = path.resolve(__dirname, 'dist');
 
@@ -41,11 +41,33 @@ app.use(express.json({ limit: '15mb' }));
 
 const appRouter = express.Router();
 
+function mergeSearchParams(target: string, sourceSearchParams: URLSearchParams): string {
+  if (!Array.from(sourceSearchParams.keys()).length) return target;
+  try {
+    const u = new URL(target);
+    sourceSearchParams.forEach((value, key) => {
+      if (!u.searchParams.has(key)) {
+        u.searchParams.set(key, value);
+      }
+    });
+    return u.toString();
+  } catch {
+    return target;
+  }
+}
+
 async function resolveShortlinkTarget(rawUrl: string): Promise<string> {
   let current = rawUrl.trim();
   if (!/^https?:\/\//i.test(current)) {
     current = `https://${current}`;
   }
+  let originalParams = new URLSearchParams();
+  try {
+    originalParams = new URL(current).searchParams;
+  } catch {
+    // ignore
+  }
+
   for (let hop = 0; hop < 6; hop++) {
     const parsed = new URL(current);
     if (!['http:', 'https:'].includes(parsed.protocol) || isPrivateOrLocalHost(parsed.hostname)) {
@@ -56,11 +78,12 @@ async function resolveShortlinkTarget(rawUrl: string): Promise<string> {
       parsed.hostname === 'script.googleusercontent.com' ||
       parsed.hostname === 'docs.google.com'
     ) {
-      return current;
+      return hop > 0 ? mergeSearchParams(current, originalParams) : current;
     }
     const resp = await fetch(current, {
       method: 'GET',
       redirect: 'manual',
+      signal: AbortSignal.timeout(8000),
     });
     const loc = resp.headers.get('location');
     if (loc) {
@@ -77,12 +100,12 @@ async function resolveShortlinkTarget(rawUrl: string): Promise<string> {
       }
       const scriptMatch = html.match(/https:\/\/script\.google\.com\/macros\/s\/[^\s"'<>]+/i);
       if (scriptMatch && scriptMatch[0]) {
-        return scriptMatch[0];
+        return mergeSearchParams(scriptMatch[0], originalParams);
       }
     }
-    return current;
+    return hop > 0 ? mergeSearchParams(current, originalParams) : current;
   }
-  return current;
+  return mergeSearchParams(current, originalParams);
 }
 
 appRouter.get('/api/resolve-url', async (req, res) => {
@@ -105,13 +128,16 @@ appRouter.get('/api/resolve-url', async (req, res) => {
 const serverConfigPath = path.resolve(__dirname, 'server-db-config.json');
 
 appRouter.get('/api/server-config', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   try {
     if (fs.existsSync(serverConfigPath)) {
-      const data = fs.readFileSync(serverConfigPath, 'utf8');
-      res.json(JSON.parse(data));
-    } else {
-      res.json({ spreadsheetUrl: '', gasUrl: '' });
+      const data = fs.readFileSync(serverConfigPath, 'utf8').trim();
+      if (data) {
+        res.json(JSON.parse(data));
+        return;
+      }
     }
+    res.json({ spreadsheetUrl: '', gasUrl: '' });
   } catch {
     res.json({ spreadsheetUrl: '', gasUrl: '' });
   }
@@ -126,7 +152,7 @@ appRouter.post('/api/server-config', (req, res) => {
       updatedAt: new Date().toISOString(),
     };
     fs.writeFileSync(serverConfigPath, JSON.stringify(config, null, 2), 'utf8');
-    res.json({ ok: true });
+    res.json({ ok: true, ...config });
   } catch (err) {
     res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'Gagal menyimpan konfigurasi server.' });
   }
@@ -164,6 +190,14 @@ appRouter.post('/api/gas-proxy', async (req, res) => {
       });
       return;
     }
+    if (parsed.hostname === 'script.google.com' && parsed.pathname.replace(/\/+$/, '').endsWith('/dev')) {
+      res.json({
+        ok: false,
+        error:
+          'URL berakhiran /dev adalah tautan Test Deployment khusus pemilik script. Silakan klik Deploy > New deployment > Web App dan gunakan URL produksi berakhiran /exec.',
+      });
+      return;
+    }
 
     const reqMethod = method === 'POST' ? 'POST' : 'GET';
     const bodyStr = reqMethod === 'POST' ? JSON.stringify(body || {}) : undefined;
@@ -174,6 +208,7 @@ appRouter.post('/api/gas-proxy', async (req, res) => {
     let upstreamStatus = 200;
     let finalUrl = resolved;
     let text = '';
+    let completed = false;
 
     for (let hop = 0; hop < 8; hop++) {
       const hopParsed = new URL(currentUrl);
@@ -187,10 +222,11 @@ appRouter.post('/api/gas-proxy', async (req, res) => {
       const resp = await fetch(currentUrl, {
         method: currentMethod,
         redirect: 'manual',
+        signal: AbortSignal.timeout(25000),
         headers:
           currentMethod === 'POST'
-            ? { 'Content-Type': 'text/plain;charset=utf-8' }
-            : undefined,
+            ? { 'Content-Type': 'text/plain;charset=utf-8', Accept: 'application/json' }
+            : { Accept: 'application/json' },
         body: currentMethod === 'POST' ? currentBody : undefined,
       });
 
@@ -207,7 +243,12 @@ appRouter.post('/api/gas-proxy', async (req, res) => {
       upstreamStatus = resp.status;
       finalUrl = currentUrl;
       text = await resp.text();
+      completed = true;
       break;
+    }
+
+    if (!completed) {
+      throw new Error('Terlalu banyak pengalihan (redirect) dari Google Apps Script.');
     }
 
     if (
@@ -233,12 +274,26 @@ appRouter.post('/api/gas-proxy', async (req, res) => {
       res.json(json);
     } catch {
       const snippet = text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
+      let friendlyError =
+        upstreamStatus === 404
+          ? 'URL Web App Google Apps Script tidak ditemukan (404). Periksa kembali URL /exec Anda.'
+          : `Respon Apps Script bukan JSON (HTTP ${upstreamStatus}). Pastikan Code.gs sudah ditempel dan di-deploy sebagai Web App.${snippet ? ` (${snippet})` : ''}`;
+      if (/Script function not found:\s*(doGet|doPost)/i.test(snippet)) {
+        friendlyError =
+          'Fungsi doGet/doPost belum ditemukan di Google Apps Script Anda. Tempel seluruh Code.gs terbaru lalu klik Deploy > Manage deployments > Edit > New version.';
+      } else if (/Authorization is required|You do not have permission|You need permission/i.test(snippet)) {
+        friendlyError =
+          'Web App Apps Script memerlukan otorisasi atau akses belum publik. Jalankan setupInitialDatabase() sekali di editor Apps Script, lalu atur Deploy Web App dengan Execute as: Me dan Who has access: Anyone.';
+      } else if (/Sorry, unable to open the file at this time/i.test(snippet)) {
+        friendlyError =
+          'Google Apps Script sementara gagal diakses atau URL deployment tidak aktif. Periksa kembali URL /exec dan pastikan deployment aktif.';
+      } else if (/Service invoked too many times/i.test(snippet)) {
+        friendlyError =
+          'Kuota panggilan Google Apps Script sementara penuh. Tunggu beberapa saat lalu coba kembali.';
+      }
       res.json({
         ok: false,
-        error:
-          upstreamStatus === 404
-            ? 'URL Web App Google Apps Script tidak ditemukan (404). Periksa kembali URL /exec Anda.'
-            : `Respon Apps Script bukan JSON (HTTP ${upstreamStatus}). Pastikan Code.gs sudah ditempel dan di-deploy sebagai Web App.${snippet ? ` (${snippet})` : ''}`,
+        error: friendlyError,
       });
     }
   } catch (err) {
@@ -250,6 +305,15 @@ appRouter.post('/api/gas-proxy', async (req, res) => {
           : 'Gagal menghubungi Google Apps Script.',
     });
   }
+});
+
+app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (!req.path.includes('/api/')) {
+    next(err);
+    return;
+  }
+  const msg = err instanceof Error ? err.message : 'Terjadi kesalahan pada permintaan API server.';
+  res.status(400).json({ ok: false, error: msg });
 });
 
 if (!fs.existsSync(distDir)) {

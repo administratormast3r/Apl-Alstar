@@ -1,15 +1,17 @@
 import * as XLSX from 'xlsx';
 import { getStoredBranding } from '../context/BrandingContext';
 import { SHEETS_BLUEPRINT } from '../data/appsScriptBlueprint';
-import { TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
 import {
+  getAllSchoolUnits,
   getAlumniLayoutModeLocal,
   getAlumniSortLocal,
   getAlumniToolsMinimizedLocal,
   getAlumniViewModeLocal,
   getAutoSyncEnabled,
   getBlueprintLayoutModeLocal,
+  getChartsMinimizedLocal,
   getCodeGsMinimizedLocal,
+  getCustomSchoolUnits,
   getDirektoriGroupByUnit,
   getEmailNotifEnabled,
   getGasUrl,
@@ -181,7 +183,19 @@ export function downloadDatabaseTemplateXlsx(
           'Link Web App Google Apps Script (/exec atau shortlink)',
           nowIso,
         ],
-        ['code_gs_version', '2.33.0', 'Versi skrip backend Google Apps Script aktif', nowIso],
+        [
+          'custom_school_units',
+          JSON.stringify(getCustomSchoolUnits()),
+          'Daftar kategori unit sekolah tambahan (JSON array)',
+          nowIso,
+        ],
+        [
+          'charts_minimized',
+          JSON.stringify(getChartsMinimizedLocal()),
+          'Status minimize masing-masing grafik pada Data Alumni (JSON)',
+          nowIso,
+        ],
+        ['code_gs_version', '2.34.0', 'Versi skrip backend Google Apps Script aktif', nowIso],
         ['last_sync_at', '', 'Waktu sinkronisasi database terakhir (ISO)', nowIso],
         ['last_sync_by', '', 'Nama pengurus terakhir yang menyinkronkan database', nowIso]
       );
@@ -276,7 +290,7 @@ export function downloadExcelTemplate(): void {
   XLSX.utils.book_append_sheet(wb, wsAlumni, 'Data_Alumni');
 
   // 2. Sheet Referensi: Daftar Unit Sekolah Resmi
-  const unitRows = TARAKANITA_SCHOOL_UNITS.map((unit, idx) => ({
+  const unitRows = getAllSchoolUnits().map((unit, idx) => ({
     No: idx + 1,
     'Nama Unit Sekolah Resmi Yayasan Tarakanita': unit,
     Keterangan: 'Salin persis teks ini ke kolom unit_sekolah',
@@ -336,7 +350,8 @@ export async function parseAlumniExcelFile(file: File): Promise<ExcelImportResul
   const seenEmails = new Set<string>();
   const seenPhones = new Set<string>();
 
-  const validUnitsSet = new Set(TARAKANITA_SCHOOL_UNITS);
+  const validUnits = getAllSchoolUnits();
+  const unitLowerMap = new Map(validUnits.map((u) => [u.toLowerCase(), u]));
 
   rawJson.forEach((row, index) => {
     const rowNum = index + 2;
@@ -368,9 +383,9 @@ export async function parseAlumniExcelFile(file: File): Promise<ExcelImportResul
     if (normPhone.length >= 8) seenPhones.add(normPhone);
 
     const rawUnit = String(row.unit_sekolah || row['Unit Sekolah'] || '').trim();
-    const unit_sekolah: AlumniRecord['unit_sekolah'] = (TARAKANITA_SCHOOL_UNITS as readonly string[]).includes(rawUnit)
-      ? (rawUnit as AlumniRecord['unit_sekolah'])
-      : 'SMA Tarakanita Citra Raya';
+    const matchedUnit = rawUnit ? unitLowerMap.get(rawUnit.toLowerCase()) : undefined;
+    const unit_sekolah: AlumniRecord['unit_sekolah'] =
+      matchedUnit || 'SMA Tarakanita Citra Raya';
 
     const id_alumni = `TRK-${row.tahun_lulus || '2026'}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     const nowIso = new Date().toISOString();

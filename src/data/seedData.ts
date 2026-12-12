@@ -1,6 +1,6 @@
 import { AdminUser, AlumniRecord, InfoReuni } from '../types/alumni';
 
-export const TARAKANITA_SCHOOL_UNITS = [
+export const DEFAULT_TARAKANITA_SCHOOL_UNITS = [
   'SMA Tarakanita 1 Jakarta',
   'SMA Tarakanita 2 Jakarta',
   'SMA Tarakanita Gading Serpong',
@@ -15,6 +15,8 @@ export const TARAKANITA_SCHOOL_UNITS = [
   'SMK Pius X Magelang',
   'SMA / Unit Sekolah Tarakanita Lainnya',
 ] as const;
+
+export const TARAKANITA_SCHOOL_UNITS = DEFAULT_TARAKANITA_SCHOOL_UNITS;
 
 export const ANGKATAN_LIST = Array.from({ length: 22 }, (_, i) => ({
   angkatan: i + 1,

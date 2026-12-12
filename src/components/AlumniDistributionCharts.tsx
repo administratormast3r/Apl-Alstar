@@ -1,5 +1,13 @@
-import { BarChart3, Briefcase, Building2, GraduationCap, PieChart as PieChartIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import {
+  BarChart3,
+  Briefcase,
+  Building2,
+  GraduationCap,
+  Maximize2,
+  Minimize2,
+  PieChart as PieChartIcon,
+} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -14,7 +22,15 @@ import {
   YAxis,
 } from 'recharts';
 import { useTheme } from '../context/ThemeContext';
-import { ANGKATAN_LIST, TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
+import { ANGKATAN_LIST } from '../data/seedData';
+import {
+  ChartPanelKey,
+  ChartsMinimizedMap,
+  adminSaveSettingsPatch,
+  getAllSchoolUnits,
+  getChartsMinimizedLocal,
+  setChartsMinimizedLocal,
+} from '../services/alumniService';
 import { AlumniRecord, StatusAktivitas } from '../types/alumni';
 
 interface AlumniDistributionChartsProps {
@@ -169,6 +185,55 @@ export function AlumniDistributionCharts({
   const [showAllUnits, setShowAllUnits] = useState(false);
   const [showAllBidang, setShowAllBidang] = useState(false);
   const [angkatanMode, setAngkatanMode] = useState<'verifikasi' | 'karier'>('verifikasi');
+  const [schoolsRevision, setSchoolsRevision] = useState(0);
+  const [chartsMinimized, setChartsMinimized] = useState<ChartsMinimizedMap>(() =>
+    getChartsMinimizedLocal()
+  );
+
+  useEffect(() => {
+    const syncSchools = () => setSchoolsRevision((v) => v + 1);
+    const syncCharts = () => setChartsMinimized(getChartsMinimizedLocal());
+    window.addEventListener('alstar-schools-changed', syncSchools);
+    window.addEventListener('alstar-charts-minimized-sync', syncCharts);
+    window.addEventListener('alstar-connection-changed', syncCharts);
+    return () => {
+      window.removeEventListener('alstar-schools-changed', syncSchools);
+      window.removeEventListener('alstar-charts-minimized-sync', syncCharts);
+      window.removeEventListener('alstar-connection-changed', syncCharts);
+    };
+  }, []);
+
+  const schoolUnits = useMemo(() => {
+    void schoolsRevision;
+    return getAllSchoolUnits(alumni);
+  }, [alumni, schoolsRevision]);
+
+  const allMinimized = useMemo(
+    () =>
+      chartsMinimized.angkatan &&
+      chartsMinimized.unit &&
+      chartsMinimized.bidang &&
+      chartsMinimized.aktivitas,
+    [chartsMinimized]
+  );
+
+  const toggleChartMinimized = (key: ChartPanelKey) => {
+    const updated = setChartsMinimizedLocal({ [key]: !chartsMinimized[key] });
+    setChartsMinimized(updated);
+    void adminSaveSettingsPatch({ charts_minimized: JSON.stringify(updated) });
+  };
+
+  const toggleAllChartsMinimized = () => {
+    const target = !allMinimized;
+    const updated = setChartsMinimizedLocal({
+      angkatan: target,
+      unit: target,
+      bidang: target,
+      aktivitas: target,
+    });
+    setChartsMinimized(updated);
+    void adminSaveSettingsPatch({ charts_minimized: JSON.stringify(updated) });
+  };
 
   const tahunLulusMap = useMemo(() => {
     const map = new Map<number, number>();
@@ -222,7 +287,7 @@ export function AlumniDistributionCharts({
   const { activeUnitData, allUnitData } = useMemo(() => {
     const map = new Map<string, ChartPoint>();
 
-    TARAKANITA_SCHOOL_UNITS.forEach((unit) => {
+    schoolUnits.forEach((unit) => {
       map.set(unit, {
         key: unit,
         label: unit,
@@ -279,7 +344,7 @@ export function AlumniDistributionCharts({
       activeUnitData: activeOnly,
       allUnitData: sortedAll,
     };
-  }, [alumni]);
+  }, [alumni, schoolUnits]);
 
   const { bidangData, namedBidangCount } = useMemo(() => {
     const map = new Map<string, BidangPoint>();
@@ -418,7 +483,7 @@ export function AlumniDistributionCharts({
 
   return (
     <div className="space-y-5">
-      {!compact && (
+      {!compact ? (
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#3E92CC] dark:text-sky-300 flex items-center gap-1.5">
@@ -430,16 +495,64 @@ export function AlumniDistributionCharts({
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
               {scopeNote ||
-                'Pemetaan interaktif statistik alumni berdasarkan angkatan kelulusan, 13 unit sekolah Yayasan Tarakanita, sektor bidang pekerjaan, serta status aktivitas karier.'}
+                `Pemetaan interaktif statistik alumni berdasarkan angkatan kelulusan, ${schoolUnits.length} unit sekolah Yayasan Tarakanita, sektor bidang pekerjaan, serta status aktivitas karier.`}
             </p>
           </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
-            Cakupan grafik: <strong className="text-[#0A2463] dark:text-sky-100">{alumni.length}</strong> alumni ·{' '}
-            <strong className="text-[#0A2463] dark:text-sky-100">{angkatanData.length}</strong> angkatan ·{' '}
-            <strong className="text-[#0A2463] dark:text-sky-100">{activeUnitData.length}</strong> unit ·{' '}
-            <strong className="text-[#0A2463] dark:text-sky-100">{namedBidangCount}</strong> bidang kerja
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+              Cakupan grafik: <strong className="text-[#0A2463] dark:text-sky-100">{alumni.length}</strong> alumni ·{' '}
+              <strong className="text-[#0A2463] dark:text-sky-100">{angkatanData.length}</strong> angkatan ·{' '}
+              <strong className="text-[#0A2463] dark:text-sky-100">{activeUnitData.length}</strong> unit ·{' '}
+              <strong className="text-[#0A2463] dark:text-sky-100">{namedBidangCount}</strong> bidang kerja
+            </div>
+            {alumni.length > 0 && (
+              <button
+                type="button"
+                onClick={toggleAllChartsMinimized}
+                className="min-h-[34px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                {allMinimized ? (
+                  <>
+                    <Maximize2 className="w-3.5 h-3.5 text-[#3E92CC]" />
+                    <span>Tampilkan Semua Grafik</span>
+                  </>
+                ) : (
+                  <>
+                    <Minimize2 className="w-3.5 h-3.5 text-[#3E92CC]" />
+                    <span>Minimize Semua Grafik</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </div>
+      ) : (
+        alumni.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+              Cakupan: <strong className="text-[#0A2463] dark:text-sky-100">{alumni.length}</strong> alumni ·{' '}
+              <strong className="text-[#0A2463] dark:text-sky-100">{angkatanData.length}</strong> angkatan ·{' '}
+              <strong className="text-[#0A2463] dark:text-sky-100">{activeUnitData.length}</strong> unit
+            </p>
+            <button
+              type="button"
+              onClick={toggleAllChartsMinimized}
+              className="min-h-[32px] px-3 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-[#3E92CC] text-xs font-semibold text-[#0A2463] dark:text-sky-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              {allMinimized ? (
+                <>
+                  <Maximize2 className="w-3.5 h-3.5 text-[#3E92CC]" />
+                  <span>Tampilkan Semua Grafik</span>
+                </>
+              ) : (
+                <>
+                  <Minimize2 className="w-3.5 h-3.5 text-[#3E92CC]" />
+                  <span>Minimize Semua Grafik</span>
+                </>
+              )}
+            </button>
+          </div>
+        )
       )}
 
       {alumni.length === 0 ? (
@@ -452,7 +565,7 @@ export function AlumniDistributionCharts({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Chart 1: Persebaran Berdasarkan Angkatan */}
             <div className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col">
-              <div className="flex flex-wrap items-start justify-between gap-2 mb-4">
+              <div className={`flex flex-wrap items-start justify-between gap-2 ${chartsMinimized.angkatan ? '' : 'mb-4'}`}>
                 <div className="flex items-start gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-100 dark:border-sky-800/70 flex items-center justify-center text-[#0A2463] dark:text-sky-300 shrink-0">
                     <GraduationCap className="w-4 h-4" />
@@ -468,40 +581,58 @@ export function AlumniDistributionCharts({
                   </div>
                 </div>
 
-                <div
-                  className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 p-0.5"
-                  role="group"
-                  aria-label="Mode tampilan grafik angkatan"
-                >
+                <div className="flex items-center gap-1.5">
+                  {!chartsMinimized.angkatan && (
+                    <div
+                      className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 p-0.5"
+                      role="group"
+                      aria-label="Mode tampilan grafik angkatan"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setAngkatanMode('verifikasi')}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
+                          angkatanMode === 'verifikasi'
+                            ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-[#0A2463]'
+                        }`}
+                      >
+                        Verifikasi
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAngkatanMode('karier')}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
+                          angkatanMode === 'karier'
+                            ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-[#0A2463]'
+                        }`}
+                      >
+                        Karier &amp; Studi
+                      </button>
+                    </div>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setAngkatanMode('verifikasi')}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
-                      angkatanMode === 'verifikasi'
-                        ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-[#0A2463]'
-                    }`}
+                    onClick={() => toggleChartMinimized('angkatan')}
+                    title={chartsMinimized.angkatan ? 'Tampilkan grafik angkatan' : 'Minimize grafik angkatan'}
+                    aria-label={chartsMinimized.angkatan ? 'Tampilkan grafik angkatan' : 'Minimize grafik angkatan'}
+                    className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer transition-colors shrink-0"
                   >
-                    Verifikasi
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAngkatanMode('karier')}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
-                      angkatanMode === 'karier'
-                        ? 'bg-[#0A2463] dark:bg-[#3E92CC] text-white dark:text-slate-950'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-[#0A2463]'
-                    }`}
-                  >
-                    Karier &amp; Studi
+                    {chartsMinimized.angkatan ? (
+                      <Maximize2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <Minimize2 className="w-3.5 h-3.5" />
+                    )}
                   </button>
                 </div>
               </div>
 
-              <div
-                className="w-full min-w-0 shrink-0"
-                style={{ width: '100%', height: `${angkatanChartHeight}px` }}
-              >
+              {!chartsMinimized.angkatan && (
+                <div
+                  className="w-full min-w-0 shrink-0"
+                  style={{ width: '100%', height: `${angkatanChartHeight}px` }}
+                >
                 <ResponsiveContainer width="100%" height={angkatanChartHeight} minWidth={0}>
                   <BarChart
                     data={angkatanData}
@@ -611,12 +742,13 @@ export function AlumniDistributionCharts({
                     )}
                   </BarChart>
                 </ResponsiveContainer>
-              </div>
+                </div>
+              )}
             </div>
 
             {/* Chart 2: Persebaran Berdasarkan Unit Sekolah */}
             <div className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col">
-              <div className="flex flex-wrap items-start justify-between gap-2 mb-4">
+              <div className={`flex flex-wrap items-start justify-between gap-2 ${chartsMinimized.unit ? '' : 'mb-4'}`}>
                 <div className="flex items-start gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-100 dark:border-sky-800/70 flex items-center justify-center text-[#0A2463] dark:text-sky-300 shrink-0">
                     <Building2 className="w-4 h-4" />
@@ -634,25 +766,42 @@ export function AlumniDistributionCharts({
                   </div>
                 </div>
 
-                {!hideEmptyUnitsToggle &&
-                  activeUnitData.length > 0 &&
-                  activeUnitData.length < allUnitData.length && (
-                    <button
-                      type="button"
-                      onClick={() => setShowAllUnits((v) => !v)}
-                      className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0A2463] dark:text-sky-200 hover:border-[#3E92CC] cursor-pointer transition-colors"
-                    >
-                      {showAllUnits
-                        ? `Hanya Unit Terisi (${activeUnitData.length})`
-                        : `Semua Unit (${allUnitData.length})`}
-                    </button>
-                  )}
+                <div className="flex items-center gap-1.5">
+                  {!chartsMinimized.unit &&
+                    !hideEmptyUnitsToggle &&
+                    activeUnitData.length > 0 &&
+                    activeUnitData.length < allUnitData.length && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllUnits((v) => !v)}
+                        className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0A2463] dark:text-sky-200 hover:border-[#3E92CC] cursor-pointer transition-colors"
+                      >
+                        {showAllUnits
+                          ? `Hanya Unit Terisi (${activeUnitData.length})`
+                          : `Semua Unit (${allUnitData.length})`}
+                      </button>
+                    )}
+                  <button
+                    type="button"
+                    onClick={() => toggleChartMinimized('unit')}
+                    title={chartsMinimized.unit ? 'Tampilkan grafik unit sekolah' : 'Minimize grafik unit sekolah'}
+                    aria-label={chartsMinimized.unit ? 'Tampilkan grafik unit sekolah' : 'Minimize grafik unit sekolah'}
+                    className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                  >
+                    {chartsMinimized.unit ? (
+                      <Maximize2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <Minimize2 className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
               </div>
 
-              <div
-                className="w-full min-w-0 shrink-0"
-                style={{ width: '100%', height: `${unitChartHeight}px` }}
-              >
+              {!chartsMinimized.unit && (
+                <div
+                  className="w-full min-w-0 shrink-0"
+                  style={{ width: '100%', height: `${unitChartHeight}px` }}
+                >
                 <ResponsiveContainer width="100%" height={unitChartHeight} minWidth={0}>
                   <BarChart
                     data={displayedUnitData}
@@ -727,7 +876,8 @@ export function AlumniDistributionCharts({
                     />
                   </BarChart>
                 </ResponsiveContainer>
-              </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -735,7 +885,7 @@ export function AlumniDistributionCharts({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Chart 3: Persebaran Berdasarkan Bidang Pekerjaan */}
             <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col">
-              <div className="flex flex-wrap items-start justify-between gap-2 mb-4">
+              <div className={`flex flex-wrap items-start justify-between gap-2 ${chartsMinimized.bidang ? '' : 'mb-4'}`}>
                 <div className="flex items-start gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/70 flex items-center justify-center text-amber-700 dark:text-amber-300 shrink-0">
                     <Briefcase className="w-4 h-4" />
@@ -751,23 +901,39 @@ export function AlumniDistributionCharts({
                   </div>
                 </div>
 
-                {bidangData.length > 8 && (
+                <div className="flex items-center gap-1.5">
+                  {!chartsMinimized.bidang && bidangData.length > 8 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllBidang((v) => !v)}
+                      className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0A2463] dark:text-sky-200 hover:border-[#3E92CC] cursor-pointer transition-colors"
+                    >
+                      {showAllBidang
+                        ? 'Top 8 Bidang'
+                        : `Semua Bidang (${bidangData.length})`}
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setShowAllBidang((v) => !v)}
-                    className="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#0A2463] dark:text-sky-200 hover:border-[#3E92CC] cursor-pointer transition-colors"
+                    onClick={() => toggleChartMinimized('bidang')}
+                    title={chartsMinimized.bidang ? 'Tampilkan grafik bidang pekerjaan' : 'Minimize grafik bidang pekerjaan'}
+                    aria-label={chartsMinimized.bidang ? 'Tampilkan grafik bidang pekerjaan' : 'Minimize grafik bidang pekerjaan'}
+                    className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer transition-colors shrink-0"
                   >
-                    {showAllBidang
-                      ? 'Top 8 Bidang'
-                      : `Semua Bidang (${bidangData.length})`}
+                    {chartsMinimized.bidang ? (
+                      <Maximize2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <Minimize2 className="w-3.5 h-3.5" />
+                    )}
                   </button>
-                )}
+                </div>
               </div>
 
-              <div
-                className="w-full min-w-0 shrink-0"
-                style={{ width: '100%', height: `${bidangChartHeight}px` }}
-              >
+              {!chartsMinimized.bidang && (
+                <div
+                  className="w-full min-w-0 shrink-0"
+                  style={{ width: '100%', height: `${bidangChartHeight}px` }}
+                >
                 <ResponsiveContainer width="100%" height={bidangChartHeight} minWidth={0}>
                   <BarChart
                     data={displayedBidangData}
@@ -853,26 +1019,43 @@ export function AlumniDistributionCharts({
                     />
                   </BarChart>
                 </ResponsiveContainer>
-              </div>
+                </div>
+              )}
             </div>
 
             {/* Chart 4: Komposisi Status Aktivitas & Karier (Pie/Donut) */}
             <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
-              <div className="flex items-start gap-2.5 mb-3">
-                <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/70 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0">
-                  <PieChartIcon className="w-4 h-4" />
+              <div className={`flex items-start justify-between gap-2.5 ${chartsMinimized.aktivitas ? '' : 'mb-3'}`}>
+                <div className="flex items-start gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/70 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0">
+                    <PieChartIcon className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-display text-sm sm:text-base font-bold text-[#0A2463] dark:text-sky-100">
+                      Komposisi Status Aktivitas &amp; Karier
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                      {karierPercent}% alumni aktif bekerja atau berwirausaha
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="font-display text-sm sm:text-base font-bold text-[#0A2463] dark:text-sky-100">
-                    Komposisi Status Aktivitas &amp; Karier
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                    {karierPercent}% alumni aktif bekerja atau berwirausaha
-                  </p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => toggleChartMinimized('aktivitas')}
+                  title={chartsMinimized.aktivitas ? 'Tampilkan grafik status aktivitas' : 'Minimize grafik status aktivitas'}
+                  aria-label={chartsMinimized.aktivitas ? 'Tampilkan grafik status aktivitas' : 'Minimize grafik status aktivitas'}
+                  className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-[#3E92CC] text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                >
+                  {chartsMinimized.aktivitas ? (
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  ) : (
+                    <Minimize2 className="w-3.5 h-3.5" />
+                  )}
+                </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center flex-1">
+              {!chartsMinimized.aktivitas && (
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center flex-1">
                 <div className="sm:col-span-6 relative h-[210px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
@@ -928,7 +1111,8 @@ export function AlumniDistributionCharts({
                     </div>
                   ))}
                 </div>
-              </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

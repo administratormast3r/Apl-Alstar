@@ -2,6 +2,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { getTarkiLogoPngDataUrl } from '../components/TarkiLogo';
+import { getStoredBranding } from '../context/BrandingContext';
 import { AdminUser, AgendaCategoryRecord, AlumniRecord, InfoReuni } from '../types/alumni';
 
 export function exportAlumniToExcel(records: AlumniRecord[], filterLabel: string): void {
@@ -271,7 +272,8 @@ export async function exportAlumniToPdf(
 
   const doc = new jsPDF({ orientation, unit: 'mm', format: 'a4' });
   const pageWidth = orientation === 'landscape' ? 297 : 210;
-  const logoData = await getTarkiLogoPngDataUrl(120);
+  const branding = getStoredBranding();
+  const logoData = await getTarkiLogoPngDataUrl(120, branding.logoUrl);
 
   doc.setFillColor(10, 36, 99); // #0A2463
   doc.rect(0, 0, pageWidth, 26, 'F');
@@ -344,7 +346,8 @@ export async function exportSingleAlumniToPdf(
 ): Promise<void> {
   const includePrivate = Boolean(options.includePrivate);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const logoData = await getTarkiLogoPngDataUrl(150);
+  const branding = getStoredBranding();
+  const logoData = await getTarkiLogoPngDataUrl(150, branding.logoUrl);
 
   // Header Banner
   doc.setFillColor(10, 36, 99);
@@ -538,6 +541,8 @@ export function exportDatabaseBackupJson(payload: {
     users_view_mode?: 'grouped' | 'table';
     users_layout_mode?: 'table' | 'card';
     blueprint_layout_mode?: 'table' | 'card';
+    custom_school_units?: string[];
+    charts_minimized?: Record<string, boolean>;
     app_name?: string;
     app_tagline?: string;
     app_creator?: string;

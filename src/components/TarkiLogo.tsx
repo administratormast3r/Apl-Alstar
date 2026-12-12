@@ -14,51 +14,54 @@ export function TarkiLogo({ size = 32, className = '' }: TarkiLogoProps) {
       className={className}
       aria-hidden="true"
     >
+      <circle cx="60" cy="60" r="56" fill="#0A2463" />
+      <circle cx="60" cy="60" r="51" stroke="#F4B400" strokeWidth="2.5" fill="none" />
+      <g stroke="#F4B400" strokeWidth="2.4" strokeLinecap="round">
+        <line x1="60" y1="12" x2="60" y2="18" />
+        <line x1="43" y1="16" x2="46.5" y2="21.5" />
+        <line x1="77" y1="16" x2="73.5" y2="21.5" />
+        <line x1="31" y1="26" x2="36.5" y2="30" />
+        <line x1="89" y1="26" x2="83.5" y2="30" />
+      </g>
       <path
-        d="M60 6L106 23V57C106 86.2 85.4 106.4 60 114C34.6 106.4 14 86.2 14 57V23L60 6Z"
-        fill="#0A2463"
-      />
-      <path
-        d="M60 12L100 26.8V56.6C100 82.2 82.1 100.1 60 107.2C37.9 100.1 20 82.2 20 56.6V26.8L60 12Z"
-        stroke="#F4B400"
-        strokeWidth="3.5"
-        fill="none"
-      />
-      <path
-        d="M60 22L63.5 31.2L73.2 31.4L65.5 37.3L68.3 46.6L60 41.1L51.7 46.6L54.5 37.3L46.8 31.4L56.5 31.2L60 22Z"
+        d="M60 19L63.8 29.2L74.5 29.5L66 36L69 46.2L60 40.2L51 46.2L54 36L45.5 29.5L56.2 29.2L60 19Z"
         fill="#F4B400"
       />
       <path
-        d="M60 47C63.8 52.2 66.5 56.1 66.5 60.2C66.5 63.8 63.6 66.6 60 66.6C56.4 66.6 53.5 63.8 53.5 60.2C53.5 56.1 56.2 52.2 60 47Z"
+        d="M60 54C53.2 44.8 36 45.2 31.5 57.5C27.2 69.2 36.2 84.8 60 100C83.8 84.8 92.8 69.2 88.5 57.5C84 45.2 66.8 44.8 60 54Z"
+        fill="#FFFFFF"
+      />
+      <path
+        d="M60 59.5C54.6 51.8 41.2 52.2 37.8 61.6C34.5 70.6 42.1 82.8 60 94.6C77.9 82.8 85.5 70.6 82.2 61.6C78.8 52.2 65.4 51.8 60 59.5Z"
         fill="#3E92CC"
       />
-      <path d="M33 65C41.5 65 51.5 67.6 57.5 72.5V90C51.5 85.6 41.5 83.2 33 83.2V65Z" fill="#FFFFFF" />
-      <path d="M87 65C78.5 65 68.5 67.6 62.5 72.5V90C68.5 85.6 78.5 83.2 87 83.2V65Z" fill="#FFFFFF" />
       <path
-        d="M31 68V86.5C40.5 86.5 50.8 89 58 93.8L60 95L62 93.8C69.2 89 79.5 86.5 89 86.5V68"
-        stroke="#3E92CC"
-        strokeWidth="3.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
+        d="M60 66.5C57 62.2 49.5 62.6 47.4 68.4C45.3 74 50.2 81.4 60 88.2C69.8 81.4 74.7 74 72.6 68.4C70.5 62.6 63 62.2 60 66.5Z"
+        fill="#0A2463"
       />
-      <line x1="60" y1="69" x2="60" y2="93" stroke="#F4B400" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M60 68.5V82.5M54 74.5H66" stroke="#F4B400" strokeWidth="2.6" strokeLinecap="round" />
     </svg>
   );
 }
 
 const TARKI_LOGO_SVG_STRING = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" fill="none">
-  <path d="M60 6L106 23V57C106 86.2 85.4 106.4 60 114C34.6 106.4 14 86.2 14 57V23L60 6Z" fill="#0A2463"/>
-  <path d="M60 12L100 26.8V56.6C100 82.2 82.1 100.1 60 107.2C37.9 100.1 20 82.2 20 56.6V26.8L60 12Z" stroke="#F4B400" stroke-width="3.5" fill="none"/>
-  <path d="M60 22L63.5 31.2L73.2 31.4L65.5 37.3L68.3 46.6L60 41.1L51.7 46.6L54.5 37.3L46.8 31.4L56.5 31.2L60 22Z" fill="#F4B400"/>
-  <path d="M60 47C63.8 52.2 66.5 56.1 66.5 60.2C66.5 63.8 63.6 66.6 60 66.6C56.4 66.6 53.5 63.8 53.5 60.2C53.5 56.1 56.2 52.2 60 47Z" fill="#3E92CC"/>
-  <path d="M33 65C41.5 65 51.5 67.6 57.5 72.5V90C51.5 85.6 41.5 83.2 33 83.2V65Z" fill="#FFFFFF"/>
-  <path d="M87 65C78.5 65 68.5 67.6 62.5 72.5V90C68.5 85.6 78.5 83.2 87 83.2V65Z" fill="#FFFFFF"/>
-  <path d="M31 68V86.5C40.5 86.5 50.8 89 58 93.8L60 95L62 93.8C69.2 89 79.5 86.5 89 86.5V68" stroke="#3E92CC" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <line x1="60" y1="69" x2="60" y2="93" stroke="#F4B400" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="60" cy="60" r="56" fill="#0A2463"/>
+  <circle cx="60" cy="60" r="51" stroke="#F4B400" stroke-width="2.5" fill="none"/>
+  <g stroke="#F4B400" stroke-width="2.4" stroke-linecap="round">
+    <line x1="60" y1="12" x2="60" y2="18"/>
+    <line x1="43" y1="16" x2="46.5" y2="21.5"/>
+    <line x1="77" y1="16" x2="73.5" y2="21.5"/>
+    <line x1="31" y1="26" x2="36.5" y2="30"/>
+    <line x1="89" y1="26" x2="83.5" y2="30"/>
+  </g>
+  <path d="M60 19L63.8 29.2L74.5 29.5L66 36L69 46.2L60 40.2L51 46.2L54 36L45.5 29.5L56.2 29.2L60 19Z" fill="#F4B400"/>
+  <path d="M60 54C53.2 44.8 36 45.2 31.5 57.5C27.2 69.2 36.2 84.8 60 100C83.8 84.8 92.8 69.2 88.5 57.5C84 45.2 66.8 44.8 60 54Z" fill="#FFFFFF"/>
+  <path d="M60 59.5C54.6 51.8 41.2 52.2 37.8 61.6C34.5 70.6 42.1 82.8 60 94.6C77.9 82.8 85.5 70.6 82.2 61.6C78.8 52.2 65.4 51.8 60 59.5Z" fill="#3E92CC"/>
+  <path d="M60 66.5C57 62.2 49.5 62.6 47.4 68.4C45.3 74 50.2 81.4 60 88.2C69.8 81.4 74.7 74 72.6 68.4C70.5 62.6 63 62.2 60 66.5Z" fill="#0A2463"/>
+  <path d="M60 68.5V82.5M54 74.5H66" stroke="#F4B400" stroke-width="2.6" stroke-linecap="round"/>
 </svg>`;
 
-export function getTarkiLogoPngDataUrl(pixelSize = 180): Promise<string> {
+function renderDefaultSvgPng(pixelSize: number): Promise<string> {
   return new Promise((resolve) => {
     const img = new Image();
     const svgBlob = new Blob([TARKI_LOGO_SVG_STRING], { type: 'image/svg+xml;charset=utf-8' });
@@ -80,4 +83,35 @@ export function getTarkiLogoPngDataUrl(pixelSize = 180): Promise<string> {
     };
     img.src = url;
   });
+}
+
+export async function getTarkiLogoPngDataUrl(
+  pixelSize = 180,
+  customLogoUrl?: string
+): Promise<string> {
+  const custom = String(customLogoUrl || '').trim();
+  if (custom) {
+    const renderedCustom = await new Promise<string>((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = pixelSize;
+          canvas.height = pixelSize;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, pixelSize, pixelSize);
+          }
+          resolve(canvas.toDataURL('image/png'));
+        } catch {
+          resolve('');
+        }
+      };
+      img.onerror = () => resolve('');
+      img.src = custom;
+    });
+    if (renderedCustom) return renderedCustom;
+  }
+  return renderDefaultSvgPng(pixelSize);
 }

@@ -1,6 +1,7 @@
-import { BookOpen, Calendar, HelpCircle, Home, Info, Moon, Shield, Sun, Users } from 'lucide-react';
+import { BookOpen, Calendar, HelpCircle, Home, Info, Loader2, Moon, Shield, Sun, Users } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useBranding, AppLogo } from '../context/BrandingContext';
+import { DatabaseStatusInfo } from '../services/alumniService';
 import { AppView, formatUserRoleLabel } from '../types/alumni';
 
 interface NavbarProps {
@@ -9,6 +10,9 @@ interface NavbarProps {
   isLoggedIn: boolean;
   onOpenLogin: () => void;
   currentUser?: { nama_lengkap: string; role: string; unit_sekolah?: string; angkatan_pic?: string } | null;
+  dbStatus?: DatabaseStatusInfo | null;
+  checkingDbStatus?: boolean;
+  onRefreshDbStatus?: () => void;
 }
 
 export function Navbar({
@@ -17,6 +21,9 @@ export function Navbar({
   isLoggedIn,
   onOpenLogin,
   currentUser,
+  dbStatus,
+  checkingDbStatus,
+  onRefreshDbStatus,
 }: NavbarProps) {
   const { isDark, toggleTheme } = useTheme();
   const { appName } = useBranding();
@@ -80,8 +87,39 @@ export function Navbar({
             })}
           </nav>
 
-          {/* Zone 3: Theme Switcher + Mobile Guide + Primary Action */}
+          {/* Zone 3: DB Status + Theme Switcher + Mobile Guide + Primary Action */}
           <div className="flex items-center gap-2 shrink-0">
+            {dbStatus && (
+              <button
+                type="button"
+                onClick={onRefreshDbStatus}
+                title={`${dbStatus.label} — ${dbStatus.detail} (Otomatis diperbarui setiap 1 menit · Klik untuk cek sekarang)`}
+                aria-label={`Status database: ${dbStatus.label}. ${dbStatus.detail}`}
+                className={`min-h-[38px] md:min-h-[40px] px-2.5 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
+                  dbStatus.state === 'online'
+                    ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:border-emerald-400'
+                    : dbStatus.state === 'offline'
+                      ? 'border-red-200 dark:border-red-800 bg-red-50/80 dark:bg-red-950/40 text-red-700 dark:text-red-300 hover:border-red-400'
+                      : 'border-slate-200 dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:border-[#3E92CC]'
+                }`}
+              >
+                {checkingDbStatus ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      dbStatus.state === 'online'
+                        ? 'bg-emerald-500 animate-pulse'
+                        : dbStatus.state === 'offline'
+                          ? 'bg-red-500'
+                          : 'bg-amber-400'
+                    }`}
+                  />
+                )}
+                <span className="hidden sm:inline">{dbStatus.label}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={toggleTheme}

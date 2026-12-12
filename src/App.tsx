@@ -17,7 +17,9 @@ import { TentangView } from './components/TentangView';
 import { TracerFormView } from './components/TracerFormView';
 import {
   AuthSession,
+  DatabaseStatusInfo,
   adminConfirmAlumni,
+  checkDatabaseConnectionStatus,
   fetchPublicData,
   getGasUrl,
   getStoredSession,
@@ -44,6 +46,18 @@ export default function App() {
   const [direktoriUnitFilter, setDirektoriUnitFilter] = useState<string>('ALL');
   const [direktoriAngkatanFilter, setDirektoriAngkatanFilter] = useState<string>('ALL');
   const [direktoriIndustriFilter, setDirektoriIndustriFilter] = useState<string>('ALL');
+  const [dbStatus, setDbStatus] = useState<DatabaseStatusInfo | null>(null);
+  const [checkingDbStatus, setCheckingDbStatus] = useState(false);
+
+  const refreshDbStatus = useCallback(async () => {
+    setCheckingDbStatus(true);
+    try {
+      const status = await checkDatabaseConnectionStatus();
+      setDbStatus(status);
+    } finally {
+      setCheckingDbStatus(false);
+    }
+  }, []);
 
   const loadPublic = useCallback(async () => {
     setLoading(true);
@@ -60,15 +74,34 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    loadPublic();
+    void loadPublic();
+    void refreshDbStatus();
+
     const handleConn = () => {
       void loadPublic();
+      void refreshDbStatus();
     };
+    const handleFocus = () => {
+      void syncDatabaseConfigFromServer().then((res) => {
+        if (res?.changed) {
+          void loadPublic();
+        }
+        void refreshDbStatus();
+      });
+    };
+
+    const intervalId = window.setInterval(() => {
+      void refreshDbStatus();
+    }, 60000);
+
     window.addEventListener('alstar-connection-changed', handleConn);
+    window.addEventListener('focus', handleFocus);
     return () => {
+      window.clearInterval(intervalId);
       window.removeEventListener('alstar-connection-changed', handleConn);
+      window.removeEventListener('focus', handleFocus);
     };
-  }, [loadPublic]);
+  }, [loadPublic, refreshDbStatus]);
 
   useEffect(() => {
     if (getGasUrl() && session?.token.startsWith('local-demo-')) {
@@ -139,6 +172,9 @@ export default function App() {
         isLoggedIn={Boolean(session)}
         onOpenLogin={() => setLoginOpen(true)}
         currentUser={session?.user ?? null}
+        dbStatus={dbStatus}
+        checkingDbStatus={checkingDbStatus}
+        onRefreshDbStatus={() => void refreshDbStatus()}
       />
 
       <main className="flex-1">

@@ -21,14 +21,14 @@ import {
   getGasUrl,
   getSpreadsheetUrl,
   loginAdmin,
+  saveDatabaseConfig,
   setGasUrl,
   setSpreadsheetUrl,
   setStoredSession,
   setupFirstAdmin,
   testGasConnection,
 } from '../services/alumniService';
-import { AppLogo, useBranding } from '../context/BrandingContext';
-import { TarkiLogo } from './TarkiLogo';
+import { AppLogo } from '../context/BrandingContext';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -79,9 +79,15 @@ export function LoginModal({
 
   useEffect(() => {
     if (!gasStatus) return;
-    const timeout = window.setTimeout(() => setGasStatus(null), 10000);
+    const timeout = window.setTimeout(() => setGasStatus(null), 5000);
     return () => window.clearTimeout(timeout);
   }, [gasStatus]);
+
+  useEffect(() => {
+    if (!error) return;
+    const timeout = window.setTimeout(() => setError(''), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [error]);
 
   const logoTapCountRef = useRef(0);
   const logoTapTimerRef = useRef<number | null>(null);
@@ -239,8 +245,7 @@ export function LoginModal({
     setTestingGas(true);
     setError('');
     setStoredSession(null);
-    setGasUrl(gasUrlInput);
-    setSpreadsheetUrl(spreadsheetUrlInput);
+    saveDatabaseConfig(gasUrlInput, spreadsheetUrlInput);
 
     if (gasUrlInput.trim()) {
       const check = await testGasConnection(gasUrlInput);
@@ -633,6 +638,20 @@ export function LoginModal({
 
               </div>
 
+              {openDbUrl && (
+                <div className="pt-1 flex justify-end">
+                  <a
+                    href={openDbUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:underline"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>Buka Google Spreadsheet</span>
+                  </a>
+                </div>
+              )}
+
               {gasStatus && (
                 <div
                   className={`p-2.5 rounded-lg border text-[11px] flex items-start gap-2 ${
@@ -652,6 +671,20 @@ export function LoginModal({
             </div>
           </div>
         )}
+
+        {/* Tombol tersembunyi khusus Admin untuk membuka/menutup setting koneksi database sebelum login */}
+        <div className="flex items-center justify-end -mt-2">
+          <button
+            type="button"
+            onClick={() => setShowHiddenGasConfig((prev) => !prev)}
+            aria-label="Tombol tersembunyi setting database"
+            title="Setting Database (Admin)"
+            className="opacity-15 hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 px-2 py-1 rounded-md text-[10px] font-medium text-slate-400 dark:text-slate-500 hover:text-[#0A2463] dark:hover:text-sky-300 inline-flex items-center gap-1 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3E92CC]"
+          >
+            <Database className="w-3 h-3" />
+            <span>{showHiddenGasConfig ? 'Tutup DB' : 'DB'}</span>
+          </button>
+        </div>
       </div>
     </div>
   );

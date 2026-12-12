@@ -69,17 +69,17 @@ export function PanduanView({ session }: PanduanViewProps) {
     {
       id: 'alumni',
       label: 'Alumni & Umum',
-      shortDesc: 'Grafik Interaktif Angkatan, Unit Sekolah & Bidang Pekerjaan, Banner Tarakanita, Direktori 13 Unit & Tracer + Foto Auto-Fit',
+      shortDesc: 'Logo Tarakanita, Status DB Navbar (1 Menit), Grafik Interaktif + Minimize, Direktori Sekolah & Tracer Auto-Fit (Notif 5 Detik)',
     },
     {
       id: 'koordinator',
       label: 'Koordinator Alumni (<Nama Sekolah>)',
-      shortDesc: 'Grafik Sekolah Asal (Angkatan & Unit), Antrean & Konfirmasi Semua, Filter Verifikasi, Grid/Tabel 10 Data & Poster Auto-Fit',
+      shortDesc: 'Menu di Atas Banner, Grafik Sekolah Asal (Bisa Minimize), PDF Khusus Sekolah Asal, Upload Excel Sync DB & Notif 5 Detik',
     },
     {
       id: 'super_admin',
       label: 'Super Admin Sekolah / Yayasan',
-      shortDesc: 'Banner Default Tarakanita & Upload Auto-Fit ke DB, Grafik Interaktif, Code.gs v2.33.0, URL /alstar/, Port Lokal 9630 & APK',
+      shortDesc: 'PDF Per Unit Sekolah, Reset Database & Contoh Data, Kategori Sekolah Kustom, Sync Lintas Perangkat, Code.gs v2.34.0 & Port 9630',
     },
   ];
 

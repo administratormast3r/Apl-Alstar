@@ -12,7 +12,8 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import { TARAKANITA_SCHOOL_UNITS } from '../data/seedData';
+import { useEffect, useMemo, useState } from 'react';
+import { getAllSchoolUnits } from '../services/alumniService';
 import { AppView } from '../types/alumni';
 import { useBranding, AppLogo } from '../context/BrandingContext';
 
@@ -25,6 +26,18 @@ interface TentangViewProps {
 
 export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }: TentangViewProps) {
   const { appName, appCreator } = useBranding();
+  const [schoolsRevision, setSchoolsRevision] = useState(0);
+
+  useEffect(() => {
+    const syncSchools = () => setSchoolsRevision((v) => v + 1);
+    window.addEventListener('alstar-schools-changed', syncSchools);
+    return () => window.removeEventListener('alstar-schools-changed', syncSchools);
+  }, []);
+
+  const schoolUnits = useMemo(() => {
+    void schoolsRevision;
+    return getAllSchoolUnits();
+  }, [schoolsRevision]);
   const pillars = [
     {
       title: 'Compassion',
@@ -66,8 +79,8 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
     },
     {
       icon: Database,
-      title: 'Menu Database 5 Tab, Code.gs v2.33.0, Subpath /alstar/ & Port Lokal 9630',
-      desc: 'Eksklusif untuk Super Admin: integrasi database Google Sheets & Code.gs v2.33.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, Pengaturan 28 kunci, plus endpoint getStats). Mendukung akses produksi di http://tarakanita.ddns.net/alstar/, server lokal port 9630, 4 banner bawaan Tarakanita + unggah auto-fit ke DB, dan build APK Android.',
+      title: 'Menu Database 5 Tab, Code.gs v2.34.0, Subpath /alstar/ & Port Lokal 9630',
+      desc: 'Eksklusif untuk Super Admin: integrasi database Google Sheets & Code.gs v2.34.0 (5 tab: Data_Alumni 32 kolom, Users 10 kolom, Info_Reuni 13 kolom, Kategori_Agenda 6 kolom, Pengaturan 30 kunci, plus endpoint ping & getStats). Mendukung akses produksi di http://tarakanita.ddns.net/alstar/, server lokal port 9630, sinkronisasi antar-perangkat otomatis, dan pembaruan status DB setiap 1 menit.',
     },
     {
       icon: ShieldCheck,
@@ -101,7 +114,7 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
 
             <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
               <strong>{appName}</strong> adalah platform resmi pendataan alumni,{' '}
-              <em>Tracer Study</em> pendidikan lanjutan dan karier, serta pusat jejaring lintas angkatan untuk <strong>{TARAKANITA_SCHOOL_UNITS.length} unit Sekolah Yayasan Tarakanita</strong> — mulai dari Angkatan ke-1 hingga lulusan terbaru.
+              <em>Tracer Study</em> pendidikan lanjutan dan karier, serta pusat jejaring lintas angkatan untuk <strong>{schoolUnits.length} unit Sekolah Yayasan Tarakanita</strong> — mulai dari Angkatan ke-1 hingga lulusan terbaru.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -141,7 +154,7 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
             <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
               <p className="text-xs text-slate-500 dark:text-slate-400">Unit Sekolah</p>
               <p className="mt-1 font-display text-2xl font-bold text-[#0A2463] dark:text-sky-100 tabular-nums">
-                {TARAKANITA_SCHOOL_UNITS.length}
+                {schoolUnits.length}
               </p>
             </div>
             <div className="p-4 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 col-span-2 sm:col-span-1">
@@ -240,13 +253,13 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
         <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
           <h2 className="font-display text-lg font-bold text-[#0A2463] dark:text-sky-100 flex items-center gap-2">
             <Building2 className="w-5 h-5 text-[#F4B400]" />
-            <span>Jaringan {TARAKANITA_SCHOOL_UNITS.length} Unit Sekolah Tarakanita</span>
+            <span>Jaringan {schoolUnits.length} Unit Sekolah Tarakanita</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
             Klik salah satu unit sekolah di bawah ini untuk langsung menelusuri direktori alumninya:
           </p>
           <ul className="space-y-2">
-            {TARAKANITA_SCHOOL_UNITS.map((unit, idx) => (
+            {schoolUnits.map((unit, idx) => (
               <li key={unit}>
                 <button
                   type="button"
