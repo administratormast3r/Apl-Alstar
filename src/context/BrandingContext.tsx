@@ -88,22 +88,6 @@ export function normalizeBannerUrl(url?: string): string {
   return LEGACY_BANNER_URL_MAP[trimmed] || trimmed;
 }
 
-export const BRANDING_STORAGE_KEYS = {
-  APP_NAME: 'alstar_app_name_v1',
-  APP_TAGLINE: 'alstar_app_tagline_v1',
-  APP_CREATOR: 'alstar_app_creator_v1',
-  LOGO_URL: 'alstar_logo_url_v1',
-  BANNER_URL: 'alstar_banner_url_v1',
-};
-
-const LEGACY_BRANDING_STORAGE_KEYS = {
-  APP_NAME: 'jejak_tarki_app_name_v1',
-  APP_TAGLINE: 'jejak_tarki_app_tagline_v1',
-  APP_CREATOR: 'jejak_tarki_app_creator_v1',
-  LOGO_URL: 'jejak_tarki_logo_url_v1',
-  BANNER_URL: 'jejak_tarki_banner_url_v1',
-};
-
 export interface BrandingConfig {
   appName: string;
   appTagline: string;
@@ -123,21 +107,13 @@ interface BrandingContextType extends BrandingConfig {
 
 const BrandingContext = createContext<BrandingContextType | undefined>(undefined);
 
-function readBrandingKey(newKey: string, legacyKey: string): string | null {
-  if (typeof window === 'undefined') return null;
-  const val = localStorage.getItem(newKey);
-  if (val !== null && val !== undefined) return val;
-  const legacyVal = localStorage.getItem(legacyKey);
-  if (legacyVal !== null && legacyVal !== undefined) {
-    try {
-      localStorage.setItem(newKey, legacyVal);
-    } catch {
-      // ignore
-    }
-    return legacyVal;
-  }
-  return null;
-}
+export const BRANDING_STORAGE_KEYS = {
+  APP_NAME: 'alstar_app_name_v1',
+  APP_TAGLINE: 'alstar_app_tagline_v1',
+  APP_CREATOR: 'alstar_app_creator_v1',
+  LOGO_URL: 'alstar_logo_url_v1',
+  BANNER_URL: 'alstar_banner_url_v1',
+};
 
 export function getStoredBranding(): BrandingConfig {
   if (typeof window === 'undefined') {
@@ -150,15 +126,15 @@ export function getStoredBranding(): BrandingConfig {
     };
   }
   const appName = normalizeAppName(
-    readBrandingKey(BRANDING_STORAGE_KEYS.APP_NAME, LEGACY_BRANDING_STORAGE_KEYS.APP_NAME) || DEFAULT_APP_NAME
+    localStorage.getItem(BRANDING_STORAGE_KEYS.APP_NAME) || DEFAULT_APP_NAME
   );
   const appTagline = normalizeAppTagline(
-    readBrandingKey(BRANDING_STORAGE_KEYS.APP_TAGLINE, LEGACY_BRANDING_STORAGE_KEYS.APP_TAGLINE) || DEFAULT_APP_TAGLINE
+    localStorage.getItem(BRANDING_STORAGE_KEYS.APP_TAGLINE) || DEFAULT_APP_TAGLINE
   );
   const logoUrl =
-    readBrandingKey(BRANDING_STORAGE_KEYS.LOGO_URL, LEGACY_BRANDING_STORAGE_KEYS.LOGO_URL) || DEFAULT_LOGO_URL;
+    localStorage.getItem(BRANDING_STORAGE_KEYS.LOGO_URL) || DEFAULT_LOGO_URL;
   const bannerUrl = normalizeBannerUrl(
-    readBrandingKey(BRANDING_STORAGE_KEYS.BANNER_URL, LEGACY_BRANDING_STORAGE_KEYS.BANNER_URL) || DEFAULT_BANNER_URL
+    localStorage.getItem(BRANDING_STORAGE_KEYS.BANNER_URL) || DEFAULT_BANNER_URL
   );
 
   return {
@@ -175,34 +151,27 @@ export function saveStoredBranding(config: Partial<BrandingConfig>): void {
   if (config.appName !== undefined) {
     const val = normalizeAppName(config.appName);
     localStorage.setItem(BRANDING_STORAGE_KEYS.APP_NAME, val);
-    localStorage.setItem(LEGACY_BRANDING_STORAGE_KEYS.APP_NAME, val);
   }
   if (config.appTagline !== undefined) {
     const val = normalizeAppTagline(config.appTagline);
     localStorage.setItem(BRANDING_STORAGE_KEYS.APP_TAGLINE, val);
-    localStorage.setItem(LEGACY_BRANDING_STORAGE_KEYS.APP_TAGLINE, val);
   }
   // Nama pengembang aplikasi bersifat tetap (Antonius Seno Pratomo, S.Kom.)
   localStorage.removeItem(BRANDING_STORAGE_KEYS.APP_CREATOR);
-  localStorage.removeItem(LEGACY_BRANDING_STORAGE_KEYS.APP_CREATOR);
   if (config.logoUrl !== undefined) {
     const val = config.logoUrl.trim();
     if (val) {
       localStorage.setItem(BRANDING_STORAGE_KEYS.LOGO_URL, val);
-      localStorage.setItem(LEGACY_BRANDING_STORAGE_KEYS.LOGO_URL, val);
     } else {
       localStorage.removeItem(BRANDING_STORAGE_KEYS.LOGO_URL);
-      localStorage.removeItem(LEGACY_BRANDING_STORAGE_KEYS.LOGO_URL);
     }
   }
   if (config.bannerUrl !== undefined) {
     const val = normalizeBannerUrl(config.bannerUrl);
     if (val) {
       localStorage.setItem(BRANDING_STORAGE_KEYS.BANNER_URL, val);
-      localStorage.setItem(LEGACY_BRANDING_STORAGE_KEYS.BANNER_URL, val);
     } else {
       localStorage.removeItem(BRANDING_STORAGE_KEYS.BANNER_URL);
-      localStorage.removeItem(LEGACY_BRANDING_STORAGE_KEYS.BANNER_URL);
     }
   }
   const detail = {
@@ -215,7 +184,6 @@ export function saveStoredBranding(config: Partial<BrandingConfig>): void {
   };
   try {
     window.dispatchEvent(new CustomEvent('alstar-branding-sync', { detail }));
-    window.dispatchEvent(new CustomEvent('jejak-tarki-branding-sync', { detail }));
   } catch {
     // ignore
   }
@@ -228,11 +196,6 @@ export function resetStoredBranding(): void {
   localStorage.removeItem(BRANDING_STORAGE_KEYS.APP_CREATOR);
   localStorage.removeItem(BRANDING_STORAGE_KEYS.LOGO_URL);
   localStorage.removeItem(BRANDING_STORAGE_KEYS.BANNER_URL);
-  localStorage.removeItem(LEGACY_BRANDING_STORAGE_KEYS.APP_NAME);
-  localStorage.removeItem(LEGACY_BRANDING_STORAGE_KEYS.APP_TAGLINE);
-  localStorage.removeItem(LEGACY_BRANDING_STORAGE_KEYS.APP_CREATOR);
-  localStorage.removeItem(LEGACY_BRANDING_STORAGE_KEYS.LOGO_URL);
-  localStorage.removeItem(LEGACY_BRANDING_STORAGE_KEYS.BANNER_URL);
   const detail = {
     appName: DEFAULT_APP_NAME,
     appTagline: DEFAULT_APP_TAGLINE,
@@ -242,7 +205,6 @@ export function resetStoredBranding(): void {
   };
   try {
     window.dispatchEvent(new CustomEvent('alstar-branding-sync', { detail }));
-    window.dispatchEvent(new CustomEvent('jejak-tarki-branding-sync', { detail }));
   } catch {
     // ignore
   }
@@ -259,11 +221,9 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     syncFromStorage();
     const handleSync = () => syncFromStorage();
     window.addEventListener('alstar-branding-sync', handleSync);
-    window.addEventListener('jejak-tarki-branding-sync', handleSync);
     window.addEventListener('storage', handleSync);
     return () => {
       window.removeEventListener('alstar-branding-sync', handleSync);
-      window.removeEventListener('jejak-tarki-branding-sync', handleSync);
       window.removeEventListener('storage', handleSync);
     };
   }, [syncFromStorage]);

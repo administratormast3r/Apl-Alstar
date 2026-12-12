@@ -49,7 +49,7 @@ export function TentangView({ onNavigate, onSelectUnit, totalAlumni, totalInfo }
     },
     {
       title: 'Competence',
-      desc: 'Pemetaan jejak studi & karier (Tracer Study) yang akurat untuk penguatan kurikulum serta akreditasi sekolah.',
+      desc: 'Pemetaan rekam studi & karier (Tracer Study) yang akurat untuk penguatan kurikulum serta akreditasi sekolah.',
     },
     {
       title: 'Conviction',

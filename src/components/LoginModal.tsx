@@ -583,7 +583,7 @@ export function LoginModal({
                   type="text"
                   value={gasUrlInput}
                   onChange={(e) => setGasUrlInput(e.target.value)}
-                  placeholder="https://script.google.com/macros/s/.../exec"
+                  placeholder="https://s.id/gs-alstar  atau  https://script.google.com/macros/s/.../exec"
                   className="w-full min-h-[38px] px-3 text-xs font-mono bg-white dark:bg-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#3E92CC]"
                 />
               </div>
@@ -601,7 +601,7 @@ export function LoginModal({
                   type="text"
                   value={spreadsheetUrlInput}
                   onChange={(e) => setSpreadsheetUrlInput(e.target.value)}
-                  placeholder="https://docs.google.com/spreadsheets/d/..."
+                  placeholder="https://s.id/db-alstar  atau  https://docs.google.com/spreadsheets/d/..."
                   className="w-full min-h-[38px] px-3 text-xs font-mono bg-white dark:bg-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:border-[#3E92CC]"
                 />
               </div>

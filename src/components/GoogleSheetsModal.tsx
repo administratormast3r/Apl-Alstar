@@ -508,7 +508,7 @@ export function GoogleSheetsModal({
               type="text"
               value={spreadsheetUrlInput}
               onChange={(e) => setSpreadsheetUrlInput(e.target.value)}
-              placeholder="https://docs.google.com/spreadsheets/d/1AbCdEfGh.../edit  atau  ID Spreadsheet"
+              placeholder="https://s.id/db-alstar  atau  https://docs.google.com/spreadsheets/d/.../edit"
               className="w-full min-h-[42px] px-3.5 text-xs sm:text-sm font-mono bg-white dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-emerald-500"
             />
             <p className="text-[11px] text-slate-600 dark:text-slate-400">
@@ -531,7 +531,7 @@ export function GoogleSheetsModal({
                 type="text"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
-                placeholder="https://s.id/gs-tarki  atau  https://script.google.com/macros/s/.../exec"
+                placeholder="https://s.id/gs-alstar  atau  https://script.google.com/macros/s/.../exec"
                 className="flex-1 min-h-[44px] px-3.5 text-xs sm:text-sm font-mono bg-white dark:bg-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#3E92CC]"
               />
               <button

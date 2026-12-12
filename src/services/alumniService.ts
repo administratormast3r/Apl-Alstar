@@ -60,51 +60,10 @@ const STORAGE_KEYS = {
   SESSION: 'alstar_session_v1',
 };
 
-const LEGACY_STORAGE_MAP: Record<string, string> = {
-  alstar_alumni_v1: 'jejak_tarki_alumni_v1',
-  alstar_users_v1: 'jejak_tarki_users_v1',
-  alstar_info_v1: 'jejak_tarki_info_v1',
-  alstar_agenda_categories_v1: 'jejak_tarki_agenda_categories_v1',
-  alstar_agenda_category_meta_v1: 'jejak_tarki_agenda_category_meta_v1',
-  alstar_gas_url_v1: 'jejak_tarki_gas_url_v1',
-  alstar_resolved_gas_url_v1: 'jejak_tarki_resolved_gas_url_v1',
-  alstar_spreadsheet_url_v1: 'jejak_tarki_spreadsheet_url_v1',
-  alstar_email_notif_v1: 'jejak_tarki_email_notif_v1',
-  alstar_auto_sync_10m_v1: 'jejak_tarki_auto_sync_10m_v1',
-  alstar_theme_v1: 'jejak_tarki_theme_v1',
-  alstar_direktori_view_v1: 'jejak_tarki_direktori_view_v1',
-  alstar_last_sync_at_v1: 'jejak_tarki_last_sync_at_v1',
-  alstar_last_sync_by_v1: 'jejak_tarki_last_sync_by_v1',
-  alstar_pdf_columns_v1: 'jejak_tarki_pdf_columns_v1',
-  alstar_sheets_blueprint_min_v1: 'jejak_tarki_sheets_blueprint_min_v1',
-  alstar_code_gs_min_v1: 'jejak_tarki_code_gs_min_v1',
-  alstar_alumni_tools_minimized_v1: 'jejak_tarki_alumni_tools_minimized_v1',
-  alstar_minimized_sheet_tabs_v1: 'jejak_tarki_minimized_sheet_tabs_v1',
-  alstar_alumni_sort_key_v1: 'jejak_tarki_alumni_sort_key_v1',
-  alstar_alumni_sort_dir_v1: 'jejak_tarki_alumni_sort_dir_v1',
-  alstar_alumni_view_mode_v1: 'jejak_tarki_alumni_view_mode_v1',
-  alstar_alumni_layout_mode_v1: 'jejak_tarki_alumni_layout_mode_v1',
-  alstar_users_sort_key_v1: 'jejak_tarki_users_sort_key_v1',
-  alstar_users_sort_dir_v1: 'jejak_tarki_users_sort_dir_v1',
-  alstar_users_view_mode_v1: 'jejak_tarki_users_view_mode_v1',
-  alstar_users_layout_mode_v1: 'jejak_tarki_users_layout_mode_v1',
-  alstar_blueprint_layout_mode_v1: 'jejak_tarki_blueprint_layout_mode_v1',
-  alstar_session_v1: 'jejak_tarki_session_v1',
-};
-
 export function getStorageItem(key: string): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    const val = localStorage.getItem(key);
-    if (val !== null) return val;
-    const legacyKey = LEGACY_STORAGE_MAP[key];
-    if (legacyKey) {
-      const legacyVal = localStorage.getItem(legacyKey);
-      if (legacyVal !== null) {
-        localStorage.setItem(key, legacyVal);
-        return legacyVal;
-      }
-    }
+    return localStorage.getItem(key);
   } catch {
     // ignore
   }
@@ -128,13 +87,6 @@ function emitWindowEvent(name: string, detail?: unknown): void {
   if (typeof window === 'undefined') return;
   try {
     window.dispatchEvent(detail !== undefined ? new CustomEvent(name, { detail }) : new Event(name));
-    if (name.startsWith('alstar-')) {
-      const legacyName = name.replace('alstar-', 'jejak-tarki-');
-      window.dispatchEvent(detail !== undefined ? new CustomEvent(legacyName, { detail }) : new Event(legacyName));
-    } else if (name.startsWith('jejak-tarki-')) {
-      const modernName = name.replace('jejak-tarki-', 'alstar-');
-      window.dispatchEvent(detail !== undefined ? new CustomEvent(modernName, { detail }) : new Event(modernName));
-    }
   } catch {
     // ignore
   }
@@ -510,12 +462,10 @@ export async function syncDatabaseConfigFromServer(): Promise<{
       const normalizedRemoteGas = remoteGas ? normalizeConnectionUrl(remoteGas) : '';
       if (normalizedRemoteGas !== getGasUrl()) {
         localStorage.removeItem(STORAGE_KEYS.RESOLVED_GAS_URL);
-        localStorage.removeItem('jejak_tarki_resolved_gas_url_v1');
         if (normalizedRemoteGas) {
           localStorage.setItem(STORAGE_KEYS.GAS_URL, normalizedRemoteGas);
         } else {
           localStorage.removeItem(STORAGE_KEYS.GAS_URL);
-          localStorage.removeItem('jejak_tarki_gas_url_v1');
         }
         changed = true;
       }
@@ -524,7 +474,6 @@ export async function syncDatabaseConfigFromServer(): Promise<{
           localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, remoteSs);
         } else {
           localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_URL);
-          localStorage.removeItem('jejak_tarki_spreadsheet_url_v1');
         }
         changed = true;
       }
@@ -560,10 +509,8 @@ export function getGasUrl(): string {
 export function setGasUrl(url: string, syncServer = true): void {
   const normalized = normalizeConnectionUrl(url);
   localStorage.removeItem(STORAGE_KEYS.RESOLVED_GAS_URL);
-  localStorage.removeItem('jejak_tarki_resolved_gas_url_v1');
   if (!normalized) {
     localStorage.removeItem(STORAGE_KEYS.GAS_URL);
-    localStorage.removeItem('jejak_tarki_gas_url_v1');
   } else {
     localStorage.setItem(STORAGE_KEYS.GAS_URL, normalized);
   }
@@ -582,7 +529,6 @@ export function setSpreadsheetUrl(url: string, syncServer = true): void {
   let normalized = '';
   if (!trimmed) {
     localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_URL);
-    localStorage.removeItem('jejak_tarki_spreadsheet_url_v1');
   } else {
     normalized =
       !trimmed.includes('/') && !trimmed.includes('.') && trimmed.length >= 20
@@ -610,16 +556,13 @@ export function saveDatabaseConfig(
       : normalizeConnectionUrl(rawSs);
 
   localStorage.removeItem(STORAGE_KEYS.RESOLVED_GAS_URL);
-  localStorage.removeItem('jejak_tarki_resolved_gas_url_v1');
   if (!normGas) {
     localStorage.removeItem(STORAGE_KEYS.GAS_URL);
-    localStorage.removeItem('jejak_tarki_gas_url_v1');
   } else {
     localStorage.setItem(STORAGE_KEYS.GAS_URL, normGas);
   }
   if (!normSs) {
     localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_URL);
-    localStorage.removeItem('jejak_tarki_spreadsheet_url_v1');
   } else {
     localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, normSs);
   }

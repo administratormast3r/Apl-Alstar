@@ -450,7 +450,7 @@ function ensureSettingsSeeded_(ss, props) {
     map['spreadsheet_url'] = ss.getUrl();
   }
   const curAppName = String(map['app_name'] || '').trim();
-  if (!curAppName || curAppName.toUpperCase() === 'JEJAK TARKI') {
+  if (!curAppName || curAppName.toUpperCase() === 'ALSTAR') {
     toUpsert.push({ key: 'app_name', value: DEFAULT_APP_NAME_GS, keterangan: 'Nama resmi aplikasi (ALSTAR — Alumni Sekolah Tarakanita)' });
     map['app_name'] = DEFAULT_APP_NAME_GS;
   }
