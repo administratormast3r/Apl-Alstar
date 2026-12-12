@@ -93,7 +93,7 @@
 - **Ekspor Excel & PDF**: `xlsx` (SheetJS), `jspdf`, `jspdf-autotable` (`Cetak PDF`, `Ekspor ke PDF`, `PDF Data Diri` & `Unduh Profil PDF`)
 - **Backend / Server Lokal & Subpath `/alstar/`**: Express (`server.ts`) dengan dual mount pada `/alstar/` dan `/` (port default lokal `9630`) serta endpoint `/api/resolve-url`, `/api/gas-proxy`, dan `/api/server-config` (sinkronisasi konfigurasi server otomatis)
 - **Mobile Android**: Capacitor 7 (`capacitor.config.json`) + GitHub Actions Workflow (`.github/workflows/build-apk.yml`)
-- **Database Opsional**: Google Sheets (5 Tab) + Google Apps Script (`google-apps-script/Code.gs` v2.34.0).
+- **Database Bawaan Terhubung (Default Connected)**: Google Sheets (`https://s.id/db-alstar`) + Google Apps Script (`https://s.id/gs-alstar`, backend API `google-apps-script/Code.gs` v2.34.0). Terhubung otomatis saat aplikasi dibuka di perangkat manapun.
 
 ---
 
@@ -174,14 +174,16 @@
 
 ---
 
-## Panduan Singkat Integrasi Menu Database (Google Sheets & Apps Script)
+## Panduan Integrasi Database (Google Sheets & Apps Script)
 
-1. Masuk ke **Dashboard Pengurus** melalui tombol **Masuk Pengurus** dengan akun Super Admin yang dikelola sekolah/yayasan. *(Apabila ingin menautkan server GS sebelum login, klik logo ALSTAR 3 kali atau tekan `Alt+G` pada modal Login).*
+Aplikasi ALSTAR **secara bawaan telah terhubung (default connected)** ke Google Spreadsheet database (`https://s.id/db-alstar`) dan Web App Google Apps Script (`https://s.id/gs-alstar`, Code.gs v2.34.0). Apabila ingin menghubungkan ke database Google Sheets milik sekolah/yayasan sendiri:
+
+1. Masuk ke **Dashboard Pengurus** melalui tombol **Masuk Pengurus** dengan akun Super Admin. *(Apabila ingin menautkan server GS sebelum login, klik logo ALSTAR 3 kali atau tekan `Alt+G` pada modal Login).*
 2. Buka tab **`Database`** (atau klik tombol **Buka Wizard Koneksi & Template**).
 3. Unduh template Excel/Sheets 5 tab (`Data_Alumni`, `Users`, `Info_Reuni`, `Kategori_Agenda`, `Pengaturan`), unggah ke Google Drive, lalu buka dengan Google Sheets.
-4. Salin URL atau ID Google Spreadsheet tersebut ke kolom **`Link / ID Google Spreadsheet`** (tersedia juga tautan cepat **`Isi Contoh Data Alumni`**, **`Reset Data Database`**, dan **`Unduh Template Database`**) — tautan akan otomatis disisipkan ke `SPREADSHEET_LINK` di dalam skrip `Code.gs` (`v2.34.0`) pada panel aplikasi, dan tombol **`Buka Database Google Sheets`** siap dipakai kapan saja untuk membuka file Spreadsheet tersebut. Panel **`Struktur 5 Tab Google Sheets`** dan kartu **`Google Apps Script (Code.gs) Lengkap`** di bawahnya dapat di-minimize atau ditampilkan sesuai kebutuhan.
+4. Salin URL atau ID Google Spreadsheet tersebut ke kolom **`Link / ID Google Spreadsheet`** (default: `https://s.id/db-alstar`, tersedia juga tautan cepat **`Isi Contoh Data Alumni`**, **`Reset Data Database`**, dan **`Unduh Template Database`**) — tautan akan otomatis disisipkan ke `SPREADSHEET_LINK` di dalam skrip `Code.gs` (`v2.34.0`) pada panel aplikasi, dan tombol **`Buka Database Google Sheets`** siap dipakai kapan saja untuk membuka file Spreadsheet tersebut. Panel **`Struktur 5 Tab Google Sheets`** dan kartu **`Google Apps Script (Code.gs) Lengkap`** di bawahnya dapat di-minimize atau ditampilkan sesuai kebutuhan.
 5. Buka **Extensions -> Apps Script** pada Spreadsheet, tempel skrip `Code.gs` (`v2.34.0`), jalankan `setupInitialDatabase()`, lalu pilih **Deploy -> New deployment -> Web app** (*Execute as: Me*, *Who has access: Anyone*).
-6. Tempel URL `/exec` ke kolom **`Link Web App Google Apps Script`**, lalu klik **Uji Koneksi** dan **Simpan Link GS** — indikator **Database: Online** pada Navbar akan aktif dan diperbarui otomatis setiap 1 menit serta tersinkron ke perangkat lain via server lokal.
+6. Tempel URL `/exec` (atau shortlink seperti `https://s.id/gs-alstar`) ke kolom **`Link Web App Google Apps Script`**, lalu klik **Uji Koneksi** dan **Simpan Link GS** — indikator **Database: Online** pada Navbar akan aktif dan diperbarui otomatis setiap 1 menit serta tersinkron ke perangkat lain via server lokal.
 7. Saat koneksi berhasil dan **Simpan Link GS** ditekan, aplikasi otomatis **menarik data terbaru dari database** lalu **keluar dari sesi** agar Anda masuk menggunakan akun yang terdaftar di tab `Users` database — atau langsung membuat akun **Super Admin pertama** bila tab `Users` masih kosong.
 8. Setelah masuk kembali, gunakan tombol **`Kirim Data Ke Database`**, **`Tarik Data Dari Database`** (menarik data tanpa keluar akun), **`Simpan Pengaturan Tampilan`** (untuk menyimpan logo, banner Tarakanita / banner kustom auto-fit & **Kategori Sekolah Tambahan** ke database), **`Isi Contoh Data Alumni (2/Sekolah)`**, **`Reset Data Database`** (menghapus alumni, agenda & koordinator sambil mempertahankan pengaturan & akun Admin), pengelompokan & filter cepat **`Data Alumni per Unit Sekolah`**, **Minimize Grafik**, **Cetak PDF per Unit Sekolah**, **Menu Filter Status Verifikasi**, tombol **`Edit`** langsung 32 kolom di Data Alumni, **`Pilih Koordinator / Generate Akun`**, persetujuan **`Setujui` / `Tolak`** usulan Koordinator di tab Kelola Agenda, serta **`Auto-Kirim 10 Menit`** di Dashboard Super Admin untuk menjaga keselarasan penuh seluruh 5 tab (`Data_Alumni` 32 kolom, `Users` 10 kolom, `Info_Reuni` 13 kolom, `Kategori_Agenda` 6 kolom, dan `Pengaturan` **30 kunci**). Endpoint GET `?action=ping` & `?action=getStats` tersedia pada `Code.gs v2.34.0`.
 

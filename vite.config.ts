@@ -231,9 +231,9 @@ function attachAlstarMiddleware(middlewares: Connect.Server) {
           return;
         }
       }
-      res.end(JSON.stringify({spreadsheetUrl: '', gasUrl: ''}));
+      res.end(JSON.stringify({spreadsheetUrl: 'https://s.id/db-alstar', gasUrl: 'https://s.id/gs-alstar'}));
     } catch {
-      res.end(JSON.stringify({spreadsheetUrl: '', gasUrl: ''}));
+      res.end(JSON.stringify({spreadsheetUrl: 'https://s.id/db-alstar', gasUrl: 'https://s.id/gs-alstar'}));
     }
   });
 

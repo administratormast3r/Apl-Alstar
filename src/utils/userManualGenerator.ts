@@ -960,7 +960,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     drawRoundedRect(ctx, 46, 276, 720, 34, 8, '#ECFDF5', '#34D399');
     ctx.fillStyle = '#064E3B';
     ctx.font = '11.5px sans-serif';
-    ctx.fillText('https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit', 60, 297);
+    ctx.fillText('https://s.id/db-alstar (Database Resmi ALSTAR Google Spreadsheet)', 60, 297);
 
     drawRoundedRect(ctx, 776, 276, 138, 34, 8, '#059669');
     ctx.fillStyle = '#FFFFFF';
@@ -973,7 +973,7 @@ export function renderManualScreenshotPng(screenId: ScreenshotId): string {
     drawRoundedRect(ctx, 46, 338, 588, 34, 8, '#F8FAFC', '#3E92CC');
     ctx.fillStyle = '#0F172A';
     ctx.font = '11.5px sans-serif';
-    ctx.fillText('https://script.google.com/macros/s/AKfycbx...TarakanitaAlumniExec/exec', 60, 359);
+    ctx.fillText('https://s.id/gs-alstar (Backend API ALSTAR v2.34.0)', 60, 359);
 
     drawRoundedRect(ctx, 646, 338, 120, 34, 8, '#FFFFFF', '#CBD5E1');
     ctx.fillStyle = '#334155';

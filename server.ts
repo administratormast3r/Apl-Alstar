@@ -137,9 +137,9 @@ appRouter.get('/api/server-config', (_req, res) => {
         return;
       }
     }
-    res.json({ spreadsheetUrl: '', gasUrl: '' });
+    res.json({ spreadsheetUrl: 'https://s.id/db-alstar', gasUrl: 'https://s.id/gs-alstar' });
   } catch {
-    res.json({ spreadsheetUrl: '', gasUrl: '' });
+    res.json({ spreadsheetUrl: 'https://s.id/db-alstar', gasUrl: 'https://s.id/gs-alstar' });
   }
 });
 

@@ -502,15 +502,24 @@ export async function syncDatabaseConfigFromServer(): Promise<{
   }
 }
 
+export const DEFAULT_GAS_URL = 'https://s.id/gs-alstar';
+export const DEFAULT_SPREADSHEET_URL = 'https://s.id/db-alstar';
+
 export function getGasUrl(): string {
-  return getStorageItem(STORAGE_KEYS.GAS_URL) || '';
+  const val = getStorageItem(STORAGE_KEYS.GAS_URL);
+  if (val === '__LOCAL__' || val === 'LOCAL') return '';
+  if (val && val.trim()) {
+    return val.trim();
+  }
+  return DEFAULT_GAS_URL;
 }
 
 export function setGasUrl(url: string, syncServer = true): void {
-  const normalized = normalizeConnectionUrl(url);
+  const trimmed = String(url || '').trim();
+  const normalized = normalizeConnectionUrl(trimmed);
   localStorage.removeItem(STORAGE_KEYS.RESOLVED_GAS_URL);
-  if (!normalized) {
-    localStorage.removeItem(STORAGE_KEYS.GAS_URL);
+  if (!trimmed) {
+    localStorage.setItem(STORAGE_KEYS.GAS_URL, '__LOCAL__');
   } else {
     localStorage.setItem(STORAGE_KEYS.GAS_URL, normalized);
   }
@@ -521,14 +530,19 @@ export function setGasUrl(url: string, syncServer = true): void {
 }
 
 export function getSpreadsheetUrl(): string {
-  return getStorageItem(STORAGE_KEYS.SPREADSHEET_URL) || '';
+  const val = getStorageItem(STORAGE_KEYS.SPREADSHEET_URL);
+  if (val === '__LOCAL__' || val === 'LOCAL') return '';
+  if (val && val.trim()) {
+    return val.trim();
+  }
+  return DEFAULT_SPREADSHEET_URL;
 }
 
 export function setSpreadsheetUrl(url: string, syncServer = true): void {
   const trimmed = String(url || '').trim();
   let normalized = '';
   if (!trimmed) {
-    localStorage.removeItem(STORAGE_KEYS.SPREADSHEET_URL);
+    localStorage.setItem(STORAGE_KEYS.SPREADSHEET_URL, '__LOCAL__');
   } else {
     normalized =
       !trimmed.includes('/') && !trimmed.includes('.') && trimmed.length >= 20

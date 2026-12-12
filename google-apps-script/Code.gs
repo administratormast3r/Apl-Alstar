@@ -33,7 +33,7 @@ const DEFAULT_APP_CREATOR_GS = 'Antonius Seno Pratomo, S.Kom.';
 
 // Kosongkan jika script dibuka dari menu Extensions > Apps Script di dalam Google Sheets Anda.
 // Isi hanya jika Anda membuat project Apps Script secara terpisah (standalone):
-const SPREADSHEET_LINK = '';
+const SPREADSHEET_LINK = 'https://s.id/db-alstar';
 
 const SHEET_NAMES = {
   ALUMNI: 'Data_Alumni',

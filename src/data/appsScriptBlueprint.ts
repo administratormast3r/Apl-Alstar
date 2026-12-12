@@ -129,7 +129,7 @@ function escapeSingleQuotedJs(str: string): string {
 }
 
 export function buildCodeGsSource(customSpreadsheetLink?: string): string {
-  const embeddedLink = escapeSingleQuotedJs((customSpreadsheetLink || '').trim());
+  const embeddedLink = escapeSingleQuotedJs((customSpreadsheetLink || 'https://s.id/db-alstar').trim());
 
   return `/**
  * ALSTAR (Alumni Sekolah Tarakanita) — Google Apps Script Backend API (Web App)
